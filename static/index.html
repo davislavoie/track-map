@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+  <title>Track Map</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 26 C10 6 16 30 28 6' fill='none' stroke='%23257de0' stroke-width='4' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" aria-label="Map of all activities"></div>
+
+  <div class="basemaps" role="group" aria-label="Map style">
+    <button data-base="topo" role="radio">Topo</button>
+    <button data-base="satellite" role="radio">Satellite</button>
+    <button data-base="streets" role="radio">Streets</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="terrain" class="t3d" aria-pressed="false" title="3D terrain: right-drag or two fingers to tilt and rotate">3D</button>
+  </div>
+
+  <aside id="panel" class="sheet-peek" aria-label="Activities">
+    <div class="handle" id="handle" aria-hidden="true"><span></span></div>
+
+    <section id="list-view">
+      <header class="panel-head">
+        <div class="title-row">
+          <h1>Track Map</h1>
+          <button id="units" class="pill" title="Switch units">mi</button>
+        </div>
+        <p id="totals" class="totals">Loading activities…</p>
+      </header>
+      <div class="filters">
+        <div id="chips" class="chips" role="group" aria-label="Activity types"></div>
+        <div class="filter-row">
+          <input id="search" type="search" placeholder="Search name or place" aria-label="Search activities">
+          <select id="year" aria-label="Year"><option value="">All years</option></select>
+        </div>
+      </div>
+      <ol id="list" class="list"></ol>
+    </section>
+
+    <section id="detail-view" hidden>
+      <header class="detail-head">
+        <button id="back" class="back" aria-label="Back to all activities">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          All activities
+        </button>
+        <div class="detail-title">
+          <span id="d-type" class="type-tag"></span>
+          <h2 id="d-name"></h2>
+          <p id="d-meta" class="meta"></p>
+        </div>
+      </header>
+      <dl id="d-stats" class="stats"></dl>
+      <div class="actions">
+        <button id="fly" class="action" aria-pressed="false">Fly through in 3D</button>
+      </div>
+      <div id="d-profile" class="card">
+        <div class="card-head">
+          <h3>Profile</h3>
+          <div id="d-tabs" class="tabs" role="tablist"></div>
+        </div>
+        <div id="d-chart" class="chart"></div>
+      </div>
+      <div id="d-zones" class="card" hidden>
+        <div class="card-head"><h3>Heart rate zones</h3></div>
+        <div id="d-zone-bars"></div>
+      </div>
+      <p id="d-source" class="source"></p>
+    </section>
+  </aside>
+
+  <div id="picker" class="picker" hidden role="dialog" aria-label="Choose a track"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

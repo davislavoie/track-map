@@ -1,0 +1,25 @@
+# Reads the garmin_data database in the InfluxDB that the sunset-code stack runs.
+#   docker compose up -d --build      ->  http://<nuc>:8090
+services:
+  track-map:
+    build: .
+    container_name: track-map
+    restart: unless-stopped
+    environment:
+      INFLUX_URL: http://influxdb:8086   # sunset-code's InfluxDB, by its network alias
+      INFLUX_DB: garmin_data
+      REFRESH_SECONDS: "600"             # look for new activities every 10 minutes
+    volumes:
+      - track-cache:/data/cache          # per-activity cache, so restarts are instant
+    ports:
+      - "8090:8090"
+    networks:
+      - sunset
+
+networks:
+  sunset:
+    name: sunset-code_default
+    external: true
+
+volumes:
+  track-cache:
