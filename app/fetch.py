@@ -2,6 +2,7 @@
 
 get(url, ttl) returns bytes, from disk when fresh. If the service is down it returns the last good copy
 (however old) and raises only when there is none. One request at a time per URL.
+prune() deletes copies nobody has downloaded for a long time (main.py runs it daily).
 """
 from __future__ import annotations
 
@@ -16,8 +17,8 @@ import requests
 
 CACHE = Path(os.getenv("CACHE_DIR", "./cache")) / "http"
 HEADERS = {"User-Agent": "track-map/1.0 (self-hosted map)"}   # generic on purpose: no names or contact details
-_locks: dict[str, threading.Lock] = {}
-_guard = threading.Lock()
+_locks = [threading.Lock() for _ in range(64)]   # by hash of the URL: one download at a time per URL, without a lock per URL forever
+KEEP_DAYS = 400                                   # longer than any ttl in use (365 days for snow-map tiles)
 
 
 def _path(url: str) -> Path:
@@ -34,9 +35,7 @@ def age(url: str) -> float | None:
 
 def get(url: str, ttl: float, timeout: float = 30, headers: dict | None = None) -> bytes:
     p = _path(url)
-    with _guard:
-        lock = _locks.setdefault(url, threading.Lock())
-    with lock:
+    with _locks[int(p.name[:8], 16) % len(_locks)]:
         a = age(url)
         if a is not None and a < ttl:
             return p.read_bytes()
@@ -56,3 +55,16 @@ def get(url: str, ttl: float, timeout: float = 30, headers: dict | None = None) 
 
 def get_json(url: str, ttl: float, **kw):
     return json.loads(get(url, ttl, **kw))
+
+
+def prune(keep_days: float = KEEP_DAYS) -> int:
+    """Delete cached copies last downloaded more than keep_days ago. Returns how many."""
+    old, gone = time.time() - keep_days * 86400, 0
+    for f in CACHE.glob("*") if CACHE.exists() else ():
+        try:
+            if f.stat().st_mtime < old:
+                f.unlink()
+                gone += 1
+        except OSError:
+            pass
+    return gone

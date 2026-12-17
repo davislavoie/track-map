@@ -10,6 +10,20 @@
 //   -> { destroy() }
 const DEG = Math.PI / 180;
 
+/** v (east, north, up from the pivot) turned by dBearing about the vertical, then tilted by dPitch about the axis right of `bearing`. */
+export function turn(v, dBearing, bearing, dPitch) {
+  // 1. about the vertical through the pivot, clockwise by dBearing (the view turns the same way)
+  const c = Math.cos(dBearing * DEG), s = Math.sin(dBearing * DEG);
+  let [e, n, u] = [v[0] * c + v[1] * s, -v[0] * s + v[1] * c, v[2]];
+  // 2. about the horizontal axis to the right of the NEW heading, so the view tilts by dPitch
+  const b = bearing * DEG, h = [Math.sin(b), Math.cos(b)];          // heading (east, north)
+  const a = e * h[0] + n * h[1];                                   // along the heading
+  const r = [e - a * h[0], n - a * h[1]];                          // across it: untouched
+  const cp = Math.cos(dPitch * DEG), sp = Math.sin(dPitch * DEG);
+  const a2 = a * cp - u * sp, u2 = u * cp + a * sp;
+  return [r[0] + a2 * h[0], r[1] + a2 * h[1], u2];
+}
+
 export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy = () => false, speed = { turn: .32, tilt: .28 } }) {
   const box = map.getCanvasContainer();
   let drag = null;          // { pivot: MercatorCoordinate, x, y, moved, button }
@@ -47,18 +61,6 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
   }
   // Mercator: x east, y SOUTH, z up. Work in (east, north, up) and turn back.
   const enu = (q, o) => [q.x - o.x, o.y - q.y, q.z - o.z];
-  function turn(v, dBearing, bearing, dPitch) {
-    // 1. about the vertical through the pivot, clockwise by dBearing (the view turns the same way)
-    const c = Math.cos(dBearing * DEG), s = Math.sin(dBearing * DEG);
-    let [e, n, u] = [v[0] * c + v[1] * s, -v[0] * s + v[1] * c, v[2]];
-    // 2. about the horizontal axis to the right of the NEW heading, so the view tilts by dPitch
-    const b = bearing * DEG, h = [Math.sin(b), Math.cos(b)];          // heading (east, north)
-    const a = e * h[0] + n * h[1];                                   // along the heading
-    const r = [e - a * h[0], n - a * h[1]];                          // across it: untouched
-    const cp = Math.cos(dPitch * DEG), sp = Math.sin(dPitch * DEG);
-    const a2 = a * cp - u * sp, u2 = u * cp + a * sp;
-    return [r[0] + a2 * h[0], r[1] + a2 * h[1], u2];
-  }
   // camera height above the pivot, as a share of the camera-pivot distance, for a given centre/pitch (all Mercator units)
   function cameraAbove(centre, pitch, pivot) {
     const fov = (map.getVerticalFieldOfView?.() ?? 36.87) * DEG;

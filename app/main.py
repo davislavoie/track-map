@@ -24,7 +24,7 @@ os.environ.setdefault("GDAL_CACHEMAX", "256")
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, Response
 
-from . import features
+from . import features, fetch
 from .data import CACHE_DIR, Store
 from .delivery import Deliver, PhotoCache, Static
 from .photos import Photos, key as photo_key
@@ -39,6 +39,17 @@ photos = Photos()
 pictures = PhotoCache(CACHE_DIR / "photos", float(os.getenv("PHOTO_CACHE_GB", "2")) * 1e9)
 static = Static(STATIC, data=("api/features", "api/activities", "api/photos"))   # what app.js fetches first
 FEATURES = features.load()
+
+
+async def prune_downloads():
+    while True:
+        try:
+            n = await asyncio.to_thread(fetch.prune)
+            if n:
+                log.info("download cache: deleted %d old copies", n)
+        except Exception as e:
+            log.warning("download cache: %s", e)
+        await asyncio.sleep(86400)
 
 
 async def refresher():
@@ -68,7 +79,7 @@ async def warm_up():
 
 @asynccontextmanager
 async def lifespan(_app):
-    tasks = [asyncio.create_task(refresher()), asyncio.create_task(warm_up())]
+    tasks = [asyncio.create_task(refresher()), asyncio.create_task(warm_up()), asyncio.create_task(prune_downloads())]
     tasks += [asyncio.create_task(f.background()) for f in FEATURES if hasattr(f, "background")]
     yield
     for t in tasks:
