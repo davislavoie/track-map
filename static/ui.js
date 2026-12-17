@@ -17,12 +17,12 @@ export const ICONS = {
 // Order and grouping of the settings card. Layers that aren't listed land in "More".
 const SECTIONS = [
   ['Your activities', ['heatmap', 'photos', 'planned-routes']],
-  ['Find your line', ['powder', 'tree-gaps', 'land-open', 'zones', 'land-ski', 'resorts']],
+  ['Find your line', ['powder', 'tree-gaps', 'land-open', 'osm-traces', 'zones', 'land-ski', 'resorts']],
   ['Snow and weather', ['snow-depth', 'snow-fall', 'snow-wind', 'snow-radar', 'snow-stations']],
   ['Terrain', ['terrain-slope', 'terrain-aspect', 'terrain-shade', 'terrain-hours']],
   ['On the ground', ['land-access', 'land-parking', 'land-trails', 'land-forest', 'land-notices', 'land-cliffs']],
 ];
-const SHORT = { heatmap: 'Heatmap', photos: 'Photos', 'planned-routes': 'My routes', 'tree-gaps': 'Tree gaps', 'land-open': 'Open trees', 'land-ski': 'Ski lines', resorts: 'Resorts', zones: 'Ski zones', powder: 'Powder',
+const SHORT = { heatmap: 'Heatmap', photos: 'Photos', 'planned-routes': 'My routes', 'tree-gaps': 'Tree gaps', 'osm-traces': 'GPS traces', 'land-open': 'Open trees', 'land-ski': 'Ski lines', resorts: 'Resorts', zones: 'Ski zones', powder: 'Powder',
   'snow-depth': 'Depth', 'snow-fall': 'Snowfall', 'snow-wind': 'Wind', 'snow-radar': 'Radar', 'snow-stations': 'Stations', 'terrain-slope': 'Slope', 'terrain-aspect': 'Aspect', 'terrain-shade': 'Shadows', 'terrain-hours': 'Sun hours',
   'land-access': 'Public land', 'land-parking': 'Parking', 'land-trails': 'Trails', 'land-forest': 'Forest', 'land-notices': 'Rules', 'land-cliffs': 'Cliffs' };
 const DETAILS = ['map-names', 'map-roads', 'map-contours'];
