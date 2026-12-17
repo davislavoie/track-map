@@ -31,7 +31,7 @@ export async function init(ctx) {
   document.head.append(link);
 
   const saved = JSON.parse(localStorage.getItem('sky-pin') || 'null');
-  const s = { on: false, pin: saved || null, day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null };
+  const s = { on: false, curve3d: localStorage.getItem('sky-curve') === '1', pin: saved || null, day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null };
   let marker = null, timer = null;
 
   // ---------------------------------------------------------- the bar
@@ -47,6 +47,7 @@ export async function init(ctx) {
     <canvas height="70" aria-hidden="true"></canvas>
     <input type="range" min="0" max="1439" step="1" aria-label="Time of day">
     <div class="sky-times"></div>
+    <label class="sky-opt"><input type="checkbox" data-curve> Follow Earth's curve <small>(lines bend on the flat map; matters over long distances)</small></label>
     <p>Drag the pin, or tap the map to move it. Flat horizon: behind a ridge the sun rises later and sets earlier.</p>`;
   const [dateEl, range] = bar.querySelectorAll('input'), out = bar.querySelector('output'), canvas = bar.querySelector('canvas');
   const timesEl = bar.querySelector('.sky-times'), playBtn = bar.querySelector('[data-play]');
@@ -117,8 +118,10 @@ export async function init(ctx) {
     const len = metresPerPx * .3 * Math.min(c.clientWidth, c.clientHeight);   // short enough that labels clear the panel and the bar
     const features = [];
     const ray = (kind, az, label, thick, below = false, k = 1) => {
-      const end = destination(lon, lat, az, len * k), far = destination(lon, lat, az, len * 12);   // the line runs off the screen; the label stays in view
-      features.push({ type: 'Feature', properties: { kind, thick, below }, geometry: { type: 'LineString', coordinates: [s.pin, far] } },
+      // the line runs off the screen and the label stays in view. Curved: the great circle that starts at this bearing, which bends on a flat map
+      const end = destination(lon, lat, az, len * k), n = s.curve3d ? 64 : 1;
+      const line = [s.pin, ...Array.from({ length: n }, (_, i) => destination(lon, lat, az, len * 12 * (i + 1) / n))];
+      features.push({ type: 'Feature', properties: { kind, thick, below }, geometry: { type: 'LineString', coordinates: line } },
         { type: 'Feature', properties: { kind, thick, below, label }, geometry: { type: 'Point', coordinates: end } });
     };
     for (const [name, kind, body] of [['Sunrise', 'sunrise', sun], ['Sunset', 'sunset', sun], ['Moonrise', 'moonrise', moon], ['Moonset', 'moonset', moon]]) {
@@ -169,6 +172,9 @@ export async function init(ctx) {
   dateEl.addEventListener('change', () => dateEl.value && dateEl.checkValidity() && setDay(dateEl.value));
   bar.querySelector('[data-now]').addEventListener('click', () => { play(false); const now = new Date(); setDay(isoDay(now), false); setTime(now); });
   playBtn.addEventListener('click', () => play(!timer));
+  const curveEl = bar.querySelector('[data-curve]');
+  curveEl.checked = s.curve3d;
+  curveEl.addEventListener('change', () => { s.curve3d = curveEl.checked; localStorage.setItem('sky-curve', s.curve3d ? '1' : '0'); drawLines(); });
   bar.querySelector('[data-close]').addEventListener('click', () => toggle(false));
   addEventListener('resize', () => s.on && drawGraph());
   map.on('zoom', () => s.on && drawLines());
