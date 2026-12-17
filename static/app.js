@@ -89,7 +89,7 @@ const map = new maplibregl.Map({
   container: 'map',
   style: currentStyle(),
   center: [-72.75, 44.4], zoom: 8,
-  maxPitch: 78,
+  maxPitch: 87,                 // near ground level; orbit.js also keeps the camera above the point it turns around
   maxTileCacheZoomLevels: 10,   // keeps the tiles of a flight around
   attributionControl: { compact: true },
 });

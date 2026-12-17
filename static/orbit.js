@@ -92,14 +92,14 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
     if (!drag) return;
     if (drag.fresh) lift();
     const bearing = map.getBearing(), pitch = map.getPitch();
-    const dB = -dx * speed.turn;
+    const dB = dx * speed.turn;        // grab-the-model, like Onshape/SolidWorks: drag right, the near ground follows the mouse right
     let dP = -dy * speed.tilt;
     const maxP = map.getMaxPitch(), minP = map.getMinPitch?.() ?? 0;
     dP = Math.max(minP - pitch, Math.min(maxP - pitch, dP));
     const pivot = drag.pivot, v = enu(centrePoint(), pivot);
     let out = turn(v, dB, bearing + dB, dP);
-    // keep the camera above the pivot (looking down at it, at least 4 degrees): stop tilting there, keep turning
-    if (dP > 0 && cameraAbove(out, pitch + dP, pivot) < Math.sin(4 * DEG)) { dP = 0; out = turn(v, dB, bearing + dB, 0); }
+    // keep the camera above the pivot (looking down at it, at least 1.5 degrees): stop tilting there, keep turning
+    if (dP > 0 && cameraAbove(out, pitch + dP, pivot) < Math.sin(1.5 * DEG)) { dP = 0; out = turn(v, dB, bearing + dB, 0); }
     if (!dB && !dP) return;
     const q = new MercatorCoordinate(pivot.x + out[0], pivot.y - out[1], pivot.z + out[2]);
     map.jumpTo({ center: q.toLngLat(), elevation: q.toAltitude(), bearing: bearing + dB, pitch: pitch + dP });
