@@ -1,7 +1,7 @@
 // Sun & Moon: drop a pin, see which way the sun and moon rise and set from there, and scrub through the day.
 // Lines start at the pin: thick for rise and set, thin for where each one is at the chosen time. All worked out in the browser
 // (_sky_math.js), so the time bar moves the lines at once. Times are Vermont time.
-import { sun, moon, phase, dayAt, destination, RISE } from './_sky_math.js';
+import { sun, moon, phase, dayAt, destination, crossings, RISE } from './_sky_math.js';
 
 const TZ = 'America/New_York';
 const COLORS = { sunrise: '#f6c445', sunset: '#ef6a2c', sun: '#ffb020', moonrise: '#8fc5ff', moonset: '#5a7fd6', moon: '#dbe9ff' };
@@ -31,7 +31,7 @@ export async function init(ctx) {
   document.head.append(link);
 
   const saved = JSON.parse(localStorage.getItem('sky-pin') || 'null');
-  const s = { on: false, curve3d: localStorage.getItem('sky-curve') === '1', pin: saved || null, day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null };
+  const s = { hz: null, on: false, curve3d: localStorage.getItem('sky-curve') === '1', pin: saved || null, day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null };
   let marker = null, timer = null;
 
   // ---------------------------------------------------------- the bar
@@ -48,29 +48,63 @@ export async function init(ctx) {
     <input type="range" min="0" max="1439" step="1" aria-label="Time of day">
     <div class="sky-times"></div>
     <label class="sky-opt"><input type="checkbox" data-curve> Follow Earth's curve <small>(lines bend on the flat map; matters over long distances)</small></label>
-    <p>Drag the pin, or tap the map to move it. Flat horizon: behind a ridge the sun rises later and sets earlier.</p>`;
+    <p data-note></p>`;
   const [dateEl, range] = bar.querySelectorAll('input'), out = bar.querySelector('output'), canvas = bar.querySelector('canvas');
-  const timesEl = bar.querySelector('.sky-times'), playBtn = bar.querySelector('[data-play]');
+  const timesEl = bar.querySelector('.sky-times'), playBtn = bar.querySelector('[data-play]'), note = bar.querySelector('[data-note]');
+
+  // ---------------------------------------------------------- the skyline around the pin (api/terrain/horizon), when the terrain model covers it
+  let hzFor = null;
+  async function loadHorizon() {
+    const key = s.pin.join();
+    if (hzFor === key) return;
+    hzFor = key; s.hz = null;
+    try {
+      const [lon, lat] = s.pin, hz = await ctx.json(`api/terrain/horizon?lat=${lat}&lon=${lon}`);
+      if (hzFor === key) { s.hz = hz; computeDay(); setTime(s.t); }
+    } catch { /* outside the terrain data, or not built: flat horizon */ }
+  }
+  /** Skyline height in degrees toward compass az, or 0 (flat) where the model has no answer (it covers the sun's directions, 50-310). */
+  function skyline(az) {
+    const h = s.hz, f = h && (az - h.az0) / h.step;
+    if (!h || f < 0 || f > h.deg.length - 1) return 0;
+    const i = Math.min(Math.floor(f), h.deg.length - 2), u = f - i;
+    return h.deg[i] * (1 - u) + h.deg[i + 1] * u;
+  }
+  /** When the top edge of the sun or moon comes over the skyline, and goes behind it. */
+  function ridgeEvents(lat, lon) {
+    if (!s.hz) return [];
+    const out = [];
+    for (const [body, Name] of [[sun, 'Sun'], [moon, 'Moon']]) {
+      const clear = t => { const p = body(t, lat, lon); return p.alt + .27 - skyline(p.az); };   // .27: half the disc
+      for (const c of crossings(clear, 0, s.from, s.to, 300000)) out.push({ t: c.t, name: `${Name} ${c.up ? 'over' : 'behind'} ridge`, body: Name.toLowerCase(), up: c.up, ridge: true });
+    }
+    return out;
+  }
 
   // ---------------------------------------------------------- the day: events, curves for the graph
   function computeDay() {
     const [lon, lat] = s.pin;
     s.from = midnight(s.day); s.to = midnight(nextDay(s.day));
-    s.events = dayAt(lat, lon, s.from, s.to);
+    s.events = [...dayAt(lat, lon, s.from, s.to), ...ridgeEvents(lat, lon)].sort((a, b) => a.t - b.t);
     const n = 144, span = s.to - s.from;
-    s.curve = Array.from({ length: n + 1 }, (_, i) => { const t = new Date(+s.from + span * i / n); return [sun(t, lat, lon).alt, moon(t, lat, lon).alt]; });
+    s.curve = Array.from({ length: n + 1 }, (_, i) => { const t = new Date(+s.from + span * i / n), p = sun(t, lat, lon); return [p.alt, moon(t, lat, lon).alt, skyline(p.az)]; });
+    note.textContent = s.hz ? 'Ridge times use the skyline from a 10 m terrain model: bare ground, no trees. Drag the pin, or tap the map to move it.'
+      : 'Flat horizon here (no terrain model): behind a ridge the sun rises later and sets earlier. Drag the pin, or tap the map to move it.';
+    loadHorizon();
     range.max = Math.round(span / 60000) - 1;
     renderTimes();
   }
-  const at = name => s.events.find(e => e.name === name);
+  const at = name => s.events.find(e => e.name === name), last = name => s.events.findLast(e => e.name === name);
   function renderTimes() {
     const p = phase(new Date(+s.from + 12 * 3600e3));
-    const item = (label, e, cls = '') => `<span class="${cls}"><b>${esc(label)}</b>${e ? clock(e.t) : '—'}</span>`;
+    const item = (label, e, cls = '', none = '—') => `<span class="${cls}"><b>${esc(label)}</b>${e ? clock(e.t) : none}</span>`;
+    const sunUp = s.curve?.some(c => c[0] + .27 > c[2]), never = sunUp ? '—' : 'no direct sun';
     timesEl.innerHTML = [
-      item('First light', at('Astronomical dawn')), item('Blue hour', at('Civil dawn'), 'blue'), item('Sunrise', at('Sunrise'), 'rise'),
-      item('Golden until', at('Golden hour ends'), 'gold'), item('Golden from', at('Golden hour begins'), 'gold'), item('Sunset', at('Sunset'), 'set'),
+      item('First light', at('Astronomical dawn')), item('Blue hour', at('Civil dawn'), 'blue'), item('Sunrise', at('Sunrise'), 'rise'), ...(s.hz ? [item('Over the ridge', at('Sun over ridge'), 'rise', never)] : []),
+      item('Golden until', at('Golden hour ends'), 'gold'), item('Golden from', at('Golden hour begins'), 'gold'), ...(s.hz ? [item('Behind the ridge', last('Sun behind ridge'), 'set', never)] : []), item('Sunset', at('Sunset'), 'set'),
       item('Blue until', at('Civil dusk'), 'blue'), item('Dark', at('Astronomical dusk')),
-      item('Moonrise', at('Moonrise'), 'mrise'), item('Moonset', at('Moonset'), 'mset'),
+      item('Moonrise', at('Moonrise'), 'mrise'), ...(s.hz ? [item('Moon over ridge', at('Moon over ridge'), 'mrise')] : []),
+      item('Moonset', at('Moonset'), 'mset'), ...(s.hz ? [item('Moon behind ridge', last('Moon behind ridge'), 'mset')] : []),
       `<span class="moon"><b>${esc(p.name)}</b>${Math.round(p.lit * 100)}% lit</span>`,
     ].join('');
   }
@@ -85,6 +119,10 @@ export async function init(ctx) {
     const sky = a => a >= 6 ? '#cfe3f5' : a >= RISE ? '#f8d58a' : a >= -4 ? '#f3b17a' : a >= -6 ? '#6f8fd0' : a >= -12 ? '#38508c' : a >= -18 ? '#22325e' : '#141c33';
     s.curve.forEach(([a], i) => { g.fillStyle = sky(a); g.fillRect(x(i), 0, w / n + 1, h); });
     g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(w, y(0)); g.stroke();   // horizon
+    if (s.hz) {   // the skyline in the sun's direction: where the sun curve dips into it, the sun is behind the ridge
+      g.fillStyle = 'rgba(28,34,42,.6)'; g.beginPath(); g.moveTo(0, h);
+      s.curve.forEach((c, i) => g.lineTo(x(i), y(Math.max(c[2], 0)))); g.lineTo(w, h); g.closePath(); g.fill();
+    }
     const line = (k, color, dash) => { g.strokeStyle = color; g.lineWidth = 2.5; g.setLineDash(dash); g.beginPath(); s.curve.forEach((c, i) => (i ? g.lineTo : g.moveTo).call(g, x(i), y(c[k]))); g.stroke(); g.setLineDash([]); };
     line(1, '#e9f2ff', [4, 3]); line(0, '#ff9a1f', []);
     const tx = (s.t - s.from) / (s.to - s.from) * w;
@@ -127,6 +165,11 @@ export async function init(ctx) {
     for (const [name, kind, body] of [['Sunrise', 'sunrise', sun], ['Sunset', 'sunset', sun], ['Moonrise', 'moonrise', moon], ['Moonset', 'moonset', moon]]) {
       const e = at(name);
       if (e) ray(kind, body(e.t, lat, lon).az, `${name} ${clock(e.t)}`, true, false, .9);
+    }
+    // over and behind the ridge: thin, in the same colours, labels a little further out so they don't sit on the flat ones
+    for (const [name, kind, body, pick] of [['Sun over ridge', 'sunrise', sun, at], ['Sun behind ridge', 'sunset', sun, last], ['Moon over ridge', 'moonrise', moon, at], ['Moon behind ridge', 'moonset', moon, last]]) {
+      const e = pick(name);
+      if (e) ray(kind, body(e.t, lat, lon).az, `${name} ${clock(e.t)}`, false, false, .68);
     }
     const sn = sun(s.t, lat, lon), mn = moon(s.t, lat, lon);
     ray('sun', sn.az, `Sun ${Math.round(sn.alt)}°`, false, sn.alt < RISE, 1.08);

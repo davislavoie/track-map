@@ -543,6 +543,19 @@ def describe(lat: float, lon: float, day: date | None = None) -> dict | None:
             "note": "Bare ground from a 10 m elevation model: no trees, and cliffs smaller than about 10 m are smoothed out."}
 
 
+@router.get("/terrain/horizon")
+def horizon(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
+    """How high the skyline is from one spot, every AZ_STEP degrees of compass from AZ0: for sunrise over the ridge."""
+    try:
+        if math.isnan(float(sample(["dem"], [lat], [lon])["dem"][0])):
+            raise HTTPException(404, "Outside the terrain data")
+        x, y = merc(lon, lat)
+        hz = _horizon((x - 5, y - 5, x + 5, y + 5), (1, 1), np.arange(AZ_N))[:, 0, 0]
+    except FileNotFoundError as e:
+        raise _missing(e)
+    return JSONResponse({"az0": AZ0, "step": AZ_STEP, "deg": [round(float(h), 2) for h in hz]}, headers={"Cache-Control": "max-age=86400"})
+
+
 @router.get("/terrain/point")
 def point(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), date: str | None = None):
     try:

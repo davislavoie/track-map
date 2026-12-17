@@ -113,3 +113,18 @@ def test_prune_keeps_only_the_current_tiles(tmp_path, monkeypatch):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["2"] and (tmp_path / "2/sun/2026-01-01").exists()
     T.prune(keep_days=-1)
     assert not (tmp_path / "2/sun/2026-01-01").exists() and (tmp_path / "2/slope").exists()
+
+
+@built
+def test_horizon_profile():
+    """The skyline the Sun & Moon tool reads: low all round from a summit, a high ridge from a valley, nothing outside the data."""
+    import json
+    from fastapi import HTTPException
+    top = json.loads(T.horizon(lat=44.5439, lon=-72.8143).body)                 # Mount Mansfield summit
+    assert len(top["deg"]) == T.AZ_N and max(top["deg"]) < 8
+    low = json.loads(T.horizon(lat=44.47, lon=-72.92).body)                     # a valley near Jericho: ridge to the WSW
+    worst = low["deg"].index(max(low["deg"]))
+    assert max(low["deg"]) > 15 and 220 <= low["az0"] + low["step"] * worst <= 270
+    with pytest.raises(HTTPException) as e:
+        T.horizon(lat=40, lon=-100)
+    assert e.value.status_code == 404
