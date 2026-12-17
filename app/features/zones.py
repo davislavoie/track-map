@@ -12,16 +12,17 @@ personal (notes from your own guidebooks, say): it lives with your saved routes,
 from __future__ import annotations
 
 import json
-import os
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
+from ..data import DATA_DIR
+
 router = APIRouter(prefix="/zones")
 FILE = Path(__file__).with_name("zones.json")
-MINE = Path(os.getenv("DATA_DIR") or Path(os.getenv("CACHE_DIR", "./cache")) / ".." / "userdata") / "my_zones.json"
+MINE = DATA_DIR / "my_zones.json"
 SUMMARY = ("id", "name", "kind", "state", "area", "lat", "lon", "where", "vertical_m", "vertical_from", "status", "organisation", "confidence", "avalanche", "in_region", "mine")
 
 

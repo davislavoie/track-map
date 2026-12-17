@@ -25,6 +25,7 @@ log = logging.getLogger("track-map")
 INFLUX_URL = os.getenv("INFLUX_URL", "http://localhost:8086")
 INFLUX_DB = os.getenv("INFLUX_DB", "garmin_data")
 CACHE_DIR = Path(os.getenv("CACHE_DIR", "./cache"))
+DATA_DIR = Path(os.getenv("DATA_DIR") or CACHE_DIR.resolve().parent / "userdata")   # saved routes, segments, goals, own zones: back this up
 CACHE_VERSION = 4  # bump when the cached activity format changes
 
 OVERVIEW_TOLERANCE_M = 8    # simplification for the all-tracks map

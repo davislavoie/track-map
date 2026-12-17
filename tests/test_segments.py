@@ -262,5 +262,6 @@ def test_other_sites_cannot_change_anything(client):
     assert client.post("/api/segments", content=body, headers={**js, "origin": "http://evil.example"}).status_code == 403
     assert client.post("/api/segments", content=body, headers={**js, "origin": "null"}).status_code == 403
     assert client.post("/api/segments", content=body, headers={**js, "sec-fetch-site": "same-site"}).status_code == 403
+    assert client.post("/api/segments", content=body, headers={**js, "host": "evil.example", "origin": "http://evil.example"}).status_code == 403
     assert client.delete("/api/segments/1").status_code == 415
     assert client.post("/api/segments", content=body, headers={**js, "origin": "http://testserver", "sec-fetch-site": "same-origin"}).status_code == 201

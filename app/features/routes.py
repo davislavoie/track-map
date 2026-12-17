@@ -15,7 +15,7 @@
 `straight` on a point means: go straight to it from the point before (off-trail); otherwise follow trails.
 Saved routes are user data, the only thing in this app that can't be rebuilt. They live in DATA_DIR/routes.sqlite.
 
-The map has no login, so requests that change something need a JSON content type and must not come from another website.
+The map has no login, so requests that change something go through segments.guard: JSON only, this map's own pages only.
 """
 from __future__ import annotations
 
@@ -37,7 +37,6 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
 import numpy as np
@@ -47,14 +46,14 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
-from ..data import haversine, simplify
+from ..data import DATA_DIR, haversine, simplify
+from .segments import guard
 
 log = logging.getLogger("track-map")
 router = APIRouter()
 
 BROUTER_URL = os.getenv("BROUTER_URL", "http://localhost:17777").rstrip("/")
 GEO_DIR = Path(os.getenv("GEO_DIR", "./geo"))
-DATA_DIR = Path(os.getenv("DATA_DIR") or Path(os.getenv("CACHE_DIR", "./cache")) / ".." / "userdata")
 
 MAX_POINTS = 500
 MAX_KM = 300            # straight-line sum between the points
@@ -709,20 +708,8 @@ class GpxIn(BaseModel):
     gpx: str
 
 
-def check_origin(req: Request) -> None:
-    """Keep other websites from using a visitor's browser to reach this server. A JSON content type can't be sent
-    cross-site without a CORS preflight, which is never answered; Origin and Sec-Fetch-Site are the second lock."""
-    if req.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
-        raise HTTPException(415, "Send application/json")
-    if req.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
-        raise HTTPException(403, "Cross-site request refused")
-    origin = req.headers.get("origin")
-    if origin is not None and urlsplit(origin).netloc.lower() != req.headers.get("host", "").lower():
-        raise HTTPException(403, "Cross-site request refused")
-
-
 async def read(req: Request, model: type[BaseModel], limit: int = MAX_BODY):
-    check_origin(req)
+    guard(req)
     size = req.headers.get("content-length", "0")
     if not size.isdigit() or int(size) > limit:
         raise HTTPException(413, "Too large")
@@ -811,7 +798,7 @@ async def edit_route(rid: str, req: Request):
 
 @router.delete("/routes/{rid}")
 def delete_route(rid: str, req: Request):
-    check_origin(req)
+    guard(req)
     with db() as c:
         row(c, rid)
         c.execute("DELETE FROM deleted WHERE id = ? OR deleted < ?", (rid, time.time() - TRASH_DAYS * 86400))
@@ -822,7 +809,7 @@ def delete_route(rid: str, req: Request):
 
 @router.post("/routes/{rid}/restore")
 def restore_route(rid: str, req: Request):
-    check_origin(req)
+    guard(req)
     with db() as c:
         c.execute("INSERT OR IGNORE INTO routes SELECT id, name, profile, points, plan, line, created, updated FROM deleted WHERE id = ?", (rid,))
         c.execute("DELETE FROM deleted WHERE id = ?", (rid,))
@@ -831,7 +818,7 @@ def restore_route(rid: str, req: Request):
 
 @router.post("/routes/{rid}/duplicate", status_code=201)
 def duplicate_route(rid: str, req: Request):
-    check_origin(req)
+    guard(req)
     with db() as c:
         r = full(row(c, rid))
     return insert(clean_name(r["name"][:93] + " (copy)"), r["profile"], r["points"], r["plan"])

@@ -16,6 +16,7 @@ services:
       GEO_DIR: /data/geo
       DATA_DIR: /data/userdata
       BROUTER_URL: http://brouter:17777
+      MAP_HOSTS: ${MAP_HOSTS:-}   # the names the map is opened by (set in .env); saving and deleting refuse any other (app/features/segments.py)
     extra_hosts:
       - host.docker.internal:host-gateway
     volumes:
@@ -24,7 +25,7 @@ services:
       - ${HOME}/track-map-userdata:/data/userdata    # saved routes, segments and goals: back this up
       - track-cache:/data/cache          # per-activity cache, so restarts are instant
     ports:
-      - "8090:8090"
+      - "${MAP_BIND:-127.0.0.1}:8090:8090"   # set MAP_BIND in .env to the Tailscale address: the map has no login and shows where you live. Needs net.ipv4.ip_nonlocal_bind=1 so it can start before Tailscale is up at boot
     networks:
       - sunset
       - routing

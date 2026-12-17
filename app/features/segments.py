@@ -25,7 +25,6 @@ import sys
 import threading
 import time
 from contextlib import closing
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import numpy as np
@@ -33,11 +32,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
 
-from ..data import CACHE_DIR, R_EARTH, elevation_gain_loss
+from ..data import DATA_DIR, R_EARTH, elevation_gain_loss
 
 log = logging.getLogger("track-map")
 router = APIRouter()
-DATA_DIR = Path(os.getenv("DATA_DIR") or CACHE_DIR.resolve().parent / "userdata")
 
 STEP = 10.0             # m between samples of segments and tracks
 NEAR = 25.0             # m from the segment's line that still counts as on it
@@ -48,14 +46,25 @@ MAX_SEGMENTS = 300
 
 # ---------------------------------------------------------------- requests that change something
 
+# Names this map is opened by (MAP_HOSTS in compose.yml), plus <name>.<tailnet>.ts.net and the test client's.
+HOSTS = {h.strip().lower() for h in os.getenv("MAP_HOSTS", "").split(",") if h.strip()} | {"localhost", "127.0.0.1", "testserver"}
+
+
+def own_host(host: str) -> bool:
+    name = host.lower().rsplit(":", 1)[0] if host.count(":") == 1 else host.lower()
+    return name in HOSTS or (name.endswith(".ts.net") and name.split(".", 1)[0] in HOSTS)
+
+
 def guard(request: Request) -> None:
     """The map has no login, so another website open in the same browser must not be able to change things here.
-    A JSON body makes browsers ask first (CORS preflight, never granted); the origin check says no outright."""
+    A JSON body makes browsers ask first (CORS preflight, never granted); the origin check says no outright.
+    The Host check stops DNS rebinding, where a site points its own name at this server so that Origin and Host agree."""
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "Send JSON")
-    origin, site = request.headers.get("origin"), request.headers.get("sec-fetch-site")
-    hosts = {request.headers.get("host"), request.headers.get("x-forwarded-host")} - {None}
-    if (origin is not None and urlsplit(origin).netloc not in hosts) or (site not in (None, "same-origin")):
+    host, origin = request.headers.get("host", ""), request.headers.get("origin")
+    if not own_host(host):
+        raise HTTPException(403, "Open the map by its own address")
+    if (origin is not None and urlsplit(origin).netloc.lower() != host.lower()) or request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
         raise HTTPException(403, "Only this map's own pages can do that")
 
 

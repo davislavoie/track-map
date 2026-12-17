@@ -227,7 +227,8 @@ def test_other_websites_cannot_change_anything(client):
                         ("POST", f"/api/routes/{rid}/duplicate"), ("POST", "/api/routes/plan"), ("POST", "/api/routes/import")):
         body = json.dumps(BODY)
         assert client.request(method, url, content=body, headers={"Content-Type": "text/plain"}).status_code == 415
-        for bad in ({"Origin": "https://evil.example"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}):
+        for bad in ({"Origin": "https://evil.example"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"},
+                    {"Host": "evil.example", "Origin": "http://evil.example"}):   # DNS rebinding: Origin and Host agree, Host is foreign
             assert client.request(method, url, content=body, headers={**js, **bad}).status_code == 403
     ok = client.post("/api/routes", json=BODY, headers={"Origin": "http://testserver", "Sec-Fetch-Site": "same-origin"})
     assert ok.status_code == 201 and len(client.get("/api/routes").json()) == 2
