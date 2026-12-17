@@ -368,3 +368,6 @@ button:active { transform: scale(.98); }
   .tile img { width: 56px; height: 56px; }
   #dock { left: 10px; right: 10px; bottom: calc(var(--sheet-h, 34vh) + 10px); }
 }
+
+/* a card on the map wins over the legend (phones have no room for both) */
+@media (max-width: 720px) { body:has(.maplibregl-popup) .legend { display: none; } .legend { top: calc(118px + env(safe-area-inset-top)); } }

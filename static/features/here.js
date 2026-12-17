@@ -200,6 +200,8 @@ export async function init(ctx) {
     const { lat, lon, name } = e.detail || {};
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
     // whoever sent this may be flying there: the card is sized for where the spot ends up
+    // a spot off the screen: go there first
+    if (!map.isMoving() && !map.getBounds().contains([lon, lat])) map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 13), duration: 700 });
     setTimeout(() => (map.isMoving() ? map.once('moveend', () => setTimeout(open, 30, lat, lon, name || null)) : open(lat, lon, name || null)), 60);
   });
 }

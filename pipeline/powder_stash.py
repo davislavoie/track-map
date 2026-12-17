@@ -11,7 +11,7 @@ Geometric mean of the things that make a stash, each 0-1 (weights in W):
   crest    a short way below the upwind ridge (where the wind drops its load), not far down the slope
   cool     little winter sun, so it stays soft
   feed     a big windward slope or ridge behind it to blow snow in
-When grid/powder_load.tif (last winter's storms and drift) and grid/snow_persist.tif (snow lasting longer in spring, seen from space)
+When grid/powder_load_mean.tif and powder_days_mean.tif (four winters of storms and drift, pipeline/powder_load.py) and grid/snow_persist.tif (snow lasting longer in spring, seen from space)
 exist, they multiply in. Nothing here is personal; it is physics plus last winter's weather.
 """
 import json
@@ -82,10 +82,10 @@ def parts(f, k, wind):
              height=ramp(dem, 400, 740), crest=ramp(crest, -5, 25) * (1 - .6 * ramp(crest, 260, 520)), cool=1 - .8 * ramp(smooth(f["solar_winter"]), 1.9, 3.0),
              feed=.4 + .6 * ramp(rise, 80, 400))
     v = np.exp(sum(W[n] * np.log(np.maximum(p[n], .02)) for n in W))
-    for extra, lo, hi in (("powder_load", None, None), ("snow_persist", -5, 15)):
+    # evidence from the weather and from space: % extra snow from drifting (4 winters' mean), days of soft snow, later melt-out
+    for extra, lo, hi in (("powder_load_mean", 0, 10), ("powder_days_mean", 15, 55), ("snow_persist", -5, 15)):
         if extra in f:
-            e = f[extra]
-            e = ramp(e, lo, hi) if lo is not None else ramp(e, np.nanpercentile(e, 30), np.nanpercentile(e, 97))
+            e = ramp(f[extra], lo, hi)
             v = v * np.where(np.isfinite(e), .5 + .5 * e, 1)
     bad = np.isnan(dem) | (s > 45) | (f["access"] == 3) | (np.nan_to_num(f["land_flags"]).astype(int) & (1 | 16) > 0)
     return np.where(bad, np.nan, v)
@@ -108,7 +108,7 @@ def tile(job):
 
 def main():
     t0, wind = time.time(), drift_weights()
-    extras = [n for n in ("powder_load", "snow_persist") if (GEO / f"grid/{n}.tif").exists()]
+    extras = [n for n in ("powder_load_mean", "powder_days_mean", "snow_persist") if (GEO / f"grid/{n}.tif").exists()]
     print("wind shares", {k: round(v, 2) for k, v in wind.items()}, "extra evidence", extras, flush=True)
     with rasterio.open(GEO / "grid/dem.tif") as d:
         H, Wd = d.height, d.width
