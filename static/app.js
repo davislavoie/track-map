@@ -1,6 +1,7 @@
 import * as maplibregl from './vendor/maplibre-gl.mjs';
 import { createUi, ICONS } from './ui.js';
 import { createFlight } from './flight.js';
+import { createOrbit } from './orbit.js';
 import { BASES, setup as setupBases, style as baseStyle } from './basemaps.js';
 
 // ------------------------------------------------------------ constants
@@ -209,22 +210,21 @@ function skyFor() {
       : { 'sky-color': '#7fb4e6', 'horizon-color': '#e7eef5', 'fog-color': '#eef2f6', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.3, 'atmosphere-blend': 0.7 };
 }
 function setInteraction3D(on) {
-  // Mouse: right-drag (or ctrl-drag) always tilts and turns; in 2D it switches 3D on as it starts (see below).
+  // Mouse: orbit.js (right-drag or ctrl-drag turns and tilts around the point under the mouse, and goes 3D on a flat map).
   // Touch: two-finger tilt and turn only in 3D, so pinching a flat map never twists it by accident.
-  map.dragRotate.enable();
   on ? map.touchPitch.enable() : map.touchPitch.disable();
   on ? map.touchZoomRotate.enableRotation() : map.touchZoomRotate.disableRotation();
 }
-// Right-drag on a flat map: go 3D right away, without the camera swing, so the drag itself does the tilting.
-const into3D = e => {
-  if (state.terrain || flight || !e.originalEvent || e.originalEvent.type.startsWith('touch')) return;
-  state.terrain = true;
-  localStorage.setItem('terrain', '1');
-  applyTerrain(false);
-  if (state.detail) renderFlyButton();
-};
-map.on('rotatestart', into3D);
-map.on('pitchstart', into3D);
+createOrbit({
+  map, MercatorCoordinate: maplibregl.MercatorCoordinate,
+  busy: () => !!flight,
+  before3D() {                       // straight into 3D, no camera swing: the drag itself does the tilting
+    state.terrain = true;
+    localStorage.setItem('terrain', '1');
+    applyTerrain(false);
+    if (state.detail) renderFlyButton();
+  },
+});
 
 // Middle button drags the map, like the left one (MapLibre only pans with the left button). Short glide on release.
 {
