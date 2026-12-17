@@ -117,8 +117,8 @@ export async function init(ctx) {
     const len = metresPerPx * .3 * Math.min(c.clientWidth, c.clientHeight);   // short enough that labels clear the panel and the bar
     const features = [];
     const ray = (kind, az, label, thick, below = false, k = 1) => {
-      const end = destination(lon, lat, az, len * k);
-      features.push({ type: 'Feature', properties: { kind, thick, below }, geometry: { type: 'LineString', coordinates: [s.pin, end] } },
+      const end = destination(lon, lat, az, len * k), far = destination(lon, lat, az, len * 12);   // the line runs off the screen; the label stays in view
+      features.push({ type: 'Feature', properties: { kind, thick, below }, geometry: { type: 'LineString', coordinates: [s.pin, far] } },
         { type: 'Feature', properties: { kind, thick, below, label }, geometry: { type: 'Point', coordinates: end } });
     };
     for (const [name, kind, body] of [['Sunrise', 'sunrise', sun], ['Sunset', 'sunset', sun], ['Moonrise', 'moonrise', moon], ['Moonset', 'moonset', moon]]) {
