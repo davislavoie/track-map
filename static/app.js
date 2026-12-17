@@ -1008,6 +1008,12 @@ const ctx = {
   currentTab: () => tab,
   /** Run fn(map) now and after every base map change: add your sources and layers in it (check they don't exist). */
   onStyle(fn) { styleHooks.push(fn); if (map.getSource('tracks')) runHook(fn); },
+  /** Show or hide every layer drawn from source id, keeping its tiles. False if there are none yet. */
+  showSource(id, on) {
+    let found = false;
+    for (const l of map.getLayersOrder()) if (map.getLayer(l).source === id) { found = true; map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'); }
+    return found;
+  },
   /** addLayer's beforeId, so overlays sit under the activity tracks. */
   belowTracks: () => (map.getLayer('tracks-shadow') ? 'tracks-shadow' : undefined),
   onPhoto: () => state.base === 'satellite',
@@ -1033,7 +1039,7 @@ const ctx = {
   },
   setLayer, refreshLegend: renderLayers,
   /** Pills along the top, a floating bar instead of them, a bar along the bottom, a short message, the panel's size. See ui.js. */
-  addPill: o => ui.addPill(o), setToolbar: el => ui.setToolbar(el), setDock: el => ui.setDock(el), toast: t => ui.toast(t), setPanel: v => ui.setPanel(v), panelSize: () => ui.panelSize(), ICONS,
+  addPill: o => ui.addPill(o), closeMenu: () => ui.closeMenu(), setToolbar: el => ui.setToolbar(el), setDock: el => ui.setDock(el), toast: t => ui.toast(t), setPanel: v => ui.setPanel(v), panelSize: () => ui.panelSize(), ICONS,
   isLayerOn: id => !!layers.find(l => l.id === id)?.on,
   async json(url, opts) {
     const r = await fetch(url, opts);

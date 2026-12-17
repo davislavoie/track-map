@@ -264,10 +264,10 @@ body.panel-hidden .round-stack { left: 38px; }
 .pill-btn.primary:hover { filter: brightness(1.07); }
 .pill-menu { position: fixed; z-index: 6; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; max-width: 330px; }
 .pill-menu p { color: var(--text-2); font-size: 12px; margin-top: 10px; }
-#menu-year, #menu-heat { display: flex; flex-direction: column; padding: 6px; min-width: 130px; }
-#menu-year button, #menu-heat button { border: 0; background: none; text-align: left; padding: 9px 12px; border-radius: 10px; font-size: 14px; }
-#menu-year button:hover, #menu-heat button:hover { background: var(--hover); }
-#menu-year button[aria-pressed="true"], #menu-heat button[aria-pressed="true"] { font-weight: 600; background: var(--selected); }
+#menu-year, #menu-heat, #menu-sky { display: flex; flex-direction: column; padding: 6px; min-width: 130px; }
+#menu-year button, #menu-heat button, #menu-sky button { border: 0; background: none; text-align: left; padding: 9px 12px; border-radius: 10px; font-size: 14px; }
+#menu-year button:hover, #menu-heat button:hover, #menu-sky button:hover { background: var(--hover); }
+#menu-year button[aria-pressed="true"], #menu-heat button[aria-pressed="true"], #menu-sky button[aria-pressed="true"] { font-weight: 600; background: var(--selected); }
 #mini-search { display: none; color: var(--text-2); min-width: 210px; font-weight: 400; }
 body.panel-hidden #mini-search { display: inline-flex; }
 

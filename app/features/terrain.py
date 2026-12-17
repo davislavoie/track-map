@@ -5,6 +5,9 @@
   GET /api/terrain/sun/{date}/{z}/{x}/{y}     bit planes: is this pixel in the sun, every 10 minutes of the day
   GET /api/terrain/sun/{date}?lat&lon         that day's time steps, sunrise and sunset
   GET /api/terrain/point?lat&lon&date         everything about one spot
+  GET /api/terrain/horizon?lat&lon            skyline around one spot, bare and with trees
+  GET /api/terrain/view/{az}/{z}/{x}/{y}.png  how low the skyline is toward compass az, trees included: sunrise and sunset spots
+  GET /api/terrain/viewpoints?az&w&s&e&n      the best of those spots in a box
 
 Data comes from pipeline/terrain.py. Other features can import:
 
@@ -389,7 +392,7 @@ STYLE = "b"     # bump when the same data should give different tiles
 
 
 def _stamp():  # rebuilt rasters get a new tile cache and new URLs
-    return STYLE + str(max(int(_path(x).stat().st_mtime) for x in ("slope", "aspect", "horizon") if _path(x).exists()))
+    return STYLE + str(max(int(_path(x).stat().st_mtime) for x in ("slope", "aspect", "horizon", "dem", "canopy_height", "forest_type") if _path(x).exists()))
 
 
 def _average(cls, table, k):
@@ -456,6 +459,125 @@ def colour_tile(kind: str, z: int, x: int, y: int, v: str | None = None):
         raise _missing(e)
     _save(p, data)
     return Response(data, media_type="image/png", headers=head)
+
+
+# ---------------------------------------------------------------- where you can see the sun or moon rise and set
+EYE = 1.7                                    # metres above the ground
+TREE_FAR = 1500                              # true metres; beyond that a 25 m tree is under a degree, and the horizon model has the terrain
+VIEW_CLASSES = [(0.5, "#c2185b"), (1.5, "#ef5a28"), (3, "#f79c33"), (5, "#f8d64e")]   # skyline at or below this many degrees
+VIEW_LUT = _lut([c for _, c in VIEW_CLASSES])
+
+
+def _surface(bounds, n):
+    """Ground and tree tops around bounds, in cells of at least the 10 m grid and at most n across, padded by TREE_FAR.
+    (surf, eye, pad, true metres per cell, no-data-or-water mask over bounds)."""
+    a = _ds("dem").res[0]
+    m = max(a, max(bounds[2] - bounds[0], bounds[3] - bounds[1]) / n)      # EPSG:3857 metres per cell
+    rows, cols = max(1, round((bounds[3] - bounds[1]) / m)), max(1, round((bounds[2] - bounds[0]) / m))
+    res = m * float(cos_lat((bounds[1] + bounds[3]) / 2))
+    pad = math.ceil(TREE_FAR / res)
+    ib = (bounds[0], bounds[3] - rows * m, bounds[0] + cols * m, bounds[3])
+    wide = (ib[0] - pad * m, ib[1] - pad * m, ib[2] + pad * m, ib[3] + pad * m)
+    shape, inner = (rows + 2 * pad, cols + 2 * pad), (slice(pad, pad + rows), slice(pad, pad + cols))
+    how = Resampling.average if m > 1.5 * a else Resampling.nearest
+    dem = _read("dem", wide, shape, how).astype("float32")
+    tree = _read("canopy_height", wide, shape, how).astype("float32")
+    bad = dem < -1000
+    surf = np.where(bad, -9999, dem + np.where(tree > 250, 0, tree))       # no data never blocks the view
+    water = _read("forest_type", ib, (rows, cols)) == 7
+    return surf, dem[inner] + EYE, pad, res, bad[inner] | water
+
+
+def _trees(surf, eye, pad, az, res):
+    """Steepest angle up to the ground and tree tops toward compass az, within TREE_FAR, from every cell of eye. Degrees."""
+    h, w = eye.shape
+    out = np.degrees(np.arctan2(surf[pad:pad + h, pad:pad + w] - eye, res / 2)).astype("float32")   # your own cell: standing in the trees
+    east, south = math.sin(math.radians(az)) / res, -math.cos(math.radians(az)) / res
+    seen = {(0, 0)}
+    for d in np.r_[np.arange(1, 41), np.geomspace(40, pad, 24)] * res:   # every cell for the first 40, so a line of trees is not skipped
+        dr, dc = round(south * d), round(east * d)
+        if (dr, dc) in seen or max(abs(dr), abs(dc)) > pad:
+            continue
+        seen.add((dr, dc))
+        rise = surf[pad + dr:pad + dr + h, pad + dc:pad + dc + w] - eye
+        np.maximum(out, np.degrees(np.arctan2(rise, math.hypot(dr, dc) * res)), out=out)
+    return out
+
+
+def _terrain_skyline(bounds, shape, az):
+    f = min(max((az - AZ0) / AZ_STEP, 0), AZ_N - 1.001)   # the model stops at 50 and 310 degrees: past that, the edge is used
+    b, u = int(f), f - int(f)
+    hz = _horizon(bounds, shape, [b, b + 1])
+    return hz[0] * (1 - u) + hz[1] * u
+
+
+def view(bounds, az: float, n: int = 256) -> np.ndarray:
+    """How high the skyline is toward compass az from each cell of bounds, trees included: the sun or moon on that bearing is in sight
+    from there once it is higher than this. Degrees, NaN on water and outside the data. About n cells across, never finer than 10 m."""
+    surf, eye, pad, res, bad = _surface(bounds, n)
+    out = np.maximum(_trees(surf, eye, pad, az, res), _terrain_skyline(bounds, eye.shape, az))
+    out[bad] = np.nan
+    return out
+
+
+def view_class(deg):
+    """0 = blocked or no data, 1 = skyline at or under VIEW_CLASSES[0], ..."""
+    deg = np.asarray(deg)
+    worse = sum((deg > lim).astype("u1") for lim, _ in VIEW_CLASSES)
+    return np.where(np.isnan(deg) | (worse == len(VIEW_CLASSES)), 0, worse + 1).astype("u1")
+
+
+@router.get("/terrain/view/{az}/{z}/{x}/{y}.png")
+def view_tile(az: int, z: int, x: int, y: int, v: str | None = None):
+    if not 0 <= az < 360:
+        raise HTTPException(404, "No such bearing")
+    _check(z, x, y)
+    head = {"Cache-Control": _keep(v)}
+    try:
+        p = TILES / _stamp() / "view" / str(az) / f"{z}-{x}-{y}.png"
+        if p.exists():
+            return Response(p.read_bytes(), media_type="image/png", headers=head)
+        b = tile_bounds(z, x, y)
+        if not _overlaps(b):
+            return Response(status_code=204, headers=head)
+        cls = view_class(view(b, az))
+    except (FileNotFoundError, ValueError) as e:
+        raise _missing(e)
+    i = np.arange(256) * cls.shape[0] // 256
+    data = pictures.indexed(cls[i][:, np.arange(256) * cls.shape[1] // 256], VIEW_LUT)
+    _save(p, data)
+    return Response(data, media_type="image/png", headers=head)
+
+
+@router.get("/terrain/viewpoints")
+def viewpoints(az: float = Query(ge=0, lt=360), w: float = Query(ge=-180, le=180), s: float = Query(ge=-85, le=85),
+               e: float = Query(ge=-180, le=180), n: float = Query(ge=-85, le=85), limit: int = Query(8, ge=1, le=20)):
+    """The places in a box with the lowest skyline toward az, spread out: where to watch a sunrise, sunset, moonrise or moonset."""
+    (x0, x1), (y0, y1) = merc([w, e], [s, n])
+    if not (x1 > x0 and y1 > y0) or max(x1 - x0, y1 - y0) > 80000:
+        raise HTTPException(400, "Zoom in: look in a box under about 50 km across")
+    try:
+        deg = view((x0, y0, x1, y1), az, 320)
+    except FileNotFoundError as e:
+        raise _missing(e)
+    good = np.flatnonzero(np.nan_to_num(deg, nan=99).ravel() <= VIEW_CLASSES[-1][0])
+    sep2 = (max(deg.shape) / 10) ** 2
+    picks = []
+    for i in good[np.argsort(deg.ravel()[good], kind="stable")]:
+        r, c = divmod(int(i), deg.shape[1])
+        if all((r - a) ** 2 + (c - b) ** 2 >= sep2 for a, b in picks):
+            picks.append((r, c))
+            if len(picks) == limit:
+                break
+    cell = (x1 - x0) / deg.shape[1], (y1 - y0) / deg.shape[0]
+    pts = [lonlat(x0 + (c + .5) * cell[0], y1 - (r + .5) * cell[1]) for r, c in picks]
+    lats, lons = [p[1] for p in pts], [p[0] for p in pts]
+    from . import land   # land imports this module
+    near = land.sample_points(lats, lons, ["parking_distance"])["parking_distance"] if pts else []
+    elev = sample(["dem"], lats, lons)["dem"] if pts else []
+    spots = [{"lat": round(la, 5), "lon": round(lo, 5), "skyline_deg": round(float(deg[r, c]), 1), "elevation_m": round(float(z)),
+              "parking_m": None if math.isnan(p) else round(float(p), -1)} for (r, c), la, lo, z, p in zip(picks, lats, lons, elev, near)]
+    return {"az": az, "spots": spots}
 
 
 def _day(s: str | None) -> date:
@@ -550,10 +672,14 @@ def horizon(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=18
         if math.isnan(float(sample(["dem"], [lat], [lon])["dem"][0])):
             raise HTTPException(404, "Outside the terrain data")
         x, y = merc(lon, lat)
-        hz = _horizon((x - 5, y - 5, x + 5, y + 5), (1, 1), np.arange(AZ_N))[:, 0, 0]
+        b = (x - 5, y - 5, x + 5, y + 5)
+        hz = _horizon(b, (1, 1), np.arange(AZ_N))[:, 0, 0]
+        surf, eye, pad, res, _ = _surface(b, 1)
+        trees = [float(_trees(surf, eye, pad, AZ0 + i * AZ_STEP, res)[0, 0]) for i in range(AZ_N)]
     except FileNotFoundError as e:
         raise _missing(e)
-    return JSONResponse({"az0": AZ0, "step": AZ_STEP, "deg": [round(float(h), 2) for h in hz]}, headers={"Cache-Control": "max-age=86400"})
+    return JSONResponse({"az0": AZ0, "step": AZ_STEP, "deg": [round(float(h), 2) for h in hz],
+                         "trees": [round(max(float(h), t), 2) for h, t in zip(hz, trees)]}, headers={"Cache-Control": "max-age=86400"})
 
 
 @router.get("/terrain/point")
@@ -577,7 +703,7 @@ def prune(keep_days: float = 30):
         if d.name != current:
             shutil.rmtree(d, ignore_errors=True)
             continue
-        for day in (d / "sun").glob("*"):
+        for day in [*(d / "sun").glob("*"), *(d / "view").glob("*")]:   # a day's sun, a bearing's view
             if time.time() - day.stat().st_mtime > keep_days * 86400:
                 shutil.rmtree(day, ignore_errors=True)
 

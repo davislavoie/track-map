@@ -43,7 +43,7 @@ export async function init(ctx) {
 
   // ------------------------------------------------ drawing
   const under = () => ctx.belowTracks();
-  const drop = id => { for (const l of map.getStyle().layers) if (l.source === id) map.removeLayer(l.id); if (map.getSource(id)) map.removeSource(id); };
+  const drop = id => { for (const l of map.getLayersOrder().filter(l => map.getLayer(l).source === id)) map.removeLayer(l); if (map.getSource(id)) map.removeSource(id); };
   function raster(id, layer, credit) {
     drop(id);
     map.addSource(id, { type: 'raster', tiles: [`${base}tiles/${layer}/{z}/{x}/{y}.png?v=${info.version}`], tileSize: 256, minzoom: 6, maxzoom: 14, attribution: credit });
@@ -118,8 +118,8 @@ export async function init(ctx) {
   }
   const add = (id, o) => ctx.addLayerToggle({
     id, group: 'Land and forest', ...o,
-    show: () => { on.add(id); DRAW[id](); },
-    hide: () => { on.delete(id); drop(id); popup?.remove(); },
+    show: () => { on.add(id); if (!ctx.showSource(id, true)) DRAW[id](); }, // hidden earlier: its tiles are still cached
+    hide: () => { on.delete(id); ctx.showSource(id, false); popup?.remove(); },
   });
   if (have.has('openness')) add('land-open', {
     label: 'Open trees', desc: 'Room between the trees with no leaves on. Purple = likely skiable', exclusive: 'land-forest', controls: fader('land-open'),
@@ -130,7 +130,7 @@ export async function init(ctx) {
   if (have.has('access')) {
     const c = fader('land-access');
     c.insertAdjacentHTML('afterbegin', `<select aria-label="Color public land by"><option value="access">Color by access</option><option value="land_type" ${landBy === 'land_type' ? 'selected' : ''}>Color by owner</option></select>`);
-    c.querySelector('select').addEventListener('change', e => { landBy = e.target.value; localStorage.setItem('land-by', landBy); DRAW['land-access'](); ctx.refreshLegend(); });
+    c.querySelector('select').addEventListener('change', e => { landBy = e.target.value; localStorage.setItem('land-by', landBy); drop('land-access'); if (on.has('land-access')) DRAW['land-access'](); ctx.refreshLegend(); });
     add('land-access', { label: 'Public and conserved land', desc: 'Tap the map to see whose it is', controls: c,
       legend: () => `${sws(landBy === 'access' ? ACCESS : TYPES)}<small>VT ${esc(info.sources.vt_protected?.vintage || '')}, NH ${esc(info.sources.nh_conserved?.fetched || '')}, NY/ME PAD-US 4.1</small>` });
   }

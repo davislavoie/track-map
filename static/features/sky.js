@@ -1,10 +1,16 @@
 // Sun & Moon: drop a pin, see which way the sun and moon rise and set from there, and scrub through the day.
 // Lines start at the pin: thick for rise and set, thin for where each one is at the chosen time. All worked out in the browser
 // (_sky_math.js), so the time bar moves the lines at once. Times are Vermont time.
+// Views: colours the map where the skyline toward the sunrise, sunset, moonrise or moonset is low, trees included (api/terrain/view),
+// and finds the best of those spots in the map you can see.
 import { sun, moon, phase, dayAt, destination, crossings, RISE } from './_sky_math.js';
 
 const TZ = 'America/New_York';
-const COLORS = { sunrise: '#f6c445', sunset: '#ef6a2c', sun: '#ffb020', moonrise: '#8fc5ff', moonset: '#5a7fd6', moon: '#dbe9ff' };
+const COLORS = { sunrise: '#f6c445', sunset: '#ef6a2c', sun: '#ffb020', moonrise: '#8fc5ff', moonset: '#5a7fd6', moon: '#dbe9ff', spot: '#c2185b' };
+// view: [event that sets the bearing (none: the chosen time), body, menu label]
+const VIEWS = { sunrise: ['Sunrise', sun, 'Sunrise views'], sunset: ['Sunset', sun, 'Sunset views'], moonrise: ['Moonrise', moon, 'Moonrise views'],
+  moonset: ['Moonset', moon, 'Moonset views'], sun: [null, sun, 'Sun at the chosen time'], moon: [null, moon, 'Moon at the chosen time'] };
+const VIEW_KEY = [['#c2185b', 'to the horizon (½° or less)'], ['#ef5a28', '1½°'], ['#f79c33', '3°'], ['#f8d64e', '5°']];   // app/features/terrain.py VIEW_CLASSES
 const ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="12" r="3.5"/><path d="M9 4.5v1.5M9 18v1.5M2.5 12H4M3.9 6.9l1 1M3.9 17.1l1-1M14.100 6.9l-1 1"/><path d="M15 9.200a4.500 4.500 0 1 0 6 6 5 5 0 0 1-6-6z"/></svg>';
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const dir = az => COMPASS[Math.round(az / 45) % 8];
@@ -25,13 +31,14 @@ function midnight(day) {
 const nextDay = day => isoDay(new Date(+midnight(day) + 30 * 3600e3));
 
 export async function init(ctx) {
-  const { map, maplibregl, esc, PHONE, $ } = ctx;
+  const { map, maplibregl, esc, PHONE, $, fmt } = ctx;
   const link = document.createElement('link');
   link.rel = 'stylesheet'; link.href = 'features/sky.css';
   document.head.append(link);
 
   const saved = JSON.parse(localStorage.getItem('sky-pin') || 'null');
-  const s = { hz: null, on: false, curve3d: localStorage.getItem('sky-curve') === '1', pin: saved || null, day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null };
+  const s = { hz: null, on: false, curve3d: localStorage.getItem('sky-curve') === '1', trees: localStorage.getItem('sky-trees') !== '0', pin: saved || null,
+    day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null, view: null, viewUrl: null, spots: [] };
   let marker = null, timer = null;
 
   // ---------------------------------------------------------- the bar
@@ -48,9 +55,17 @@ export async function init(ctx) {
     <input type="range" min="0" max="1439" step="1" aria-label="Time of day">
     <div class="sky-times"></div>
     <label class="sky-opt"><input type="checkbox" data-curve> Follow Earth's curve <small>(lines bend on the flat map; matters over long distances)</small></label>
+    <label class="sky-opt"><input type="checkbox" data-trees> Count trees <small>(lidar tree heights; ridge times then mean over the trees)</small></label>
+    <div class="sky-view" hidden>
+      <div class="sky-row"><b data-vtitle></b><span data-vaz></span><button type="button" data-find>Find the best spots here</button><button type="button" class="sky-x" data-voff aria-label="Hide views">✕</button></div>
+      <div class="sky-key"><b>Skyline that way</b>${VIEW_KEY.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>
+      <ol class="sky-spots"></ol>
+      <p>From 10 m terrain and leaf-off lidar tree heights: you may see through bare hardwoods, and gaps under about 10 m may not show. Tap a spot for its times.</p>
+    </div>
     <p data-note></p>`;
   const [dateEl, range] = bar.querySelectorAll('input'), out = bar.querySelector('output'), canvas = bar.querySelector('canvas');
   const timesEl = bar.querySelector('.sky-times'), playBtn = bar.querySelector('[data-play]'), note = bar.querySelector('[data-note]');
+  const viewBox = bar.querySelector('.sky-view'), vaz = bar.querySelector('[data-vaz]'), spotsEl = bar.querySelector('.sky-spots');
 
   // ---------------------------------------------------------- the skyline around the pin (api/terrain/horizon), when the terrain model covers it
   let hzFor = null;
@@ -65,10 +80,10 @@ export async function init(ctx) {
   }
   /** Skyline height in degrees toward compass az, or 0 (flat) where the model has no answer (it covers the sun's directions, 50-310). */
   function skyline(az) {
-    const h = s.hz, f = h && (az - h.az0) / h.step;
-    if (!h || f < 0 || f > h.deg.length - 1) return 0;
-    const i = Math.min(Math.floor(f), h.deg.length - 2), u = f - i;
-    return h.deg[i] * (1 - u) + h.deg[i + 1] * u;
+    const h = s.hz, deg = h && ((s.trees && h.trees) || h.deg), f = h && (az - h.az0) / h.step;
+    if (!h || f < 0 || f > deg.length - 1) return 0;
+    const i = Math.min(Math.floor(f), deg.length - 2), u = f - i;
+    return deg[i] * (1 - u) + deg[i + 1] * u;
   }
   /** When the top edge of the sun or moon comes over the skyline, and goes behind it. */
   function ridgeEvents(lat, lon) {
@@ -88,7 +103,7 @@ export async function init(ctx) {
     s.events = [...dayAt(lat, lon, s.from, s.to), ...ridgeEvents(lat, lon)].sort((a, b) => a.t - b.t);
     const n = 144, span = s.to - s.from;
     s.curve = Array.from({ length: n + 1 }, (_, i) => { const t = new Date(+s.from + span * i / n), p = sun(t, lat, lon); return [p.alt, moon(t, lat, lon).alt, skyline(p.az)]; });
-    note.textContent = s.hz ? 'Ridge times use the skyline from a 10 m terrain model: bare ground, no trees. Drag the pin, or tap the map to move it.'
+    note.textContent = s.hz ? `Ridge times use the skyline from a 10 m terrain model${s.trees && s.hz.trees ? ' and lidar tree heights' : ': bare ground, no trees'}. Drag the pin, or tap the map to move it.`
       : 'Flat horizon here (no terrain model): behind a ridge the sun rises later and sets earlier. Drag the pin, or tap the map to move it.';
     loadHorizon();
     range.max = Math.round(span / 60000) - 1;
@@ -144,9 +159,60 @@ export async function init(ctx) {
     map.addLayer({ id: 'sky-labels', type: 'symbol', source: 'sky', filter: ['==', ['geometry-type'], 'Point'],
       layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-allow-overlap': true },
       paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(20,24,28,.85)', 'text-halo-width': 1.6 } });
+    s.viewUrl = null; showView();
     drawLines();
   };
   ctx.onStyle(style);
+
+  // ---------------------------------------------------------- views: where the skyline toward the sun or moon is low (api/terrain/view)
+  let info = null, viewTimer = null;
+  function viewAz() {
+    const [lon, lat] = s.pin, [event, body] = VIEWS[s.view], e = event ? at(event) : { t: s.t };
+    return e ? body(e.t, lat, lon).az : null;
+  }
+  function dropView() {
+    if (map.getLayer('sky-view')) map.removeLayer('sky-view');
+    if (map.getSource('sky-view')) map.removeSource('sky-view');
+    s.viewUrl = null;
+  }
+  async function showView() {
+    viewBox.hidden = !s.view;
+    menu.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', `${b.dataset.view === s.view}`));
+    if (!s.on || !s.view) return dropView();
+    info ??= await ctx.json('api/terrain/info').catch(() => null);
+    if (!s.on || !s.view) return;
+    const az = viewAz(), [event] = VIEWS[s.view];
+    bar.querySelector('[data-vtitle]').textContent = VIEWS[s.view][2];
+    if (!info?.version || az == null) { vaz.textContent = info?.version ? `no ${event.toLowerCase()} this day` : 'the terrain model is not built'; return dropView(); }
+    const a = Math.round(az / 2) * 2 % 360;   // tiles are cached per bearing: 2 degrees is finer than the skyline model
+    vaz.textContent = `toward ${a}° ${dir(a)}`;
+    const url = `${new URL('api/terrain/view/', document.baseURI).href}${a}/{z}/{x}/{y}.png?v=${info.version}`;
+    if (url === s.viewUrl && map.getSource('sky-view')) return;
+    if (map.getSource('sky-view')) map.getSource('sky-view').setTiles([url]);
+    else {
+      map.addSource('sky-view', { type: 'raster', tiles: [url], tileSize: 256, minzoom: 10, maxzoom: 15, bounds: info.bounds, attribution: esc(info.attribution) });
+      map.addLayer({ id: 'sky-view', type: 'raster', source: 'sky-view', paint: { 'raster-opacity': .8, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, ctx.belowTracks());
+    }
+    s.viewUrl = url;
+  }
+  const queueView = () => { if (s.view) { clearTimeout(viewTimer); viewTimer = setTimeout(showView, 200); } };
+  function setView(v) {
+    s.view = v; s.spots = []; spotsEl.innerHTML = '';
+    if (v && !s.on) toggle(true);
+    showView(); drawLines();
+  }
+  async function findSpots() {
+    const az = viewAz(), b = map.getBounds();
+    if (az == null) return;
+    spotsEl.innerHTML = '<li>Looking…</li>';
+    try {
+      const r = await ctx.json(`api/terrain/viewpoints?az=${az.toFixed(1)}&w=${b.getWest()}&s=${b.getSouth()}&e=${b.getEast()}&n=${b.getNorth()}`);
+      s.spots = r.spots;
+      spotsEl.innerHTML = r.spots.length ? r.spots.map((p, i) => `<li><button type="button" data-spot="${i}" title="Skyline ${p.skyline_deg}° that way${p.parking_m != null ? `; ${esc(fmt.dist(p.parking_m))} from likely parking, straight line` : ''}"><b>${i + 1}</b>${esc(fmt.elev(p.elevation_m))} · ${p.skyline_deg}°${p.parking_m != null ? ` · <small>P ${esc(fmt.dist(p.parking_m))}</small>` : ''}</button></li>`).join('')
+        : '<li>No clear view that way in the map you can see. Zoom out or move the map.</li>';
+    } catch (e) { s.spots = []; spotsEl.innerHTML = `<li>${esc(e.message)}</li>`; }
+    drawLines();
+  }
 
   function drawLines() {
     const src = map.getSource('sky');
@@ -174,6 +240,7 @@ export async function init(ctx) {
     const sn = sun(s.t, lat, lon), mn = moon(s.t, lat, lon);
     ray('sun', sn.az, `Sun ${Math.round(sn.alt)}°`, false, sn.alt < RISE, 1.08);
     ray('moon', mn.az, `Moon ${Math.round(mn.alt)}°`, false, mn.alt < RISE, 1.08);
+    s.spots.forEach((p, i) => features.push({ type: 'Feature', properties: { kind: 'spot', thick: false, below: false, label: `${i + 1}` }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }));
     src.setData({ type: 'FeatureCollection', features });
   }
 
@@ -181,13 +248,14 @@ export async function init(ctx) {
   function readout() {
     const [lon, lat] = s.pin, sn = sun(s.t, lat, lon), mn = moon(s.t, lat, lon);
     const shadow = sn.alt > .5 ? ` · shadows ${(1 / Math.tan(sn.alt * Math.PI / 180)).toFixed(1)}× height` : '';
-    out.textContent = `${clock(s.t)} · sun ${Math.round(sn.alt)}° ${dir(sn.az)}${shadow} · moon ${Math.round(mn.alt)}° ${dir(mn.az)}`;
+    const va = s.view && s.hz ? viewAz() : null, sky = va != null ? ` · skyline ${dir(va)} ${skyline(va).toFixed(1)}°` : '';
+    out.textContent = `${clock(s.t)} · sun ${Math.round(sn.alt)}° ${dir(sn.az)}${shadow} · moon ${Math.round(mn.alt)}° ${dir(mn.az)}${sky}`;
     range.setAttribute('aria-valuetext', out.textContent);
   }
   function setTime(t) {
     s.t = new Date(Math.min(Math.max(+t, +s.from), +s.to - 60000));
     range.value = Math.round((s.t - s.from) / 60000);
-    readout(); drawGraph(); drawLines();
+    readout(); drawGraph(); drawLines(); queueView();
   }
   function setDay(day, keepClock = true) {
     const mins = (s.t - s.from) / 60000;
@@ -218,6 +286,17 @@ export async function init(ctx) {
   const curveEl = bar.querySelector('[data-curve]');
   curveEl.checked = s.curve3d;
   curveEl.addEventListener('change', () => { s.curve3d = curveEl.checked; localStorage.setItem('sky-curve', s.curve3d ? '1' : '0'); drawLines(); });
+  const treesEl = bar.querySelector('[data-trees]');
+  treesEl.checked = s.trees;
+  treesEl.addEventListener('change', () => { s.trees = treesEl.checked; localStorage.setItem('sky-trees', s.trees ? '1' : '0'); computeDay(); setTime(s.t); });
+  bar.querySelector('[data-find]').addEventListener('click', findSpots);
+  bar.querySelector('[data-voff]').addEventListener('click', () => setView(null));
+  spotsEl.addEventListener('click', e => {
+    const p = s.spots[e.target.closest('[data-spot]')?.dataset.spot];
+    if (!p) return;
+    movePin({ lng: p.lon, lat: p.lat });
+    map.easeTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 14) });
+  });
   bar.querySelector('[data-close]').addEventListener('click', () => toggle(false));
   addEventListener('resize', () => s.on && drawGraph());
   map.on('zoom', () => s.on && drawLines());
@@ -227,6 +306,7 @@ export async function init(ctx) {
   function toggle(on) {
     s.on = on;
     pill?.set('Sun & Moon', on);
+    menu.querySelector('[data-lines]').setAttribute('aria-pressed', `${on}`);
     play(false);
     if (on) {
       if (!s.pin) { const c = map.getCenter(); s.pin = [+c.lng.toFixed(5), +c.lat.toFixed(5)]; }
@@ -243,9 +323,22 @@ export async function init(ctx) {
     } else {
       marker?.remove(); marker = null;
       ctx.setDock(null);
+      s.view = null; s.spots = []; spotsEl.innerHTML = ''; dropView();
       for (const id of ['sky-labels', 'sky-ends', 'sky-lines', 'sky-casing']) if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource('sky')) map.removeSource('sky');
     }
   }
-  const pill = ctx.addPill?.({ id: 'sky', label: 'Sun & Moon', icon: ICON, onClick: () => toggle(!s.on) });
+  const menu = document.createElement('div');
+  menu.id = 'menu-sky';
+  menu.innerHTML = `<button type="button" data-lines aria-pressed="false">Rise and set lines</button><hr>
+    ${Object.entries(VIEWS).map(([k, v]) => `<button type="button" data-view="${k}" aria-pressed="false">${v[2]}</button>`).join('')}
+    <p>Views colour the places with a low skyline that way, trees included.</p>`;
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    ctx.closeMenu?.();
+    if (b.dataset.view) setView(b.dataset.view === s.view ? null : b.dataset.view);
+    else toggle(!s.on);
+  });
+  const pill = ctx.addPill?.({ id: 'sky', label: 'Sun & Moon', icon: ICON, menu });
 }

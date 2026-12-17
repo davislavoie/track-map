@@ -12,9 +12,22 @@
 .sky-times b { font-weight: 600; color: var(--text-2); }
 .sky-times .rise b { color: #c99412; } .sky-times .set b { color: #d4561f; } .sky-times .gold b { color: #b98a1a; }
 .sky-times .blue b { color: #4f6fbf; } .sky-times .mrise b { color: #4b8fd6; } .sky-times .mset b { color: #3f5fb0; }
-.sky-opt { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-weight: 600; }
+.sky-opt { display: inline-flex; align-items: center; gap: 6px; margin: 6px 18px 0 0; font-weight: 600; }
 .sky-opt small { color: var(--text-2); font-weight: 400; }
 .skybar p { color: var(--text-2); font-size: 12px; line-height: 1.35; margin-top: 4px; }
 @media (max-width: 720px) {   /* the graph is the slider here: drag on it */
   .skybar p, .skybar input[type="range"] { display: none; } .skybar canvas { height: 46px; margin-bottom: 6px; } .sky-times { gap: 2px 10px; font-size: 12px; }
 }
+#menu-sky hr { border: 0; border-top: 1px solid var(--line); margin: 4px 8px; }
+#menu-sky p { padding: 0 8px 4px; margin-top: 6px; }
+.sky-view { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+.sky-view [data-vaz] { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sky-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; align-items: center; }
+.sky-key b { color: var(--text-2); font-weight: 600; }
+.sky-key span { display: inline-flex; align-items: center; gap: 5px; }
+.sky-key i { width: 13px; height: 13px; border-radius: 4px; }
+.sky-spots { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 64px; overflow-y: auto; }
+.sky-spots button { border: 1px solid var(--line); background: var(--surface-2); padding: 2px 8px 2px 2px; border-radius: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sky-spots small { color: var(--text-2); }
+.sky-spots button:hover { background: var(--hover); }
+.sky-spots b { display: inline-block; min-width: 20px; height: 20px; margin-right: 6px; border-radius: 10px; background: #c2185b; color: #fff; text-align: center; line-height: 20px; }

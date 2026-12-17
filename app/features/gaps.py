@@ -12,8 +12,11 @@ from __future__ import annotations
 import io
 import logging
 import math
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import rasterio
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from PIL import Image
@@ -29,9 +32,15 @@ router = APIRouter(prefix="/gaps")
 LIDAR = "/vsicurl/https://vtopendata-prd.s3.us-east-2.amazonaws.com/Elevation/STATEWIDE_2023_35cm_"
 STYLE = 1
 SIZE, PAD = winter.SIZE, 32
+RES = .35                                       # metres per pixel of the lidar
 OBSTACLE = .6                                   # metres above the ground
 ROOM = (1.5, 2.5, 4, 7)                         # radius of the clear circle, metres: 10, 16, 26 and 46 feet across
 COLORS = [(0, 0, 0, 0), (255, 205, 92, 130), (245, 128, 32, 165), (212, 56, 108, 175), (122, 43, 143, 185)]
+_local = threading.local()
+_busy: dict = {}
+_lock = threading.Lock()
+_pool = ThreadPoolExecutor(8, thread_name_prefix="gaps")         # not winter's pool: its jobs wait on this one's reads
+_io = ThreadPoolExecutor(12, thread_name_prefix="gaps-io")
 
 
 def room(height: np.ndarray, cell: float) -> np.ndarray:
@@ -46,8 +55,22 @@ def room(height: np.ndarray, cell: float) -> np.ndarray:
     return out
 
 
-def read(name, box, n):
-    with WarpedVRT(winter._open(LIDAR + name + ".tif"), crs="EPSG:3857", transform=from_bounds(*box, n, n), width=n, height=n, resampling=Resampling.bilinear) as v:
+def level(cell: float) -> int | None:
+    """Overview to read for cell metres per pixel: the one just sharper than needed, None for full resolution."""
+    k = math.floor(math.log2(cell / RES))       # overview factor 2**k: level k-1, but only from factor 4 up
+    return k - 1 if k >= 2 else None
+
+
+def _open(path, lvl):
+    """This thread's dataset at one overview level (rasterio datasets are not thread-safe)."""
+    d = _local.__dict__.setdefault("ds", {})
+    if (path, lvl) not in d:
+        d[(path, lvl)] = rasterio.open(path, overview_level=lvl)
+    return d[(path, lvl)]
+
+
+def read(name, box, n, lvl):
+    with WarpedVRT(_open(LIDAR + name + ".tif", lvl), crs="EPSG:3857", transform=from_bounds(*box, n, n), width=n, height=n, resampling=Resampling.bilinear) as v:
         a = v.read(1).astype("f4")
         return np.where((a < -100) | (a > 3000) | (v.nodata is not None and a == v.nodata), np.nan, a)
 
@@ -56,9 +79,11 @@ def render(z, x, y) -> bytes:
     box = winter.tile_box(z, x, y)
     p = (box[2] - box[0]) * PAD / SIZE          # circles must not stop at the tile's edge
     wide, n = (box[0] - p, box[1] - p, box[2] + p, box[3] + p), SIZE + 2 * PAD
-    last, ground = read("DSMLR", wide, n), read("DEMHF", wide, n)
-    h = last - ground
     cell = (wide[2] - wide[0]) / n * terrain.cos_lat((box[1] + box[3]) / 2)
+    lvl = level(cell)
+    job = _io.submit(read, "DEMHF", wide, n, lvl)
+    last = read("DSMLR", wide, n, lvl)
+    h = last - job.result()
     c = room(np.where(np.isfinite(h), h, 99), cell)[PAD:-PAD, PAD:-PAD]
     # level ground is fields, ponds and roads: fade it, this is about skiing
     s, _ = terrain.read_window("slope", box)
@@ -80,8 +105,14 @@ def tile(z: int, x: int, y: int):
         return Response(status_code=204, headers={"Cache-Control": "max-age=86400"})
     p = winter.CACHE / f"gaps{STYLE}" / str(z) / str(x) / f"{y}.webp"
     if not p.exists():
+        key = (z, x, y)
         try:
-            data = winter._pool.submit(render, z, x, y).result(90)
+            with _lock:                 # one render per tile, however many people ask
+                job = _busy.get(key)
+                if job is None:
+                    job = _busy[key] = _pool.submit(render, z, x, y)
+                    job.add_done_callback(lambda _: _busy.pop(key, None))
+            data = job.result(90)
         except Exception as e:
             log.warning("tree gaps %s/%s/%s: %s", z, x, y, e)
             raise HTTPException(502, "Vermont's lidar files did not answer")

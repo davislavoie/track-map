@@ -15,6 +15,11 @@ def test_room():
     assert gaps.room(np.full((50, 50), .4), .5).min() >= 1                 # knee-high does not count
 
 
+def test_level():
+    assert gaps.level(.85) is None and gaps.level(.2) is None              # z16 and deeper: full resolution
+    assert gaps.level(3.4) == 2                                            # z14: overview factor 8
+
+
 def test_tiles(tmp_path, monkeypatch):
     monkeypatch.setattr(winter, "CACHE", tmp_path)
     app = FastAPI(); app.include_router(gaps.router, prefix="/api"); c = TestClient(app)

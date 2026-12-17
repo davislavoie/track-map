@@ -128,3 +128,29 @@ def test_horizon_profile():
     with pytest.raises(HTTPException) as e:
         T.horizon(lat=40, lon=-100)
     assert e.value.status_code == 404
+
+
+def test_trees_block_the_view():
+    """20 m trees 100 m to the west: the skyline that way is atan(18.3 / 100). Nothing to the east."""
+    pad, res = 220, 7.0
+    surf = np.zeros((2 * pad + 1, 2 * pad + 1), "float32")
+    surf[:, pad - round(100 / res)] = 20
+    eye = np.full((1, 1), T.EYE, "float32")
+    west, east = (float(T._trees(surf, eye, pad, az, res)[0, 0]) for az in (270, 90))
+    assert west == pytest.approx(np.degrees(np.arctan((20 - T.EYE) / (round(100 / res) * res))), abs=0.5)
+    assert east < 0
+    assert T.view_class([0.2, 1, 2, 4, 9, np.nan]).tolist() == [1, 2, 3, 4, 0, 0]
+
+
+@built
+def test_view_from_a_summit_and_the_woods():
+    """Mansfield's summit sees the winter sunset over the horizon; under the trees of a valley floor, nothing does."""
+    import json
+    sunset = 236
+    x, y = T.merc(-72.8143, 44.5439)
+    top = T.view((x - 50, y - 50, x + 50, y + 50), sunset)
+    assert np.nanmin(top) < 1
+    hz = json.loads(T.horizon(lat=44.5439, lon=-72.8143).body)
+    assert len(hz["trees"]) == T.AZ_N and all(t >= d for t, d in zip(hz["trees"], hz["deg"]))
+    spots = T.viewpoints(az=sunset, w=-72.90, s=44.48, e=-72.75, n=44.58, limit=5)["spots"]
+    assert spots and spots[0]["skyline_deg"] <= min(s["skyline_deg"] for s in spots) and spots[0]["elevation_m"] > 900

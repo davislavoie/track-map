@@ -107,7 +107,9 @@ export async function init(ctx) {
   };
   function draw() {
     for (const k of Object.keys(on)) {
-      const id = `terrain-${k}`, want = on[k] && (k === 'slope' || k === 'aspect' || sun.day);
+      const id = `terrain-${k}`, fixed = k === 'slope' || k === 'aspect', want = on[k] && (fixed || sun.day);
+      if (fixed && ctx.showSource(id, want)) continue; // slope and aspect keep their tiles when hidden
+      // shadows and sun hours are removed instead: their URLs carry the date, so they are rebuilt from sun.date
       if (!want) {
         if (map.getLayer(id)) map.removeLayer(id);
         if (map.getSource(id)) map.removeSource(id);
