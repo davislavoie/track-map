@@ -13,7 +13,6 @@ const DEG = Math.PI / 180;
 export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy = () => false, speed = { turn: .32, tilt: .28 } }) {
   const box = map.getCanvasContainer();
   let drag = null;          // { pivot: MercatorCoordinate, x, y, moved, button }
-  let want = [0, 0];        // pixels of drag not yet applied (dx, dy)
   let vel = [0, 0];         // pixels per ms, for the glide after release
   let lastT = 0, frame = 0, glide = 0;
   let suppressMenu = false, pendingMenu = null, settling = false;
@@ -113,8 +112,7 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
       frame = requestAnimationFrame(tick);
       return;
     }
-    if (want[0] || want[1]) { step(want[0], want[1]); want = [0, 0]; }
-    else if (glide && drag) {
+    if (glide && drag) {
       const dt = Math.min(32, t - lastT || 16);
       const k = Math.exp(-dt / 140);              // ~140 ms time constant: a short, soft stop
       vel = [vel[0] * k, vel[1] * k];
@@ -122,7 +120,7 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
       if (Math.hypot(...vel) < .01) return finish();
     }
     lastT = t;
-    if (drag && (glide || want[0] || want[1])) frame = requestAnimationFrame(tick);
+    if (drag && glide) frame = requestAnimationFrame(tick);
   }
   const kick = () => { if (!frame) frame = requestAnimationFrame(tick); };
 
@@ -164,9 +162,10 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
     const now = performance.now(), dt = Math.max(1, now - lastT);
     vel = [.7 * vel[0] + .3 * dx / dt, .7 * vel[1] + .3 * dy / dt];
     lastT = now;
-    want = [want[0] + dx, want[1] + dy];
+    // Turn right away, not in our own animation frame: MapLibre draws in the frame after a jumpTo() call, so going through
+    // requestAnimationFrame first showed every move one frame late. Browsers already send one mousemove per frame.
     drag.x = e.clientX; drag.y = e.clientY;
-    kick();
+    step(dx, dy);
   }
   function up(e) {
     if (!drag || (e.button !== drag.button)) return;
@@ -185,7 +184,6 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
   function finish() {
     glide = 0;
     if (frame) { cancelAnimationFrame(frame); frame = 0; }
-    if (want[0] || want[1]) { step(want[0], want[1]); want = [0, 0]; }
     if (!drag) return;
     if (drag.fresh && performance.now() - drag.t3d < SETTLE) { settling = true; frame = requestAnimationFrame(tick); return; }
     done();
