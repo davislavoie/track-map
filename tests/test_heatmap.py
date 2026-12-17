@@ -78,7 +78,7 @@ def test_tiles(client):
     x, y = tile_of(20.009, 10, 15)
     for theme in ("light", "dark"):
         r = client.get(f"{base}/{theme}/15/{x}/{y}.png")
-        img = np.asarray(Image.open(io.BytesIO(r.content)))
+        img = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGBA"))
         assert r.status_code == 200 and img.shape == (512, 512, 4) and img[..., 3].max() > 250 and (img[..., 3] == 0).mean() > .8
     far = client.get(f"{base}/dark/15/3/3.png")
     assert np.asarray(Image.open(io.BytesIO(far.content)).convert("RGBA"))[..., 3].max() == 0

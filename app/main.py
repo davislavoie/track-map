@@ -7,21 +7,27 @@
   GET /api/status           last refresh, counts
 """
 import asyncio
+import json
 import logging
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
+# GDAL keeps raster blocks in memory, by default up to 5% of the machine's (3 GB here). It reads its settings when first used, so this
+# comes before the features. Block caches only save unpacking a block again: 256 MB holds the area somebody is looking at.
+os.environ.setdefault("GDAL_CACHEMAX", "256")
+
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, Response
 
 from . import features
-from .data import Store
-from .photos import Photos
+from .data import CACHE_DIR, Store
+from .delivery import Deliver, PhotoCache, Static
+from .photos import Photos, key as photo_key
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("track-map")
@@ -30,6 +36,8 @@ REFRESH_SECONDS = int(os.getenv("REFRESH_SECONDS", "600"))
 STATIC = Path(__file__).resolve().parent.parent / "static"
 store = Store()
 photos = Photos()
+pictures = PhotoCache(CACHE_DIR / "photos", float(os.getenv("PHOTO_CACHE_GB", "2")) * 1e9)
+static = Static(STATIC, data=("api/features", "api/activities", "api/photos"))   # what app.js fetches first
 FEATURES = features.load()
 
 
@@ -38,15 +46,29 @@ async def refresher():
         try:
             await asyncio.to_thread(store.refresh)
             await asyncio.to_thread(photos.refresh, store.tracks_by_id())
+            if not photos.error:    # Immich down: the list may be empty, that doesn't mean the photos are gone
+                await asyncio.to_thread(pictures.keep, set(photos.allowed))
         except Exception as e:  # InfluxDB down etc.: keep serving the last good data
             store.error = str(e)
             log.warning("refresh failed: %s", e)
         await asyncio.sleep(REFRESH_SECONDS if not store.error else 30)
 
 
+async def warm_up():
+    """Do ahead of time what the first visitor would otherwise wait for."""
+    while not store.updated:
+        await asyncio.sleep(.2)
+    jobs = [static.page, overview, *(partial(f.warm_up, store) for f in FEATURES if hasattr(f, "warm_up"))]
+    for job in jobs:
+        try:
+            await asyncio.to_thread(job)
+        except Exception as e:
+            log.warning("warm-up: %s", e)
+
+
 @asynccontextmanager
 async def lifespan(_app):
-    tasks = [asyncio.create_task(refresher())]
+    tasks = [asyncio.create_task(refresher()), asyncio.create_task(warm_up())]
     tasks += [asyncio.create_task(f.background()) for f in FEATURES if hasattr(f, "background")]
     yield
     for t in tasks:
@@ -54,7 +76,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="track-map", lifespan=lifespan, docs_url=None, redoc_url=None)
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(Deliver)
 app.state.store = store   # features read activities from here: request.app.state.store
 for f in FEATURES:
     if hasattr(f, "router"):
@@ -67,13 +89,33 @@ def feature_list():
     return sorted(p.stem for p in (STATIC / "features").glob("*.js") if not p.stem.startswith("_"))
 
 
+_made: tuple = (None, None, b"")       # (store's updated time, photos.by_activity, the answer)
+_made_lock = threading.Lock()
+
+
+def overview() -> bytes:
+    """Body of /api/activities, made once per change: half a megabyte takes a while to write out."""
+    global _made
+    with _made_lock:
+        by = photos.by_activity
+        if _made[0] != store.updated or _made[1] is not by:
+            with store.lock:
+                updated, index, tracks = store.updated, store.index, store.tracks
+            body = {"activities": [{**brief(e), "photos": len(by.get(e["id"], ()))} for e in index], "tracks": tracks, "updated": updated}
+            _made = (updated, by, json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode())
+        return _made[2]
+
+
+def brief(e: dict) -> dict:
+    """Numbers as precise as they are shown: the database has 15 digits."""
+    return {**e, "bbox": [round(v, 5) for v in e["bbox"]], "stats": {k: round(v, 3) if isinstance(v, float) else v for k, v in e["stats"].items()}}
+
+
 @app.get("/api/activities")
 def activities():
-    with store.lock:
-        body = {"activities": [{**e, "photos": len(photos.by_activity.get(e["id"], ()))} for e in store.index], "tracks": store.tracks, "updated": store.updated}
     if not store.updated:
-        return JSONResponse({**body, "loading": True, "error": store.error}, status_code=503)
-    return JSONResponse(body, headers={"Cache-Control": "no-cache"})
+        return JSONResponse({"activities": [], "tracks": store.tracks, "updated": 0, "loading": True, "error": store.error}, status_code=503)
+    return Response(overview(), media_type="application/json", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/activities/{activity_id}")
@@ -96,22 +138,27 @@ def all_photos():
 
 @app.get("/api/photos/{photo_id}/{size}")
 def photo(photo_id: str, size: Literal["thumbnail", "preview"]):
-    found = photos.image(photo_id, size)
-    if found is None:
+    if photo_id not in photos.allowed or not photo_key():      # also when there is a copy here
         raise HTTPException(404, "No such photo")
+    found = pictures.get(photo_id, size)
+    if found is None:
+        found = photos.image(photo_id, size)
+        if found is None:
+            raise HTTPException(404, "No such photo")
+        pictures.put(photo_id, size, *found)
     return Response(found[0], media_type=found[1], headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/api/status")
 def status():
-    return {"activities": len(store.index), "updated": store.updated,
-            "age_seconds": round(time.time() - store.updated) if store.updated else None, "error": store.error,
+    return {"activities": len(store.index), "updated": store.checked,
+            "age_seconds": round(time.time() - store.checked) if store.checked else None, "error": store.error,
             "photos": len(photos.allowed), "photo_error": photos.error}
 
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    return Response(static.page(), media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
-app.mount("/", StaticFiles(directory=STATIC), name="static")
+app.mount("/", static, name="static")

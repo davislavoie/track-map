@@ -4,7 +4,7 @@
 .legend small { display: block; margin-top: 4px; color: var(--text-2); line-height: 1.35; }
 
 .sunbar {
-  position: fixed; z-index: 1; bottom: 40px; left: calc(var(--panel-w) + 12px + (100vw - var(--panel-w) - 12px) / 2);
+  position: fixed; z-index: 1; bottom: calc(20px + var(--dock)); left: calc(var(--left) + (100vw - var(--left)) / 2);
   transform: translateX(-50%); width: min(440px, calc(100vw - var(--panel-w) - 320px)); min-width: 300px;
   background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); padding: 10px 14px; font-size: 13px;
 }

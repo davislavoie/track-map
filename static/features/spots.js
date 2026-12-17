@@ -4,9 +4,9 @@ import { snow as snowText, ago } from './_snow_text.js';
 
 // Found lines wear a sunset: gold at the top, plum at the bottom. No track looks like that, and it shows which way is down.
 const SUNSET = ['interpolate', ['linear'], ['line-progress'], 0, '#ffc53d', .3, '#f5761a', .65, '#d4386c', 1, '#7a2b8f'];
-const MODES = [['today', 'Today'], ['storm', 'After the storm'], ['terrain', 'Best terrain']];
+const MODES = [['today', 'Today'], ['storm', 'Storm'], ['powder', 'Powder'], ['terrain', 'Terrain']];
 const LOOKS = [['tree-gaps', 'Tree gaps'], ['terrain-slope', 'Slope angle'], ['land-parking', 'Parking']];   // layers worth a look on one spot
-const PARTS = { cover: 'Cover', fresh: 'New snow', terrain: 'Terrain', near: 'Short walk', shade: 'Shade', shelter: 'Wind shelter' };
+const PARTS = { stash: 'Powder stash', cover: 'Cover', fresh: 'New snow', terrain: 'Terrain', near: 'Short walk', shade: 'Shade', shelter: 'Wind shelter' };
 
 export async function init(ctx) {
   const { map, maplibregl, esc, fmt, state } = ctx;
@@ -75,6 +75,7 @@ export async function init(ctx) {
 
   function state0() { // what the snow allows, before any list of places
     const r = data?.readiness;
+    if (want.mode === 'powder') return '<div class="spots-note">Where wind-blown snow collects and stays soft after a storm: lee slopes just under a ridge, from last winter\'s winds and the terrain. The same places build wind slabs.</div>';
     if (!r || want.mode === 'terrain') return want.mode === 'terrain' ? '<div class="spots-note">Ignores the snow: where the hills, trees and walk in look best once there is good cover. Good for scouting.</div>' : '';
     const high = r.depth_high_cm == null ? '' : ` Typical depth on the higher lines: ${h.snow(r.depth_high_cm)}${r.storm_high_cm >= 2 ? `, with ${h.snow(r.storm_high_cm)} forecast in 48 h` : ''}.`;
     const n = want.mode === 'storm' ? r.ready_storm : r.ready, when = want.mode === 'storm' ? 'after the next 48 h' : 'right now';
@@ -145,7 +146,7 @@ export async function init(ctx) {
     else if (b.dataset.mode) { want.mode = b.dataset.mode; want.limit = 12; open = null; load(true); }
     else if (b.matches('.spots-more')) { want.limit = Math.min(60, want.limit + 12); load(); }
     else if (b.dataset.act === 'snow') ctx.snowReport?.(s.line[s.line.length >> 1][1], s.line[s.line.length >> 1][0], (s.top + s.bottom) / 2, s.name);
-    else if (b.dataset.act === 'fly') { if (ctx.PHONE.matches) ctx.setSheet('peek'); ctx.fly({ coords: s.line, category: 'ski', bbox: box([s.line]) }); }
+    else if (b.dataset.act === 'fly') { ctx.fly({ coords: s.line, category: 'ski', bbox: box([s.line]) }); }
     else if (b.dataset.act === 'plan') dispatchEvent(new CustomEvent('trackmap:plan', { detail: { name: s.name, profile: 'ski', points: T.tour(s) } }));
     else if (b.matches('.spot-head')) select(id);
   });

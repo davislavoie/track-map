@@ -415,7 +415,8 @@ class Store:
         self.acts: dict[str, dict] = {}     # id -> cached activity (with detail)
         self.index: list[dict] = []         # list entries, newest first
         self.tracks: dict = {"type": "FeatureCollection", "features": []}
-        self.updated = 0.0
+        self.updated = 0.0      # when the activities last changed: everything worked out from them is kept until then
+        self.checked = 0.0      # when the database last answered
         self.error: str | None = None
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -456,9 +457,11 @@ class Store:
             "geometry": {"type": "LineString", "coordinates": acts[e["id"]]["overview"]},
         } for i, e in enumerate(index)]
         with self.lock:
-            self.acts, self.index = acts, index
-            self.tracks = {"type": "FeatureCollection", "features": features}
-            self.updated, self.error = time.time(), None
+            if not self.updated or index != self.index or any(self.acts.get(k) is not a for k, a in acts.items()) or len(acts) != len(self.acts):
+                self.acts, self.index = acts, index
+                self.tracks = {"type": "FeatureCollection", "features": features}
+                self.updated = time.time()
+            self.checked, self.error = time.time(), None
         log.info("refreshed %d activities (%d new) in %.1fs", len(acts), new, time.time() - t0)
 
     def tracks_by_id(self) -> list[tuple[str, float, dict]]:

@@ -1,24 +1,39 @@
 // Route planner: everything that doesn't touch the page, so node can test it (tests/test_routes.mjs).
-// A route is a list of points {lat, lon, straight}. `straight` describes the leg arriving at the point:
+// A route is a list of points {lat, lon, straight, name?}. `straight` describes the leg arriving at the point:
 // true = go straight there (off-trail), false = follow trails and roads. The first point's is always false.
+// `name` is there when the point came from the place search.
 
 export const PROFILES = [
+  { key: 'ski', label: 'Ski tour' },
   { key: 'hike', label: 'Hike' },
   { key: 'run', label: 'Run' },
-  { key: 'ski', label: 'Ski tour' },
-  { key: 'road', label: 'Road bike' },
+  { key: 'road', label: 'Road' },
   { key: 'gravel', label: 'Gravel' },
-  { key: 'mtb', label: 'Mountain bike' },
+  { key: 'mtb', label: 'Mountain' },
 ];
 export const MAX_POINTS = 500;
 
-const tidy = pts => pts.map((p, i) => ({ lat: p.lat, lon: p.lon, straight: i > 0 && !!p.straight }));
+const tidy = pts => pts.map((p, i) => ({ lat: p.lat, lon: p.lon, straight: i > 0 && !!p.straight, ...(p.name ? { name: p.name } : {}) }));
 
 // ------------------------------------------------------------ editing: each returns a new list
 export const append = (pts, p) => tidy([...pts, p]);
-export const move = (pts, i, { lat, lon }) => tidy(pts.map((p, k) => (k === i ? { ...p, lat, lon } : p)));
+export const move = (pts, i, { lat, lon, name }) => tidy(pts.map((p, k) => (k === i ? { ...p, lat, lon, name } : p)));
 /** Put p into the leg that arrives at point i; both halves keep that leg's kind. */
-export const insert = (pts, i, { lat, lon }) => tidy([...pts.slice(0, i), { lat, lon, straight: pts[i].straight }, ...pts.slice(i)]);
+export const insert = (pts, i, { lat, lon, name }) => tidy([...pts.slice(0, i), { lat, lon, name, straight: pts[i].straight }, ...pts.slice(i)]);
+/** Take the point at `from` out and put it back at `to`. Each point keeps how it is reached. */
+export function reorder(pts, from, to) {
+  const rest = pts.filter((_, k) => k !== from);
+  return tidy([...rest.slice(0, to), pts[from], ...rest.slice(to)]);
+}
+/** Where between the ends a place fits with the least detour: the index to insert it at. */
+export function bestSlot(pts, p) {
+  let best = pts.length, least = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const extra = distance(pts[i - 1], p) + distance(p, pts[i]) - distance(pts[i - 1], pts[i]);
+    if (extra < least) { least = extra; best = i; }
+  }
+  return best;
+}
 /** The two legs around a removed point become one, off-trail only if both were. */
 export const remove = (pts, i) => tidy(pts.flatMap((p, k) => (k === i ? []
   : k === i + 1 ? [{ ...p, straight: p.straight && pts[i].straight }] : [p])));
@@ -87,6 +102,103 @@ export function spread(len, n) {
   return Array.from({ length: n }, (_, i) => Math.round(i * (len - 1) / (n - 1)));
 }
 
+// ------------------------------------------------------------ legs seen before: the map redraws at once, the server answers later
+const where = p => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`;
+const legKey = (profile, a, b) => `${profile}|${where(a)}|${where(b)}|${b.straight ? 1 : 0}`;
+/** Remember the legs of a plan the server made for these points. kind: trail, off (straight) or bad (couldn't be routed). */
+export function learn(store, profile, pts, plan) {
+  const t = plan.track;
+  plan.legs.forEach((g, i) => {
+    const key = legKey(profile, pts[i], pts[i + 1]), line = [];
+    for (let k = g.start; k <= g.end; k++) line.push([t.lon[k], t.lat[k]]);
+    store.delete(key);
+    store.set(key, { line, kind: g.problem ? 'bad' : g.straight ? 'off' : 'trail' });
+  });
+  for (const k of store.keys()) { if (store.size <= 3000) break; store.delete(k); }
+}
+/** The best drawing there is of the leg a -> b now. exact: it is the real one. kind 'wait': nothing known, a plain line. */
+export function recall(store, profile, a, b) {
+  const got = store.get(legKey(profile, a, b));
+  if (got) return { ...got, exact: true };
+  const ends = [[a.lon, a.lat], [b.lon, b.lat]];
+  if (b.straight) return { line: ends, kind: 'off', exact: true };
+  for (const p of [profile, ...PROFILES.map(x => x.key)]) {
+    const same = store.get(legKey(p, a, b));
+    if (same) return { ...same, exact: false };
+    const back = store.get(legKey(p, b, { ...a, straight: false }));
+    if (back) return { line: back.line.slice().reverse(), kind: back.kind, exact: false };
+  }
+  return { line: ends, kind: 'wait', exact: false };
+}
+
+// ------------------------------------------------------------ things to draw
+/** Degrees and colors of the slope angle layer (SLOPE_CLASSES in app/features/terrain.py, kept equal by a test). */
+export const SLOPES = [[20, '#f7e463'], [25, '#f5b335'], [30, '#ee6c2a'], [35, '#d7263d'], [40, '#8e2a8b'], [45, '#2b2b6b']];
+export const slopeClass = deg => { let c = -1; while (c + 1 < SLOPES.length && deg >= SLOPES[c + 1][0]) c++; return c; };
+/** Stretches of one slope class: [{from, to, cls}], indices into deg, sharing their ends. Under 20 degrees is left out. */
+export function slopeRuns(deg) {
+  const out = [];
+  let from = 0, cls = -1;
+  for (let i = 0; i <= deg.length; i++) {
+    const c = i < deg.length ? slopeClass(deg[i]) : -1;
+    if (c === cls) continue;
+    if (cls >= 0) out.push({ from, to: Math.min(i, deg.length - 1), cls });
+    from = i; cls = c;
+  }
+  return out;
+}
+/** How steep the line itself is at each vertex, in degrees, over about `over` metres. */
+export function lineAngle({ d, e }, over = 50) {
+  let a = 0, b = 0;
+  return d.map(x => {
+    while (a < d.length - 1 && d[a + 1] <= x - over / 2) a++;
+    while (b < d.length - 1 && d[b] < x + over / 2) b++;
+    const run = d[b] - d[a];
+    return run > over / 4 ? Math.atan(Math.abs(e[b] - e[a]) / run) / RAD : 0;
+  });
+}
+/** Miles or kilometres between two markers so that they are at least px apart on the screen. */
+export function markStep(metresPerPixel, unit, px = 70) {
+  return [1, 2, 5, 10, 20, 50].find(s => s * unit / metresPerPixel >= px) ?? 100;
+}
+/** A marker every `step` units along the track: [{n, at: [lon, lat]}]. */
+export function marks({ lon, lat, d }, step, unit) {
+  const out = [], total = d.at(-1);
+  let i = 0;
+  for (let n = step; n * unit < total - 0.15 * step * unit; n += step) {
+    const want = n * unit;
+    while (d[i + 1] < want) i++;
+    const f = (want - d[i]) / (d[i + 1] - d[i] || 1);
+    out.push({ n, at: [lon[i] + (lon[i + 1] - lon[i]) * f, lat[i] + (lat[i + 1] - lat[i]) * f] });
+  }
+  return out;
+}
+/** The shape of a line as an SVG path that fits w x h, north up. Returns {d, start: [x, y]}. */
+export function thumbnail(line, w, h, pad = 6) {
+  if (!line?.length) return { d: '', start: [w / 2, h / 2] };
+  const k = Math.cos(line[0][1] * RAD), xs = line.map(p => p[0] * k), ys = line.map(p => -p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), dx = Math.max(...xs) - x0, dy = Math.max(...ys) - y0;
+  const s = Math.min((w - 2 * pad) / (dx || 1e-9), (h - 2 * pad) / (dy || 1e-9));
+  const ox = (w - dx * s) / 2, oy = (h - dy * s) / 2;
+  const at = i => [+(ox + (xs[i] - x0) * s).toFixed(1), +(oy + (ys[i] - y0) * s).toFixed(1)];
+  let d = '', last = null;
+  for (let i = 0; i < line.length; i++) {
+    const p = at(i);
+    if (last && i < line.length - 1 && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.8) continue;
+    d += `${last ? 'L' : 'M'}${p[0]},${p[1]}`; last = p;
+  }
+  return { d, start: at(0) };
+}
+/** A name for a route nobody named, from the places at its ends. */
+export function suggestName(pts, profile, today) {
+  const a = pts[0]?.name, b = pts.at(-1)?.name, label = PROFILES.find(p => p.key === profile)?.label ?? 'Route';
+  const kind = { road: 'Road ride', gravel: 'Gravel ride', mtb: 'Mountain bike ride' }[profile] ?? label;
+  if (a && b && a !== b) return `${a} to ${b}`.slice(0, 100);
+  if (a) return `${kind} from ${a}`.slice(0, 100);
+  if (b) return `${kind} to ${b}`.slice(0, 100);
+  return `${kind}, ${today}`;
+}
+
 // ------------------------------------------------------------ routes from other features and stored drafts
 /** Check a {name, profile, points} from outside. Throws with a readable reason. One point is fine: a start. */
 export function clean(d) {
@@ -99,7 +211,7 @@ export function clean(d) {
   return {
     name: String(d.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 100),
     profile: PROFILES.some(p => p.key === d.profile) ? d.profile : 'hike',
-    points: tidy(pts),
+    points: tidy(pts.map(p => ({ ...p, name: typeof p.name === 'string' ? p.name.replace(/\s+/g, ' ').trim().slice(0, 80) : '' }))),
   };
 }
 

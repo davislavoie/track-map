@@ -17,7 +17,6 @@ import os
 import sqlite3
 import threading
 from functools import lru_cache
-from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -25,10 +24,11 @@ import rasterio
 import shapely
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
-from PIL import Image
 from rasterio.enums import Resampling
 from rasterio.features import rasterize
 from rasterio.windows import Window, from_bounds
+
+from .. import pictures
 
 router = APIRouter(prefix="/land")
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
@@ -300,12 +300,21 @@ def _classes(d):
     return t
 
 
+OPEN_GROUND = (250, 235, 170, 120)      # takes entry 1 of the openness table, which would be see-through
 TILE_LAYERS = {   # colours match the legends in static/features/land.js
     "access": ("access", _classes({1: (42, 120, 214, 110), 2: (27, 175, 122, 110), 3: (208, 59, 59, 95)})),
     "land_type": ("land_type", _classes({1: (42, 120, 214, 115), 2: (0, 140, 90, 115), 3: (237, 161, 0, 125), 4: (232, 123, 164, 125), 5: (110, 90, 210, 115), 6: (140, 140, 130, 100)})),
     "forest_type": ("forest_type", _classes({1: (237, 161, 0, 140), 2: (150, 170, 60, 140), 3: (0, 90, 60, 150), 4: (232, 123, 164, 150), 5: (250, 240, 205, 150), 6: (120, 120, 120, 120), 7: (90, 150, 220, 130), 8: (60, 170, 190, 130)})),
     "openness": ("openness", _ramp([(0, (60, 20, 90, 0)), (.3, (60, 20, 90, 0)), (.45, (205, 170, 235, 70)), (.65, (160, 90, 220, 150)), (.85, (95, 25, 165, 190)), (1, (70, 10, 130, 200))])),
 }
+
+
+TILE_LAYERS["openness"][1][1] = OPEN_GROUND
+
+
+def _keep(v) -> str:
+    """The page puts the version of the data in the URL, so those answers never change."""
+    return "public, max-age=2592000, immutable" if v else "public, max-age=86400"
 
 
 @lru_cache(2048)
@@ -323,33 +332,25 @@ def _tile(layer: str, z: int, x: int, y: int, _stamp: int) -> bytes | None:
                 resampling=Resampling.nearest if cls or z > 13 else Resampling.average)
     if cls:
         i = a.astype("u1")
-        rgba = lut[i]
     else:
-        ok = a != ds.nodata
-        rgba = lut[np.clip(np.where(ok, a, 0) * 255, 0, 255).astype("u1")]
-        rgba[~ok] = 0
+        i = np.clip(np.where(a != ds.nodata, a, 0) * 255, 0, 255).astype("u1")
         ft = _raster("forest_type")   # fields, water and roads are open too, but they are not glades
         if layer == "openness" and ft is not None:
             f = ft.read(1, window=win, out_shape=(256, 256), boundless=True, fill_value=0, resampling=Resampling.nearest)
-            rgba[np.isin(f, (6, 7, 8))] = 0
-            field = (f == 5) & ok
-            rgba[field] = (250, 235, 170, 120)
-    if not rgba[..., 3].any():
-        return None
-    buf = BytesIO()
-    Image.fromarray(rgba).save(buf, "PNG", compress_level=4)
-    return buf.getvalue()
+            i = np.where(f >= 6, 0, np.maximum(i, 2))
+            i[(f == 5) & (a != ds.nodata)] = 1
+    return pictures.indexed(i, lut) if lut[i, 3].any() else None
 
 
 @router.get("/tiles/{layer}/{z}/{x}/{y}.png")
-def tile(layer: str, z: int, x: int, y: int):
+def tile(layer: str, z: int, x: int, y: int, v: str | None = None):
     if layer not in TILE_LAYERS or not 0 <= z <= 16:
         raise HTTPException(404, "No such layer")
     p = GRID / f"{TILE_LAYERS[layer][0]}.tif"
     if not p.exists():
         raise HTTPException(404, "Not built yet")
     body = _tile(layer, z, x, y, p.stat().st_mtime_ns)
-    head = {"Cache-Control": "public, max-age=86400"}
+    head = {"Cache-Control": _keep(v)}
     return Response(body, media_type="image/png", headers=head) if body else Response(status_code=204, headers=head)
 
 
@@ -455,11 +456,11 @@ def _mvt(layer: str, z: int, x: int, y: int, _stamp: int) -> bytes:
 
 
 @router.get("/mvt/{layer}/{z}/{x}/{y}.pbf")
-def mvt(layer: str, z: int, x: int, y: int):
+def mvt(layer: str, z: int, x: int, y: int, v: str | None = None):
     if layer not in MVT or not 0 <= z <= 16:
         raise HTTPException(404, "No such layer")
     if not DB.exists():
         raise HTTPException(404, "Not built yet")
     body = _mvt(layer, z, x, y, DB.stat().st_mtime_ns)
-    head = {"Cache-Control": "public, max-age=86400"}
+    head = {"Cache-Control": _keep(v)}
     return Response(body, media_type="application/vnd.mapbox-vector-tile", headers=head) if body else Response(status_code=204, headers=head)

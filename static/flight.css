@@ -1,0 +1,28 @@
+/* The player under the 3D fly-through (flight.js). Colours come from style.css. */
+.flight { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px 8px; width: min(680px, calc(100vw - 24px)); height: 60px; padding: 8px; background: var(--surface); color: var(--text); border-radius: 12px; box-shadow: var(--shadow); box-sizing: border-box; touch-action: manipulation; }
+.flight-fixed { position: fixed; z-index: 30; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
+.flight button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text); font-weight: 600; cursor: pointer; }
+.flight button:hover { background: var(--hover); }
+.flight .flight-play { background: var(--accent); color: var(--on-accent); border-radius: 50%; }
+.flight .flight-play:hover { background: var(--accent); opacity: .9; }
+.flight button:focus-visible, .flight-track:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.flight-speed { font-variant-numeric: tabular-nums; }
+.flight-track { position: relative; height: 44px; border-radius: 8px; background: var(--surface-2); container-type: inline-size; }
+.flight-track svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
+.flight-track .rest { fill: var(--text-2); opacity: .3; }
+.flight-track .done { fill: var(--text); opacity: .75; clip-path: inset(0 100% 0 0); }
+.flight-head { position: absolute; left: -1.5px; top: -3px; bottom: -3px; width: 3px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; will-change: transform; }
+.flight-track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: none; }
+.flight-text { min-width: 64px; font-size: 13px; line-height: 1.25; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flight-text b, .flight-text span { display: block; }
+.flight-text span { color: var(--text-2); }
+.flight-wait { display: none; grid-column: 2 / 5; grid-row: 1; align-self: stretch; align-content: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.flight-wait i { display: block; height: 3px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .25s; }
+.flight[data-state="preparing"] .flight-wait { display: grid; }
+.flight[data-state="preparing"] :is(.flight-track, .flight-text, .flight-speed) { display: none; }
+/* nothing else on the picture while it flies */
+.flying :is(#topbar, #map-top, #map-bottom, #panel-handle, #legend, #settings, #toolbar, .maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left, .maplibregl-ctrl-scale) { visibility: hidden; }
+.flying .maplibregl-marker, .flying .maplibregl-popup { display: none; }
+@media (max-width: 480px) { .flight { gap: 4px; padding: 8px 6px; } .flight-text { min-width: 54px; font-size: 12px; } .flight .flight-speed { width: 34px; } .flight .flight-close { width: 36px; } }
+@media (prefers-reduced-motion: reduce) { .flight-wait i { transition: none; } }
+.flight:not(.flight-fixed) { width: 100%; max-width: 760px; margin: 0 auto; box-shadow: none; background: none; }   /* inside the app's own bar */

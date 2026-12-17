@@ -9,8 +9,8 @@ const FONT = ['Noto Sans Regular'], BOLD = ['Noto Sans Bold'], ITALIC = ['Noto S
 export const BASES = ['winter', 'satellite', 'topo'];
 const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength; water name
-  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#ffffff', edge: 'rgba(58,66,80,.75)', trail: '#8a3f12', trailEdge: 'rgba(255,255,255,.85)', contour: '#1f5f8f', lines: .38, water: '#1d4f7c' },
-  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: 'rgba(255,255,255,.8)', edge: 'rgba(0,0,0,.35)', trail: '#ffffff', trailEdge: 'rgba(0,0,0,.45)', contour: '#ffffff', lines: .3, water: '#d6e9f8' },
+  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#8a3f12', trailEdge: 'rgba(255,255,255,.55)', contour: '#1f5f8f', lines: .2, water: '#1d4f7c' },
+  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#ffffff', trailEdge: 'rgba(0,0,0,.45)', contour: '#ffffff', lines: .3, water: '#d6e9f8' },
   topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#8a5a34', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .75, water: '#4f7c9d' },
   dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#c79a72', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .35, water: '#8fb4d0' },
 };
@@ -34,11 +34,15 @@ function contours(c, feet) {
   ];
 }
 
-/** Roads, trails, peaks and names, drawn over any picture. Ids start with "n-". */
+/** Roads (ids start with "r-"), trails, peaks and names ("n-"), drawn over any picture. */
 function names(c, feet) {
-  const road = (id, filter, from, width, extra = {}) => [
-    { id: `n-${id}-edge`, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: from, filter, layout: { 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': z(...width.map((v, i) => (i % 2 ? v + 1.6 : v))), ...extra } },
-    { id: `n-${id}`, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: from, filter, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.road, 'line-width': z(...width), ...extra } },
+  // On a picture the roads are already there: one thin see-through line is enough. Only the drawn map gets real streets.
+  const road = (id, filter, from, width, extra = {}) => c.thin ? [
+    { id: `r-${id}`, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: id === 'minor' ? 14 : from, filter, layout: { 'line-join': 'round' },
+      paint: { 'line-color': c.road, 'line-opacity': c.thin * (id === 'minor' ? .55 : 1), 'line-width': z(...width.map((v, i) => (i % 2 ? Math.max(.5, v * .28) : v))) } },
+  ] : [
+    { id: `r-${id}-edge`, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: from, filter, layout: { 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': z(...width.map((v, i) => (i % 2 ? v + 1.6 : v))), ...extra } },
+    { id: `r-${id}`, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: from, filter, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.road, 'line-width': z(...width), ...extra } },
   ];
   const name = ['coalesce', ['get', 'name_en'], ['get', 'name']];
   const label = (id, layer, filter, o) => ({
@@ -67,7 +71,7 @@ function names(c, feet) {
   ];
 }
 
-/** A complete MapLibre style. o: {feet, dark, names, contours, sharp}: sharp = draw tiles at half size, for high-resolution screens. */
+/** A complete MapLibre style. o: {feet, dark, names, roads, contours}. */
 export function style(base, o) {
   const c = LOOK[base === 'topo' && o.dark ? 'dark' : base], d = o.dark;
   const thresholds = o.feet ? { 11: [200, 1000], 13: [100, 500], 14: [40, 200], 16: [20, 100] } : { 11: [50, 250], 13: [20, 100], 15: [10, 50] };
@@ -81,7 +85,8 @@ export function style(base, o) {
     layers: [],
   };
   if (base === 'winter') {
-    s.sources.base = { type: 'raster', tiles: [new URL('api/winter/', document.baseURI).href + '{z}/{x}/{y}.jpg'], tileSize: o.sharp ? 256 : 512, minzoom: 5, maxzoom: o.sharp ? 18 : 18, bounds: [-73.5, 43.6, -71, 45.02],
+    s.sources.base = { type: 'raster', tiles: [new URL('api/winter/', document.baseURI).href + '{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: 5, maxzoom: 18,   // 512 px pictures drawn at 256: sharp on every screen
+      bounds: [-73.5, 43.6, -71, 45.02],
       attribution: 'Winter: Copernicus Sentinel-2 (March 2025) · VCGI leaf-off photos 2011–2015 · NH GRANIT 2015' };
     s.sources.beyond = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Outside VT and NH: © Esri, Maxar, Earthstar Geographics' };
     s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
@@ -105,7 +110,7 @@ export function style(base, o) {
       { ...fill('b-building', 'building', null, d ? '#3a3c42' : '#d8dde1'), minzoom: 14 });
   }
   const hide = on => l => (on ? l : { ...l, layout: { ...l.layout, visibility: 'none' } });
-  const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(hide(o.names))];
+  const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(l => hide(l.id.startsWith('r-') || l.id === 'n-road-name' ? o.roads : o.names)(l))];
   s.layers.push(...over.filter(l => l.type !== 'symbol'), ...over.filter(l => l.type === 'symbol'));   // app.js puts the tracks between the two
   return s;
 }

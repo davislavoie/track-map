@@ -7,6 +7,10 @@ rate zones; switch to 3D to see it draped over the terrain, or fly along it.
 Works on phone (bottom sheet) and desktop (side panel). Private over Tailscale: `http://nuc12:8090`.
 
 ## Features
+The layout: the panel on the left (F hides it, W makes it wide, or use the tab on its edge), round map buttons beside it, filter pills
+along the top, **Create route** and **My routes** top right, and one **Map settings** card (the layers button) with picture tiles for
+the map type, heatmap, snow, terrain and land layers.
+
 - All tracks at once, colored by activity type: Ride, Run, Hike & walk, Ski, Water, Other
 - Filters: type chips (click for only that type, Ctrl-click to add or remove, Shift-click for a range; taps toggle on a phone), year, search by name or place
 - Tap a track: distance, moving and elapsed time, elevation, pace or speed, heart rate, calories, training effect
@@ -19,7 +23,7 @@ Works on phone (bottom sheet) and desktop (side panel). Private over Tailscale: 
 - **3D terrain** (AWS Terrain Tiles): right-drag or ctrl-drag on desktop, two fingers on a phone, to tilt and rotate
 - **Fly through in 3D**: the camera follows the track
 - **Photos** (optional, from [Immich](https://immich.app)): the ones taken during an activity show at the top of its panel, on the map and on its profile
-- **Plan**: draw routes that follow trails and roads (BRouter) or go straight off-trail; climb, steepness, GPX in and out
+- **Create route**: Start/End search, stops you can drag, follows trails and roads (BRouter) or goes straight; undo, reverse, out-and-back, a bottom bar with climb, time and steepness; My routes with outlines, undo for deletes; GPX in and out. Older notes: draw routes that follow trails and roads (BRouter) or go straight off-trail; climb, steepness, GPX in and out
 - **Segments, Stats, Personal heatmap**: times over the same stretch, totals and goals, how often you passed each spot
 - **Ski**: find new spots, snow depth, snowfall, forecasts, radar, wind, a snow report for any point, resorts with live reports and cams
 - **Terrain and land layers**: slope angle, aspect, sun and shade by day and hour, tree openness, forest type, public land, trails,
@@ -76,6 +80,18 @@ How good is it? Lines it picks lie on mapped backcountry ski lines 1.3 times as 
 search; it doesn't prove a place. Tree openness is lidar in Vermont and a rough satellite estimate elsewhere. Deadfall, brush, small
 cliffs, creeks, plowing and posted signs are not in the data. **It is not a safety check**: the avalanche notes are slope angles only.
 
+## Powder stashes
+`pipeline/powder_weather.py` reconstructs last winter (storms, snow by height, the wind that moved it) from HRRR, NOHRSC, SNODAS and
+stations; `pipeline/powder_load.py` turns the drifting into a deposition grid; `pipeline/persist_*.py` look for snow that lasts longer
+in spring than its height and sun explain, in Sentinel-2 springs since 2018. `pipeline/powder_stash.py` combines them with the terrain
+(lee of the winds that really blew, skiable pitch, open trees, just below the upwind ridge, little sun, a windward slope feeding it)
+into one 0-1 index: the **Powder stashes** layer and the **Powder** mode of the ski finder. The same slopes build wind slabs.
+
+## Official backcountry zones
+`app/features/zones.json`: 39 sanctioned zones and historic ski trails in Vermont and New Hampshire (Catamount Trail Association
+chapters, Granite Backcountry Alliance, the National Forests, the state), facts from their official pages with the date checked,
+lines from OpenStreetMap. They also serve as a yardstick for the finder: 26 of 34 have one of its lines, 18 in its top 1,000.
+
 ## The Winter map
 Far out: one clear March day from Sentinel-2 (`pipeline/winter.py`). From zoom 13: leaf-off aerial photos, read live from the public files
 of Vermont (2011-2015, 50 cm, flown with snow on the mountains) and New Hampshire (2015, 30 cm), and toned so bare woods read as snow
@@ -94,6 +110,12 @@ python pipeline/spots.py                                            # ski lines,
 python pipeline/routes_segments.py                                  # trail network for the planner
 ```
 Snow and weather download themselves. Without `GEO_DIR` the rest of the map still works.
+
+## Speed
+Measured, not guessed: the server spends about 95% of its time in compiled libraries (GDAL, numpy, zlib, libjpeg), so a rewrite in
+Rust or C++ would not be noticeable. What helps is caching (versioned files cached for good, ETags, compressed answers kept, a warm-up
+after start, tiles made ahead), smaller tiles (colour-table PNGs) and fewer round trips. Plain http over Tailscale keeps browsers from
+HTTP/2, brotli, service workers and your location dot; `tailscale serve` would turn those on (not done: it changes how the NUC is reached).
 
 ## Run
 ```
@@ -117,6 +139,8 @@ INFLUX_URL=http://localhost:8086 .venv/bin/uvicorn app.main:app --reload --port 
 | `GEO_DIR` | `~/.cache/track-map-data` | public map data, rebuildable |
 | `DATA_DIR` | `./userdata` | your saved routes, segments and goals: back this up |
 | `BROUTER_URL` | `http://localhost:17777` | `http://brouter:17777` in Docker |
+| `PHOTO_CACHE_GB` | `2` | thumbnails kept on disk (private, only for allowed photos) |
+| `WINTER_CACHE_GB` | `25` | Winter map tiles kept |
 | `CACHE_DIR` | `./cache` | `/data/cache` in Docker |
 
 After changing how activities are processed, bump `CACHE_VERSION` in `app/data.py` so the cache rebuilds.

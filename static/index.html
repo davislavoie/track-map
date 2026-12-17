@@ -15,42 +15,32 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="flight.css">
 </head>
 <body>
   <div id="map" aria-label="Map of all activities"></div>
 
-  <div class="basemaps" role="group" aria-label="Map style">
-    <button data-base="winter" role="radio" title="Bare trees on snow, from leaf-off aerial photos">Winter</button>
-    <button data-base="satellite" role="radio">Satellite</button>
-    <button data-base="topo" role="radio">Topo</button>
-    <span class="sep" aria-hidden="true"></span>
-    <button id="layers-btn" aria-expanded="false" aria-controls="layers">Layers</button>
-    <button id="terrain" class="t3d" aria-pressed="false" title="3D terrain: right-drag or two fingers to tilt and rotate">3D</button>
-  </div>
+  <div id="map-top" class="round-stack"></div>
+  <div id="map-bottom" class="round-stack"></div>
+  <div id="topbar"><button id="mini-search" class="pill-btn" type="button"></button><div id="pills" class="pills" role="toolbar" aria-label="Filters"></div><div id="toolbar" hidden></div><div id="pills-right" class="pills"></div></div>
+  <div id="dock" hidden></div>
 
-  <div id="layers" class="layers" hidden aria-label="Map layers"></div>
+  <div id="settings" class="settings" hidden role="dialog" aria-label="Map settings">
+    <header><h2>Map settings</h2><button id="units" class="seg" type="button" title="Miles or kilometers"></button><button id="settings-close" class="round plain" type="button" aria-label="Close"></button></header>
+    <div id="layers"></div>
+  </div>
   <div id="legend" class="legend" hidden></div>
+  <div id="toast" role="status" hidden></div>
 
   <aside id="panel" class="sheet-peek" aria-label="Activities">
     <div class="handle" id="handle" aria-hidden="true"><span></span></div>
-
-    <nav id="tabs" class="main-tabs" role="tablist" hidden></nav>
+    <header id="panel-top">
+      <label class="searchbar"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2.5 19 9 8l4 6.5L16 10l5.5 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.500 5.500h.01" stroke="#f39c12" stroke-width="4.500" stroke-linecap="round"/></svg></span><input id="search" type="search" placeholder="Search activities and places" aria-label="Search activities and places"></label>
+      <nav id="tabs" class="main-tabs" role="tablist" hidden></nav>
+    </header>
 
     <section id="list-view">
-      <header class="panel-head">
-        <div class="title-row">
-          <h1><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2.5 19 9 8l4 6.5L16 10l5.5 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 5.5h.01" stroke="#f39c12" stroke-width="4.5" stroke-linecap="round"/></svg></span>Track Map</h1>
-          <button id="units" class="pill" title="Switch units">mi</button>
-        </div>
-        <p id="totals" class="totals">Loading activities…</p>
-      </header>
-      <div class="filters">
-        <div id="chips" class="chips" role="group" aria-label="Activity types"></div>
-        <div class="filter-row">
-          <input id="search" type="search" placeholder="Search name or place" aria-label="Search activities">
-          <select id="year" aria-label="Year"><option value="">All years</option></select>
-        </div>
-      </div>
+      <p id="totals" class="totals">Loading activities…</p>
       <ol id="list" class="list"></ol>
     </section>
 
@@ -88,6 +78,10 @@
       <p id="d-source" class="source"></p>
     </section>
   </aside>
+  <div id="panel-handle"></div>
+
+  <div id="menu-sports"><div id="chips" class="chips" role="group" aria-label="Activity types"></div><p>Click for only one type. Ctrl-click adds or removes, Shift-click takes a range.</p></div>
+  <div id="menu-year"></div>
 
   <div id="picker" class="picker" hidden role="dialog" aria-label="Choose a track"></div>
 

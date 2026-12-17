@@ -68,7 +68,7 @@ export function init(ctx) {
     if (!map.hasImage('snow-arrow')) {
       const c = document.createElement('canvas'), s = 48;
       c.width = c.height = s;
-      const g = c.getContext('2d');
+      const g = c.getContext('2d', { willReadFrequently: true });
       g.lineCap = g.lineJoin = 'round';
       for (const [color, w] of [['rgba(255,255,255,.9)', 9], ['#191919', 4]]) {
         g.strokeStyle = color; g.lineWidth = w;
@@ -180,7 +180,7 @@ export function init(ctx) {
   function label(text, bare) {
     const id = `snow-st-${text}-${bare ? 0 : 1}`;
     if (map.hasImage(id)) return id;
-    const c = document.createElement('canvas'), g = c.getContext('2d'), font = '600 24px system-ui, sans-serif';
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), font = '600 24px system-ui, sans-serif';
     g.font = font;
     c.width = Math.ceil(g.measureText(text).width) + 22; c.height = 38;
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';

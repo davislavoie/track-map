@@ -147,17 +147,31 @@ _radar = {"at": 0.0, "frames": [], "error": None}
 _radar_lock = threading.Lock()
 
 
+def _update_radar():
+    with _radar_lock:
+        if time.time() - _radar["at"] <= 110:
+            return
+        try:
+            _radar.update(frames=grids.radar_frames(), error=None)
+        except Exception as e:
+            _radar["error"] = str(e)
+            log.warning("radar: %s", e)
+        _radar["at"] = time.time()
+
+
+def warm_up(_store):
+    """Read the snow layers once, so the first page doesn't wait for the files."""
+    layers("imperial")
+
+
 @router.get("/radar")
 def radar():
-    with _radar_lock:   # only runs while somebody is looking
-        if time.time() - _radar["at"] > 110:
-            try:
-                _radar.update(frames=grids.radar_frames(), error=None)
-            except Exception as e:
-                _radar["error"] = str(e)
-                log.warning("radar: %s", e)
-            _radar["at"] = time.time()
-        frames = [{"id": t, "time": grids.iso(grids.radar_time(t))} for t in _radar["frames"]]
+    # Only runs while somebody is looking. Once there are frames, newer ones are fetched in the background: the page asks again soon.
+    if not _radar["frames"]:
+        _update_radar()
+    elif time.time() - _radar["at"] > 110 and not _radar_lock.locked():
+        threading.Thread(target=_update_radar, daemon=True, name="radar").start()
+    frames = [{"id": t, "time": grids.iso(grids.radar_time(t))} for t in _radar["frames"]]
     if not frames:
         raise HTTPException(503, f"No radar: {_radar['error']}")
     flag, _ = grids.radar_read(frames[-1]["id"])

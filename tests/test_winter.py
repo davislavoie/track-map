@@ -21,6 +21,7 @@ def quiet(tmp_path, monkeypatch):
     monkeypatch.setattr(w, "CACHE", tmp_path)
     monkeypatch.setattr(w, "satellite", lambda box: np.full((3, N, N), 120, "u1"))
     monkeypatch.setattr(w, "relief", lambda box: (None, 1.0))
+    monkeypatch.setattr(w, "even", lambda a, box: (a, True))    # brightness already even: tiles may be kept
     monkeypatch.setattr(w, "vermont", lambda box: HARDWOOD)
     monkeypatch.setattr(w, "new_hampshire", lambda box: SPRUCE)
     app = FastAPI(); app.include_router(w.router, prefix="/api")
@@ -68,7 +69,36 @@ def test_outside(quiet):
 
 def test_prune_drops_old_styles_first(tmp_path, monkeypatch):
     monkeypatch.setattr(w, "CACHE", tmp_path); monkeypatch.setattr(w, "CACHE_GB", 1500 / 1e9)
-    for s in (w.STYLE - 1, w.STYLE):
+    for s in ("0", w.STYLE):
         p = tmp_path / str(s) / "13" / "1"; p.mkdir(parents=True); (p / "2.jpg").write_bytes(b"x" * 1000)
     w.prune()
-    assert [p.parts[-4] for p in tmp_path.rglob("*.jpg")] == [str(w.STYLE)]
+    assert [p.parts[-4] for p in tmp_path.rglob("*.jpg")] == [w.STYLE]
+
+
+def test_even_matches_the_satellite_and_is_kept(quiet, tmp_path, monkeypatch):
+    import rasterio
+    from rasterio.transform import from_bounds
+    box = w.tile_box(*VT)
+    (tmp_path / "grid").mkdir()
+    with rasterio.open(tmp_path / "grid/winter_gain.tif", "w", driver="GTiff", crs="EPSG:3857", transform=from_bounds(*box, 8, 8), width=8, height=8, count=1, dtype="uint8", nodata=0) as d:
+        d.write(np.full((1, 8, 8), 70, "u1"))
+    monkeypatch.undo()                                          # the real evening-out this time
+    monkeypatch.setattr(w, "CACHE", tmp_path); monkeypatch.setattr(w, "satellite", lambda box: np.full((3, N, N), 120, "u1"))
+    monkeypatch.setattr(w, "relief", lambda box: (None, 1.0)); monkeypatch.setattr(w, "vermont", lambda box: HARDWOOD)
+    monkeypatch.setattr(w, "GEO", tmp_path / "nothing")
+    plain = shade(quiet.get("/api/winter/%d/%d/%d.jpg" % VT))
+    assert not (tmp_path / w.STYLE).exists()                    # not evened out yet: not kept
+    monkeypatch.setattr(w, "GEO", tmp_path)
+    assert shade(quiet.get("/api/winter/%d/%d/%d.jpg" % VT)) == pytest.approx(plain * .7, abs=3)
+    assert (tmp_path / w.STYLE / "15").exists()
+
+
+def test_coarse_tiles_come_from_photo_tiles(quiet, tmp_path):
+    z, x, y = 12, 1219, 1481
+    far = shade(quiet.get(f"/api/winter/{z}/{x}/{y}.jpg"))            # nothing ready yet: the satellite, not kept
+    assert not (tmp_path / w.STYLE / "12").exists()
+    for i in (0, 1):
+        for j in (0, 1):
+            w.keep(tmp_path / w.STYLE / "13" / str(2 * x + i) / f"{2 * y + j}.jpg", w.jpeg(Image.new("RGB", (N, N), (30, 30, 30))))
+    assert shade(quiet.get(f"/api/winter/{z}/{x}/{y}.jpg")) == pytest.approx(30, abs=2) != far
+    assert (tmp_path / w.STYLE / "12").exists()

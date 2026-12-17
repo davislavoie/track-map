@@ -166,6 +166,42 @@ def test_save_edit_duplicate_delete(client):
     assert [x["id"] for x in left] == [copy["id"]] and "points" not in left[0] and len(left[0]["line"]) >= 2
 
 
+def test_deleted_routes_come_back(client):
+    js = {"Content-Type": "application/json"}
+    r = client.post("/api/routes", json=BODY).json()
+    for _ in range(2):      # more than once
+        client.request("DELETE", f"/api/routes/{r['id']}", headers=js)
+        assert client.get("/api/routes").json() == []
+        assert client.post(f"/api/routes/{r['id']}/restore", headers=js).json()["id"] == r["id"]
+        assert client.get(f"/api/routes/{r['id']}").json() == r
+    assert client.post("/api/routes/nope/restore", headers=js).status_code == 404
+    assert client.post(f"/api/routes/{r['id']}/restore", headers=js).status_code == 200      # already there: nothing happens
+    assert client.post(f"/api/routes/{r['id']}/restore", content="x", headers={"Content-Type": "text/plain"}).status_code == 415
+
+
+def test_old_deleted_routes_are_dropped(client, monkeypatch):
+    js = {"Content-Type": "application/json"}
+    a, b = (client.post("/api/routes", json=BODY).json()["id"] for _ in range(2))
+    client.request("DELETE", f"/api/routes/{a}", headers=js)
+    now = R.time.time()
+    monkeypatch.setattr(R.time, "time", lambda: now + 31 * 86400)
+    client.request("DELETE", f"/api/routes/{b}", headers=js)
+    assert client.post(f"/api/routes/{a}/restore", headers=js).status_code == 404
+    assert client.post(f"/api/routes/{b}/restore", headers=js).status_code == 200
+
+
+def test_point_names_are_kept(client):
+    r = client.post("/api/routes", json={**BODY, "points": [{**A, "name": " Lot \n 4 "}, {**B, "name": ""}]}).json()
+    assert r["points"] == [{**A, "straight": False, "name": "Lot 4"}, {**B, "straight": False}]
+
+
+def test_slope_colors_match_the_map():
+    terrain = pytest.importorskip("app.features.terrain")
+    js = (Path(__file__).parent.parent / "static/features/_routes_logic.js").read_text()
+    found = json.loads(js.split("export const SLOPES = ")[1].split(";")[0].replace("'", '"'))
+    assert found == [list(c) for c in terrain.SLOPE_CLASSES]
+
+
 @pytest.mark.parametrize("change", [
     {"points": [A]}, {"points": [A] * 501}, {"points": [A, {"lat": 91, "lon": 0}]}, {"points": [A, {"lat": 1}]},
     {"points": [A, {**B, "straight": "yes"}]}, {"profile": "../x"}, {"name": ""}, {"name": " \n "}, {"name": "x" * 500},

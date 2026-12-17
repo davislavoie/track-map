@@ -7,7 +7,6 @@ stop the others. Nothing here calls the network: snow.fields() reads local grids
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 import math
 
@@ -153,15 +152,19 @@ def _safe(part: str, fn, *a):
         return None
 
 
+def warm_up(_store):
+    _segments(spots.base())
+
+
 @router.get("/here")
-async def here(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
-    terr = await asyncio.to_thread(_safe, "terrain", _terrain, lat, lon)
+def here(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
+    # One after the other in one thread. Side by side was slower: every thread has to open its own copy of the raster files.
+    terr = _safe("terrain", _terrain, lat, lon)
     elev = terr and terr["elev_m"]
     jobs = {
         "forest": (_forest, lat, lon), "land": (_land, lat, lon), "notices": (_notices, lat, lon),
         "parking": (_parking, lat, lon), "trail": (_trail, lat, lon), "snow": (_snow, lat, lon, elev),
         "ski_line": (_ski_line, lat, lon),
     }
-    results = await asyncio.gather(*(asyncio.to_thread(_safe, k, fn, *args) for k, (fn, *args) in jobs.items()))
-    out = {"terrain": terr, **dict(zip(jobs, results))}
+    out = {"terrain": terr, **{k: _safe(k, fn, *args) for k, (fn, *args) in jobs.items()}}
     return JSONResponse(out, headers={"Cache-Control": "no-cache"})

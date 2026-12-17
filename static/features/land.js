@@ -64,7 +64,7 @@ export async function init(ctx) {
     for (const [name, bg] of [['land-p1', '#1d5fb4'], ['land-p2', '#6f9fd8'], ['land-p3', '#8a8a8a']]) {
       if (map.hasImage(name)) continue;
       const c = document.createElement('canvas'); c.width = c.height = 40;
-      const g = c.getContext('2d');
+      const g = c.getContext('2d', { willReadFrequently: true });
       g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, 40, 40, 11); g.fill();
       g.fillStyle = bg; g.beginPath(); g.roundRect(4, 4, 32, 32, 8); g.fill();
       g.fillStyle = '#fff'; g.font = 'bold 25px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', 20, 22);

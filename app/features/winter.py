@@ -18,6 +18,8 @@ import logging
 import math
 import os
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -45,18 +47,19 @@ log = logging.getLogger("track-map")
 router = APIRouter(prefix="/winter")
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
 CACHE = GEO / "winter"
-CACHE_GB = float(os.getenv("WINTER_CACHE_GB", "12"))
-STYLE = 3                      # bump when the toning changes: old tiles are then ignored and pruned
+CACHE_GB = float(os.getenv("WINTER_CACHE_GB", "25"))
+RAW, STYLE = "3", "4"          # folders: toned photos, and the same made even. Bump when that changes; others are pruned
 VT = "/vsicurl/https://vtopendata-prd.s3.us-east-2.amazonaws.com/Imagery/STATEWIDE_2011-2015_50cm_LeafOFF_4Band.tif"
 NH = "https://nhgeodata.unh.edu/image/rest/services/ImageServices/NH_2015_1ft_RGB/ImageServer/exportImage"
 VT_BOX, NH_BOX = (-73.45, 42.72, -71.46, 45.02), (-72.56, 42.69, -70.70, 45.31)
 REGION = (-73.5, 43.6, -71.0, 45.02)
 PHOTO_ZOOM, MAX_ZOOM, SIZE = 13, 18, 512
+FROM_PHOTOS = 11               # zoom 11 and 12 are put together from photo tiles too, when those are ready: sharper than the satellite
 HALF = math.pi * 6378137
 _local = threading.local()
-_busy: dict = {}               # one download per tile, however many people ask
+_busy: dict = {}
 _lock = threading.Lock()
-_slots = threading.Semaphore(8)
+_pool = ThreadPoolExecutor(12, thread_name_prefix="winter")      # a few threads that keep the big files open: opening one takes seconds
 
 
 def tile_box(z, x, y):
@@ -111,11 +114,12 @@ def relief(box):
     if not p.exists():
         return None, 1.0
     ds = _open(str(p))
-    pad = (box[2] - box[0]) / SIZE
-    z = ds.read(1, window=from_bounds(box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad, ds.transform), out_shape=(SIZE + 2, SIZE + 2), boundless=True,
+    pad, e = (box[2] - box[0]) / SIZE, 9
+    z = ds.read(1, window=from_bounds(box[0] - e * pad, box[1] - e * pad, box[2] + e * pad, box[3] + e * pad, ds.transform), out_shape=(SIZE + 2 * e, SIZE + 2 * e), boundless=True,
                 fill_value=ds.nodata, resampling=Resampling.average if pad > 10 else Resampling.cubic).astype("f4")
     ok = z != ds.nodata
-    z = gaussian_filter(np.where(ok, z, 0), 1.4 * max(1, 10 / pad))      # 10 m steps would draw a grid
+    z = gaussian_filter(np.where(ok, z, 0), min(6, 1.4 * max(1, 10 / pad)))[e - 1:-(e - 1), e - 1:-(e - 1)]      # 10 m steps would draw a grid
+    ok = ok[e - 1:-(e - 1), e - 1:-(e - 1)]
     cell = pad * math.cos(math.radians(lonlat_box(box)[1]))
     k = 1.0 + 1.2 * float(ramp(math.log2(max(pad, 1)), 3, 7))        # averaged far-out terrain is flat: exaggerate
     gy, gx = (z[2:, 1:-1] - z[:-2, 1:-1]) / (2 * cell), (z[1:-1, 2:] - z[1:-1, :-2]) / (2 * cell)
@@ -124,6 +128,20 @@ def relief(box):
     n = np.sqrt(1 + gx ** 2 + gy ** 2)
     lit = (gx * .5 + gy * .5 + .7071) / n                            # sun from the NW, 45 degrees up; rows run south
     return np.where(ok[1:-1, 1:-1], np.clip(1 + (lit - .7071) * .62, .68, 1.07), 1), flat
+
+
+def even(photo: np.ndarray, box) -> tuple[np.ndarray, bool]:
+    """The photo's detail on the satellite picture's light: zooming in changes the sharpness and not the brightness, and one year's
+    flight doesn't end in a line where the next begins. grid/winter_gain.tif (pipeline/winter_gain.py) is how much lighter or darker."""
+    p = GEO / "grid" / "winter_gain.tif"
+    if not p.exists():
+        return photo, False
+    ds = _open(str(p))
+    with WarpedVRT(ds, crs="EPSG:3857", transform=from_bounds_tf(*box, SIZE, SIZE), width=SIZE, height=SIZE, resampling=Resampling.bilinear) as v:
+        g = v.read(1).astype("f4") / 100
+    out = photo.astype("f4") * np.where(g > 0, g, 1)[..., None]
+    # second: is the evening-out known for (nearly) all of it? Only then is the tile kept.
+    return np.where(out > 225, 225 + 30 * np.tanh((out - 225) / 30), out), bool((g > 0).mean() > .97)      # snow rolls off to white
 
 
 # ------------------------------------------------------------ sources
@@ -141,8 +159,9 @@ def satellite(box):
         return None
     ds = _open(str(p))
     # cubic, because close up these 10 m pixels are drawn large
-    a = ds.read(window=from_bounds(*box, ds.transform), out_shape=(3, SIZE, SIZE), boundless=True, fill_value=0,
-                resampling=Resampling.average if box[2] - box[0] > 10 * SIZE else Resampling.cubic)
+    m = (box[2] - box[0]) / SIZE * 8                                  # 8 pixels extra: resampling goes wrong at the edge of a window
+    a = ds.read(window=from_bounds(box[0] - m, box[1] - m, box[2] + m, box[3] + m, ds.transform), out_shape=(3, SIZE + 16, SIZE + 16), boundless=True, fill_value=0,
+                resampling=Resampling.average if box[2] - box[0] > 10 * SIZE else Resampling.cubic)[:, 8:-8, 8:-8]
     return a if a.any() else None
 
 
@@ -159,15 +178,15 @@ def new_hampshire(box):
         return d.read() if d.count == 4 else None
 
 
-def from_children(z, x, y):
-    """Zoom 13-14 from four finished tiles of the next zoom: instant, where reading the originals takes seconds."""
-    kids = [CACHE / str(STYLE) / str(z + 1) / str(2 * x + i) / f"{2 * y + j}.jpg" for j in (0, 1) for i in (0, 1)]
+def from_children(folder, z, x, y):
+    """A tile from four finished ones of the next zoom: instant, where reading the originals takes seconds."""
+    kids = [CACHE / folder / str(z + 1) / str(2 * x + i) / f"{2 * y + j}.jpg" for j in (0, 1) for i in (0, 1)]
     if not all(k.exists() for k in kids):
         return None
     out = Image.new("RGB", (2 * SIZE, 2 * SIZE))
     for n, k in enumerate(kids):
         out.paste(Image.open(k), (SIZE * (n % 2), SIZE * (n // 2)))
-    return jpeg(out.resize((SIZE, SIZE), Image.Resampling.BOX))
+    return out.resize((SIZE, SIZE), Image.Resampling.BOX)
 
 
 def jpeg(im: Image.Image) -> bytes:
@@ -176,10 +195,8 @@ def jpeg(im: Image.Image) -> bytes:
     return buf.getvalue()
 
 
-def render(z, x, y) -> tuple[bytes | None, bool]:
-    """(jpeg, whether every source answered)"""
-    if PHOTO_ZOOM <= z <= 14 and (quick := from_children(z, x, y)):
-        return quick, True
+def render(z, x, y) -> tuple[Image.Image | None, bool]:
+    """(picture with the photos as they are, whether every source answered)"""
     box = tile_box(z, x, y)
     ll, whole = lonlat_box(box), True
     base = satellite(box)
@@ -213,35 +230,58 @@ def render(z, x, y) -> tuple[bytes | None, bool]:
         return None, whole
     if not have.all():
         img = np.where(have[..., None], img, 240)
-    return jpeg(Image.fromarray(np.clip(img, 0, 255).astype("u1"))), whole
+    return Image.fromarray(np.clip(img, 0, 255).astype("u1")), whole
+
+
+def keep(p: Path, data: bytes):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(p)
+
+
+def raw(z, x, y) -> tuple[Image.Image | None, bool]:
+    """A toned photo tile, kept up to zoom 15."""
+    p = CACHE / RAW / str(z) / str(x) / f"{y}.jpg"
+    if p.exists():
+        return Image.open(p), True
+    im = from_children(RAW, z, x, y) if z <= 14 else None
+    im, whole = (im, True) if im else render(z, x, y)
+    if im and whole and z <= 15:
+        keep(p, jpeg(im))
+    return im, whole
+
+
+def make(z, x, y) -> bytes | None:
+    if z < PHOTO_ZOOM:
+        im = from_children(STYLE, z, x, y) if z >= FROM_PHOTOS else None
+        done = bool(im) or z < FROM_PHOTOS        # a stand-in is not kept: the photos may be ready next time
+        im = im or render(z, x, y)[0]
+    else:
+        im, done = raw(z, x, y)
+        if im:
+            a, known = even(np.asarray(im), tile_box(z, x, y))
+            im = Image.fromarray(np.clip(a, 0, 255).astype("u1"))
+            done = done and known
+    if not im:
+        return None
+    data = jpeg(im)
+    if done:
+        keep(CACHE / STYLE / str(z) / str(x) / f"{y}.jpg", data)
+    return data
 
 
 def tile_bytes(z, x, y) -> bytes | None:
-    p = CACHE / str(STYLE) / str(z) / str(x) / f"{y}.jpg"
+    p = CACHE / STYLE / str(z) / str(x) / f"{y}.jpg"
     if p.exists():
         return p.read_bytes()
     key = (z, x, y)
-    with _lock:
-        ev = _busy.get(key)
-        mine = ev is None
-        if mine:
-            ev = _busy[key] = threading.Event()
-    if not mine:
-        ev.wait(60)
-        return p.read_bytes() if p.exists() else render(z, x, y)[0]
-    try:
-        with _slots:
-            data, whole = render(z, x, y)
-        if data and whole:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_suffix(f".{threading.get_ident()}.tmp")
-            tmp.write_bytes(data)
-            tmp.replace(p)
-        return data
-    finally:
-        with _lock:
-            _busy.pop(key, None)
-        ev.set()
+    with _lock:                 # one job per tile, however many people ask
+        job = _busy.get(key)
+        if job is None:
+            job = _busy[key] = _pool.submit(make, z, x, y)
+            job.add_done_callback(lambda _: _busy.pop(key, None))
+    return job.result(90)
 
 
 @router.get("/{z}/{x}/{y}.jpg")
@@ -262,7 +302,7 @@ def prune():
             st = p.stat()
         except OSError:
             continue
-        files.append((p.parts[-4] in (str(STYLE), "gaps1"), st.st_mtime, st.st_size, p))
+        files.append((p.parts[-4] in (RAW, STYLE, "gaps1"), st.st_mtime, st.st_size, p))
     total = sum(f[2] for f in files)
     for now, _, size, p in sorted(files):
         if now and total <= CACHE_GB * 1e9:
@@ -271,7 +311,18 @@ def prune():
         total -= size
 
 
+def warm():
+    """Open the big files in every thread ahead of time."""
+    try:
+        vermont(tile_box(15, 9758, 11853))
+        time.sleep(1)           # so that each of the waiting jobs lands on another thread
+    except Exception as e:
+        log.warning("winter map: %s", e)
+
+
 async def background():
+    for _ in range(12):
+        _pool.submit(warm)
     while True:
         try:
             await asyncio.to_thread(prune)

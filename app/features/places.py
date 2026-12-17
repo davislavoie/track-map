@@ -293,6 +293,10 @@ def search(q: str, lat: float | None = None, lon: float | None = None, limit: in
     return out
 
 
+def warm_up(_store):
+    _index()
+
+
 @router.get("/places")
 def api_places(q: str = "", lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180)):
     return {"places": search(q, lat, lon)}

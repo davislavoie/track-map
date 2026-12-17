@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import asyncio
 import gzip
-import io
 import json
 import math
 import logging
@@ -39,10 +38,11 @@ import numpy as np
 import rasterio
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
-from PIL import Image
 from pyproj import Transformer
 from rasterio.enums import Resampling
 from rasterio.windows import Window
+
+from .. import pictures
 
 log = logging.getLogger("track-map")
 router = APIRouter()
@@ -248,6 +248,19 @@ def _sun_masks(bounds, shape, ts, alt, az):
     return at
 
 
+def _sun_at(x, y, alt, az):
+    """The same for one spot and all time steps at once: bool per step."""
+    b = (x - 5, y - 5, x + 5, y + 5)
+    f = np.clip((az - AZ0) / AZ_STEP, 0, AZ_N - 1.001)
+    i, u = f.astype(int), f - f.astype(int)
+    hz = _horizon(b, (1, 1), np.arange(AZ_N))[:, 0, 0]
+    slope, asp = float(_read("slope", b, (1, 1))[0, 0]), float(_read("aspect", b, (1, 1))[0, 0])
+    if slope < 0:
+        return np.zeros(len(alt), bool)
+    s, d, a, z = math.radians(slope), math.radians(max(asp, 0)), np.radians(alt), np.radians(az)
+    return (hz[i] * (1 - u) + hz[i + 1] * u < alt) & (np.sin(a) * math.cos(s) + np.cos(a) * np.cos(z - d) * math.sin(s) > 0)
+
+
 def _horizon(bounds, shape, bands):
     """Horizon angles in degrees, float32 [band, row, col], smoothly resampled."""
     ds = _ds("horizon")
@@ -335,14 +348,19 @@ ALPHA = 165
 
 
 def _lut(colors):
-    return np.array([[0, 0, 0, 0]] + [[int(c[i:i + 2], 16) for i in (1, 3, 5)] + [ALPHA] for c in colors], dtype="float32")
+    """Row 0 is see-through, then one row per class."""
+    return np.array([[0, 0, 0, 0]] + [[int(c[i:i + 2], 16) for i in (1, 3, 5)] + [ALPHA] for c in colors], dtype="u1")
 
 
 SLOPE_LUT, ASPECT_LUT = _lut([c for _, c in SLOPE_CLASSES]), _lut(ASPECTS)
 
 
 def slope_class(deg):
-    return np.digitize(deg, [c for c, _ in SLOPE_CLASSES])
+    deg = np.asarray(deg)
+    out = np.zeros(deg.shape, "u1")
+    for c, _ in SLOPE_CLASSES:      # quicker than np.digitize
+        out += deg >= c
+    return out
 
 
 def tile_bounds(z, x, y):
@@ -367,8 +385,25 @@ def _save(p: Path, data: bytes):
     tmp.replace(p)
 
 
+STYLE = "b"     # bump when the same data should give different tiles
+
+
 def _stamp():  # rebuilt rasters get a new tile cache and new URLs
-    return str(max(int(_path(x).stat().st_mtime) for x in ("slope", "aspect", "horizon") if _path(x).exists()))
+    return STYLE + str(max(int(_path(x).stat().st_mtime) for x in ("slope", "aspect", "horizon") if _path(x).exists()))
+
+
+def _average(cls, table, k):
+    """Mean colour of every k x k classes. Each class weighs 1 and see-through ones 0, so colours don't darken at their edges.
+    The three colours and the count are added up together, 16 bits each in one 64-bit number."""
+    t = table.astype("u8")
+    packed = (t[:, 0] | t[:, 1] << np.uint64(16) | t[:, 2] << np.uint64(32) | (t[:, 3] > 0).astype("u8") << np.uint64(48))[cls]
+    n = cls.shape[0] // k
+    total = packed.reshape(n, k, -1).sum(1).reshape(n, n, k).sum(2)
+    parts = total.astype("<u8").view("<u2").reshape(n, n, 4)
+    count = np.maximum(parts[..., 3:], 1)
+    out = ((parts + count // 2) // count).astype("u1")
+    out[..., 3] = (parts[..., 3] * np.float32(ALPHA / k ** 2) + .5).astype("u1")
+    return out
 
 
 def _colour_tile(kind, z, x, y):
@@ -376,24 +411,19 @@ def _colour_tile(kind, z, x, y):
     b = tile_bounds(z, x, y)
     k = 4 if z <= 12 else 2 if z == 13 else 1
     n = 256 * k
-    if z >= 14:  # at or above native resolution: smooth edges
-        slope = _read("slope", b, (n, n), Resampling.bilinear)
-    else:
-        slope = _read("slope", b, (n, n))
+    slope = _read("slope", b, (n, n), Resampling.bilinear if z >= 14 else Resampling.nearest)    # at or above native resolution: smooth edges
     if kind == "slope":
-        rgba = SLOPE_LUT[slope_class(slope)]
+        cls, table = slope_class(slope), SLOPE_LUT
     else:
         asp = _read("aspect", b, (n, n))
-        cls = ((np.where(asp < 0, 0, asp) + 22.5) // 45).astype(int) % 8 + 1
-        rgba = ASPECT_LUT[np.where((slope < 10) | (asp < 0), 0, cls)]
-    if k > 1:
-        a = rgba[..., 3:].reshape(256, k, 256, k, 1)
-        c = (rgba[..., :3].reshape(256, k, 256, k, 3) * a).sum((1, 3))
-        a = a.sum((1, 3))
-        rgba = np.concatenate([c / np.maximum(a, 1), a / k ** 2], -1)
-    buf = io.BytesIO()
-    Image.fromarray(np.round(rgba).astype("uint8"), "RGBA").save(buf, "PNG", compress_level=4)
-    return buf.getvalue()
+        cls, table = (((np.maximum(asp, 0) + 22.5) * np.float32(1 / 45)).astype("u1") & 7) + np.uint8(1), ASPECT_LUT
+        cls[(slope < 10) | (asp < 0)] = 0
+    return pictures.indexed(cls, table) if k == 1 else pictures.quantised(_average(cls, table, k))
+
+
+def _keep(v):
+    """The page puts the version of the data in the URL, so those answers never change."""
+    return "public, max-age=2592000, immutable" if v else "public, max-age=604800"
 
 
 def _missing(e):
@@ -410,11 +440,11 @@ def info():
 
 
 @router.get("/terrain/{kind}/{z}/{x}/{y}.png")
-def colour_tile(kind: str, z: int, x: int, y: int):
+def colour_tile(kind: str, z: int, x: int, y: int, v: str | None = None):
     if kind not in ("slope", "aspect"):
         raise HTTPException(404, "No such layer")
     _check(z, x, y)
-    head = {"Cache-Control": "public, max-age=604800"}
+    head = {"Cache-Control": _keep(v)}
     try:
         p = TILES / _stamp() / kind / f"{z}-{x}-{y}.png"
         if p.exists():
@@ -459,12 +489,12 @@ def sun_day(day: str, lat: float = Query(MID[0], ge=40, le=50), lon: float = Que
 
 
 @router.get("/terrain/sun/{day}/{z}/{x}/{y}")
-def sun_tile(day: str, z: int, x: int, y: int):
+def sun_tile(day: str, z: int, x: int, y: int, v: str | None = None):
     """256 x 256 bits per time step (8192 bytes each, most significant bit first), 1 = direct sun, then one more plane:
     1 = has data. The browser draws any time of day, or the sum, from this one download."""
     d = _day(day)
     _check(z, x, y)
-    head = {"Cache-Control": "public, max-age=604800", "Content-Encoding": "gzip"}
+    head = {"Cache-Control": _keep(v), "Content-Encoding": "gzip"}
     b = tile_bounds(z, x, y)
     try:
         p = TILES / _stamp() / "sun" / d.isoformat() / f"{z}-{x}-{y}.gz"
@@ -495,14 +525,12 @@ def describe(lat: float, lon: float, day: date | None = None) -> dict | None:
     if math.isnan(v["dem"]):
         return None
     x, y = merc(lon, lat)
-    b = (x - 5, y - 5, x + 5, y + 5)
     t0 = datetime(day.year, day.month, day.day, tzinfo=TZ).timestamp()
     ts = t0 + np.arange(0, 1440, 2) * 60.0   # finer than the map: every 2 minutes
     alt, az = sun_position(ts, lat, lon)
     keep = alt > -1                          # a summit sees the sun a little below the flat horizon
     ts, alt, az = ts[keep], alt[keep], az[keep]
-    at = _sun_masks(b, (1, 1), ts, alt, az)
-    lit = np.array([bool(at(i)[0][0, 0]) for i in range(len(ts))])
+    lit = _sun_at(x, y, alt, az)
     edges = np.flatnonzero(np.diff(np.r_[0, lit.astype(int), 0]))
     spans = [[_clock(ts[a]), _clock(ts[b - 1])] for a, b in zip(edges[::2], edges[1::2])]
     up, down = sunrise_sunset(day, lat, lon)

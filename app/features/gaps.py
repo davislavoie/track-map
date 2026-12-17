@@ -81,8 +81,7 @@ def tile(z: int, x: int, y: int):
     p = winter.CACHE / f"gaps{STYLE}" / str(z) / str(x) / f"{y}.webp"
     if not p.exists():
         try:
-            with winter._slots:
-                data = render(z, x, y)
+            data = winter._pool.submit(render, z, x, y).result(90)
         except Exception as e:
             log.warning("tree gaps %s/%s/%s: %s", z, x, y, e)
             raise HTTPException(502, "Vermont's lidar files did not answer")

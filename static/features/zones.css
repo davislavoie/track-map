@@ -1,0 +1,35 @@
+/* Backcountry zones: pins, card. Colours from the variables at the top of style.css; the zone teal is the layer's own. */
+.zn-pin { --zn: #0d7d74; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.zn-pin i { width: 14px; height: 14px; border-radius: 4px; background: var(--zn); box-shadow: 0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / .35); transform: rotate(45deg); flex: none; }
+.zn-pin.zn-trail i { border-radius: 50%; transform: none; }
+.zn-pin.zn-ravine { --zn: #c2410c; }
+.zn-pin.zn-private i { background: #fff; box-shadow: inset 0 0 0 3px var(--zn), 0 1px 4px rgb(0 0 0 / .35); }
+.zn-pin span { display: none; font-size: 12px; font-weight: 600; color: #1d1e21; white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+.zn-named .zn-pin span { display: inline; }
+.zn-pin:focus-visible i { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.zn-pop .maplibregl-popup-content { width: min(330px, calc(100vw - 40px)); max-height: min(var(--zn-max, 70vh), 600px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 16px 0; background: var(--surface); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; }
+.zn-pop .maplibregl-popup-tip { border-top-color: var(--surface); border-bottom-color: var(--surface); }
+.zn-pop .maplibregl-popup-close-button { width: 36px; height: 36px; font-size: 20px; color: var(--text-2); }
+.zn-card h2 { font-size: 17px; font-weight: 600; padding-right: 28px; }
+.zn-card p { margin-top: 8px; }
+.zn-sub { color: var(--text-2); margin-top: 0 !important; }
+.zn-facts { font-variant-numeric: tabular-nums; font-weight: 600; }
+.zn-avy { color: var(--bad); font-weight: 600; font-size: 13px; border-left: 3px solid var(--bad); padding: 2px 0 2px 8px; }
+.zn-avy a { color: inherit; }
+.zn-card dl { margin: 10px 0 0; display: flex; flex-direction: column; gap: 7px; }
+.zn-row { display: grid; grid-template-columns: 78px 1fr; gap: 8px; }
+.zn-row dt { color: var(--text-2); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+.zn-row dd { margin: 0; }
+.zn-row dd small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.zn-row ul { margin: 0; padding-left: 16px; }
+.zn-src { font-size: 12px; color: var(--text-2); }
+.zn-src a { color: var(--accent); }
+.zn-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: sticky; bottom: 0; background: var(--surface); padding: 10px 0 14px; margin-top: 10px; border-top: 1px solid var(--line); }
+.zn-acts button, .zn-acts .zn-btn { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.zn-acts button:hover, .zn-acts .zn-btn:hover { background: var(--hover); }
+.zn-acts button:disabled { opacity: .45; cursor: default; }
+.zn-key { display: flex; align-items: center; gap: 7px; }
+.zn-key i { width: 18px; height: 4px; border-radius: 2px; }

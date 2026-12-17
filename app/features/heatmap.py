@@ -16,7 +16,6 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
-import io
 import threading
 from collections import OrderedDict
 from typing import Literal
@@ -26,6 +25,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import uniform_filter
+
+from .. import pictures
 
 router = APIRouter()
 
@@ -223,18 +224,10 @@ def render(n: np.ndarray, thin: np.ndarray, top: int, theme: str) -> bytes:
     img[..., :3] = rgb * own[..., None] + HALO[theme] * (1 - own)[..., None]
     img[..., 3] = alpha * 255
     img[img[..., 3] == 0] = 0
-    buf = io.BytesIO()
-    Image.fromarray(img, "RGBA").save(buf, "PNG", compress_level=1)
-    return buf.getvalue()
+    return pictures.quantised(img)
 
 
-def _blank() -> bytes:
-    buf = io.BytesIO()
-    Image.new("RGBA", (TILE, TILE)).save(buf, "PNG", optimize=True)
-    return buf.getvalue()
-
-
-BLANK = _blank()
+BLANK = pictures.indexed(np.zeros((TILE, TILE), np.uint8), np.zeros((1, 4)))
 
 
 def _get(request: Request, rev: str, bits: str) -> tuple[Tracks, np.ndarray]:
@@ -255,6 +248,13 @@ def _top(tr: Tracks, bits: str, pick) -> int:
         while len(_tops) > 200:
             _tops.popitem(last=False)
     return _tops.get(key) or 0
+
+
+def warm_up(store):
+    """The lines of all activities, and the busiest spot of all of them together."""
+    tr = current(store)
+    if tr:
+        _top(tr, encode(range(len(tr.ids))), np.arange(len(tr.ids)))
 
 
 @router.get("/heatmap")

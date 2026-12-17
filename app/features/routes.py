@@ -1,12 +1,13 @@
 """Route planner: snap points to trails and roads with a local BRouter, measure the line, save and export it.
 
-  POST   /api/routes/plan             {profile, points:[{lat,lon,straight}]} -> the line, its profile and stats
+  POST   /api/routes/plan             {profile, points:[{lat,lon,straight,name?}]} -> the line, its profile and stats
   POST   /api/routes/import           {gpx} -> {name, profile, points}, not saved
   GET    /api/routes                  saved routes, newest first, with a simplified line
   POST   /api/routes                  {name, profile, points} -> saved route
   GET    /api/routes/{id}             saved route + its plan
   PUT    /api/routes/{id}             any of {name, profile, points}
-  DELETE /api/routes/{id}
+  DELETE /api/routes/{id}             kept aside for 30 days
+  POST   /api/routes/{id}/restore     undo a delete
   POST   /api/routes/{id}/duplicate
   GET    /api/routes/{id}/export.gpx  (or .tcx)
   GET    /api/routes/status           is BRouter up, is the terrain model there
@@ -60,6 +61,7 @@ MAX_KM = 300            # straight-line sum between the points
 MAX_LEG_KM = 100        # one snapped leg
 MAX_SNAP_M = 200        # further than this from any trail is a mistake, not a tap that was a bit off
 MAX_ROUTES = 2000
+TRASH_DAYS = 30
 MAX_BODY = 200_000      # 500 points are about 40 kB
 MAX_GPX = 15_000_000
 IMPORT_POINTS = 300     # points an imported track is reduced to
@@ -595,8 +597,10 @@ def db():
         raise HTTPException(503, "The folder for saved routes can't be written to") from e
     try:
         c.row_factory = sqlite3.Row
-        c.execute("CREATE TABLE IF NOT EXISTS routes (id TEXT PRIMARY KEY, name TEXT NOT NULL, profile TEXT NOT NULL, "
-                  "points TEXT NOT NULL, plan BLOB NOT NULL, line TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL)")
+        columns = ("id TEXT PRIMARY KEY, name TEXT NOT NULL, profile TEXT NOT NULL, points TEXT NOT NULL, plan BLOB NOT NULL, "
+                   "line TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL")
+        c.execute(f"CREATE TABLE IF NOT EXISTS routes ({columns})")
+        c.execute(f"CREATE TABLE IF NOT EXISTS deleted ({columns}, deleted REAL NOT NULL)")
         with c:
             yield c
     finally:
@@ -671,6 +675,7 @@ class Point(BaseModel):
     lat: Annotated[float, Field(ge=-85, le=85)]
     lon: Annotated[float, Field(ge=-180, le=180)]
     straight: StrictBool = False
+    name: Annotated[str, Field(max_length=400)] | None = None     # from the place search
 
 
 Points = Annotated[list[Point], Field(min_length=2, max_length=MAX_POINTS)]
@@ -735,7 +740,12 @@ async def read(req: Request, model: type[BaseModel], limit: int = MAX_BODY):
 
 
 def dump(points: list[Point]) -> list[dict]:
-    return [{**p.model_dump(), "straight": p.straight and i > 0} for i, p in enumerate(points)]
+    out = []
+    for i, p in enumerate(points):
+        out.append({"lat": p.lat, "lon": p.lon, "straight": p.straight and i > 0})
+        if name := clean_name(p.name or ""):
+            out[-1]["name"] = name
+    return out
 
 
 NO_CACHE = {"Cache-Control": "no-cache"}
@@ -804,8 +814,19 @@ def delete_route(rid: str, req: Request):
     check_origin(req)
     with db() as c:
         row(c, rid)
+        c.execute("DELETE FROM deleted WHERE id = ? OR deleted < ?", (rid, time.time() - TRASH_DAYS * 86400))
+        c.execute("INSERT INTO deleted SELECT *, ? FROM routes WHERE id = ?", (time.time(), rid))
         c.execute("DELETE FROM routes WHERE id = ?", (rid,))
     return {"deleted": rid}
+
+
+@router.post("/routes/{rid}/restore")
+def restore_route(rid: str, req: Request):
+    check_origin(req)
+    with db() as c:
+        c.execute("INSERT OR IGNORE INTO routes SELECT id, name, profile, points, plan, line, created, updated FROM deleted WHERE id = ?", (rid,))
+        c.execute("DELETE FROM deleted WHERE id = ?", (rid,))
+        return entry(row(c, rid))
 
 
 @router.post("/routes/{rid}/duplicate", status_code=201)

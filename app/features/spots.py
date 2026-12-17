@@ -92,9 +92,29 @@ def arrays(spots) -> dict:
     a["elev"] = (a["top"] + a["bottom"]) / 2
     a["peak"] = [s["peak"] or s["id"] for s in spots]
     a["terrain"] = .5 * ramp(a["drop"], 80, 650) + .25 * a["tree_q"] * (1 - a["thick"]) + .25 * ramp(a["hectares"], 3, 45)
-    a["shade"] = 1 - ramp(a["solar"], .6, 2.8)
-    a["near"] = 1 - ramp(a["walk"], 800, 6000)
+    # Checked against 32 official backcountry zones (expert picks): they favour a short walk and north-east facing shade.
+    asp = np.radians(np.nan_to_num(f("aspect"), nan=180.) - 30)
+    a["shade"] = .5 * (1 - ramp(a["solar"], .6, 2.8)) + .5 * (np.cos(asp) + 1) / 2
+    a["near"] = 1 - ramp(a["walk"], 500, 4000)
+    a["stash"] = stash(spots)
     return a
+
+
+def stash(spots) -> np.ndarray:
+    """0-1: how much of a stash each line runs through (grid/powder_stash.tif, mean of the best half of the line). NaN if not made."""
+    if not (FILE.parent.parent / "grid/powder_stash.tif").exists():
+        return np.full(len(spots), np.nan)
+    from . import terrain
+    n = [len(s["line"]) for s in spots]
+    lon = np.array([q[0] for s in spots for q in s["line"]]); lat = np.array([q[1] for s in spots for q in s["line"]])
+    v = terrain.sample(["powder_stash"], lat, lon, bilinear=())["powder_stash"]
+    v = np.where((v > 200) | ~np.isfinite(v), np.nan, v / 200)
+    out, i = [], 0
+    for k in n:
+        part = np.sort(v[i:i + k][np.isfinite(v[i:i + k])])[::-1]
+        out.append(float(part[:max(1, len(part) // 2)].mean()) if len(part) else np.nan)
+        i += k
+    return np.array(out)
 
 
 # ------------------------------------------------------------ snow and weather now
@@ -174,9 +194,12 @@ def update(b: dict):
 def score(b: dict, v: dict | None, mode: str) -> tuple[np.ndarray, dict]:
     """(0-100, parts). With no snow data at all only "terrain" works."""
     n = len(b["spots"])
+    if mode == "powder":
+        p = {"stash": ramp(np.nan_to_num(b["stash"]), .35, .75), "terrain": b["terrain"], "near": b["near"]}
+        return 100 * (.55 * p["stash"] + .25 * p["terrain"] + .2 * p["near"]), p
     if mode == "terrain" or not v:
         p = {"terrain": b["terrain"], "near": b["near"], "shade": b["shade"]}
-        return 100 * (.6 * p["terrain"] + .2 * p["near"] + .2 * p["shade"]), p
+        return 100 * (.45 * p["terrain"] + .35 * p["near"] + .2 * p["shade"]), p
     storm = mode == "storm"
     add = np.nan_to_num(v["fc48_cm"]) if storm else 0
     # how much snow it takes to cover logs and brush; fields and slides need less. 
@@ -231,14 +254,14 @@ def readiness(b: dict, v: dict | None) -> dict | None:
 
 
 @router.get("")
-def find(request: Request, mode: str = Query("today", pattern="^(today|storm|terrain)$"), steep: str = Query("any", pattern="^(any|mellow|medium|steep)$"),
+def find(request: Request, mode: str = Query("today", pattern="^(today|storm|terrain|powder)$"), steep: str = Query("any", pattern="^(any|mellow|medium|steep)$"),
          min_drop: float = Query(0, ge=0, le=2000), max_walk: float = Query(0, ge=0, le=30000), private: bool = False, skied_too: bool = Query(False, alias="skied"),
          unmapped: bool = False, avalanche: bool = False, bbox: str | None = None, limit: int = Query(12, ge=1, le=60)):
     b = base()
     if not b["spots"]:
         raise HTTPException(503, "The ski lines have not been worked out yet (pipeline/spots.py)")
     v = _live if _live.get("stamp") == b["stamp"] else None
-    if mode != "terrain" and not v:
+    if mode not in ("terrain", "powder") and not v:
         raise HTTPException(503, "Snow and weather are still loading; try again in a few minutes, or look at the best terrain")
     ok = np.ones(len(b["spots"]), bool)
     if steep in STEEP:
@@ -287,6 +310,7 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
 
 async def background():
     global _live
+    await asyncio.to_thread(base)          # the first search shouldn't wait for the file
     await asyncio.sleep(20)      # let the snow layers load first
     while True:
         try:

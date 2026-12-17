@@ -353,7 +353,12 @@ def rasters(rows, g):
     del a
 
     sel = lambda layer, *kinds: [r[3] for r in rows if r[0] == layer and (not kinds or r[1] in kinds)]
-    f = burn([(s, 1) for s in sel("resort")], g)
+    # A "winter sports" area only counts as a ski area if a lift or downhill trail is in it: OSM also uses the tag for Nordic centres,
+    # state forests with ski trails (Willoughby) and Tuckerman Ravine, which must stay open to the finder.
+    lifts = shapely.STRtree(sel("piste", "downhill", "lift"))
+    resorts = [r for r in sel("resort") if len(lifts.query(r, predicate="intersects"))]
+    print(f"  {len(resorts)} of {len(sel('resort'))} winter sports areas have a lift or downhill trail: those are ski areas")
+    f = burn([(s, 1) for s in resorts], g)
     for bit, shapes in ((2, [s.buffer(20 / K) for s in sel("piste", "downhill", "lift")]),
                         (4, [s.buffer(25 / K) for s in sel("piste", "glade", "skitour")]),
                         (8, sel("notice", "deer")), (16, sel("water") + [s.buffer(5 / K) for s in sel("stream", "river")]), (32, [s.buffer(15 / K) for s in sel("cliff")]),
