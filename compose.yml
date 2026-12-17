@@ -9,14 +9,45 @@ services:
       INFLUX_URL: http://influxdb:8086   # sunset-code's InfluxDB, by its network alias
       INFLUX_DB: garmin_data
       REFRESH_SECONDS: "600"             # look for new activities every 10 minutes
+      IMMICH_URL: http://host.docker.internal:2283   # photos, once setup_photos.py has been run
+      IMMICH_KEY_FILE: /secrets/immich-key
+      PHOTO_SCOPE: ${PHOTO_SCOPE:-tracks}   # "all" also shows photos taken away from your tracks (set it in .env)
+      GEO_DIR: /data/geo
+      DATA_DIR: /data/userdata
+      BROUTER_URL: http://brouter:17777
+    extra_hosts:
+      - host.docker.internal:host-gateway
     volumes:
+      - ./secrets:/secrets:ro
+      - ${HOME}/.cache/track-map-data:/data/geo   # terrain and other big public data, made by pipeline/; safe to delete
+      - ${HOME}/track-map-userdata:/data/userdata    # saved routes, segments and goals: back this up
       - track-cache:/data/cache          # per-activity cache, so restarts are instant
     ports:
       - "8090:8090"
     networks:
       - sunset
+      - routing
+
+  brouter:   # follows trails and roads for the Plan tab; no internet access, reachable only by track-map
+    build: ./brouter
+    image: track-map-brouter:1.7.10
+    container_name: track-map-brouter
+    restart: unless-stopped
+    volumes:
+      - ${HOME}/.cache/track-map-data/routes/segments4:/segments4:ro
+    networks: [routing]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    cpus: 2
+    pids_limit: 128
+    logging: {options: {max-size: 5m, max-file: "2"}}
 
 networks:
+  routing:
+    internal: true
   sunset:
     name: sunset-code_default
     external: true

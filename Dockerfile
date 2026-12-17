@@ -1,5 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /srv
+RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 && rm -rf /var/lib/apt/lists/*   # rasterio needs it
 ENV PYTHONUNBUFFERED=1 CACHE_DIR=/data/cache
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

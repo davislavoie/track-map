@@ -110,6 +110,9 @@ const colorExpr = () => ['match', ['get', 'category'], ...CATS.flatMap(c => [c.k
 const EMPTY = { type: 'FeatureCollection', features: [] };
 const hovered = ['boolean', ['feature-state', 'hover'], false];
 
+const styleHooks = [];
+const runHook = fn => { try { fn(map); } catch (e) { console.error('layer hook', e); } };
+
 function addOverlay() {
   if (map.getSource('tracks')) return;
   map.addSource('tracks', { type: 'geojson', data: state.tracks || EMPTY });
@@ -166,6 +169,7 @@ function addOverlay() {
   applyFilter();
   if (state.detail) drawSelected(state.detail);
   applyTerrain(false);
+  styleHooks.forEach(runHook);
 }
 
 function recolor() {
@@ -191,7 +195,12 @@ document.querySelectorAll('.basemaps button[data-base]').forEach(b => b.setAttri
 DARK.addEventListener('change', () => (state.base === 'streets' ? setBase('streets') : recolor()));
 
 // ------------------------------------------------------------ 3D terrain
-const EXAGGERATION = 1.3;
+// Real relief is barely visible from far out, so it's stronger there and close to natural up close.
+const exaggeration = z => +(z >= 12.5 ? 1.3 : z <= 8 ? 3.5 : 3.5 - (z - 8) / 4.5 * 2.2).toFixed(1);
+map.on('zoomend', () => {
+  const t = map.getTerrain(), want = exaggeration(map.getZoom());
+  if (t && !flight && Math.abs(t.exaggeration - want) >= 0.2) map.setTerrain({ source: 'dem', exaggeration: want });
+});
 function skyFor() {
   return darkBase() && state.base !== 'satellite'
     ? { 'sky-color': '#0d1726', 'horizon-color': '#24324a', 'fog-color': '#1a2333', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4, 'atmosphere-blend': 0.6 }
@@ -207,7 +216,7 @@ function applyTerrain(animate = true) {
   document.getElementById('terrain').setAttribute('aria-pressed', state.terrain);
   setInteraction3D(state.terrain);
   if (state.terrain) {
-    map.setTerrain({ source: 'dem', exaggeration: EXAGGERATION });
+    map.setTerrain({ source: 'dem', exaggeration: exaggeration(map.getZoom()) });
     try { map.setSky(skyFor()); } catch { /* older styles */ }
     if (animate && map.getPitch() < 30) map.easeTo({ pitch: 62, bearing: map.getBearing() || -15, duration: 900 });
   } else {
@@ -301,12 +310,29 @@ function applyFilter() {
   renderList();
 }
 
+let lastCat = null;
+/** Like a file list: click = only this one (again = all), Ctrl = add or remove, Shift = range from the last one. */
+function pickCats(now, k, { order, from, range, toggle }) {
+  const all = new Set(CATS.map(c => c.key));
+  if (range) {
+    const a = Math.max(0, order.indexOf(from ?? order[0])), b = order.indexOf(k);
+    const span = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+    return new Set(toggle ? [...now, ...span] : span);
+  }
+  if (toggle) {
+    const next = new Set(now);
+    next.has(k) ? next.delete(k) : next.add(k);
+    return next;
+  }
+  return now.size === 1 && now.has(k) ? all : new Set([k]);
+}
+
 function renderChips() {
   const counts = {};
   for (const a of state.acts) if (matches(a, { ignoreCats: true })) counts[a.category] = (counts[a.category] || 0) + 1;
   $('chips').innerHTML = CATS.filter(c => counts[c.key] || state.cats.has(c.key) && state.acts.some(a => a.category === c.key)).map(c => `
     <button class="chip" data-cat="${c.key}" aria-pressed="${state.cats.has(c.key)}" style="--c:var(--c-${c.key})"
-      title="Click to show/hide · double-click to show only ${esc(c.label)}">
+      title="Click: only ${esc(c.label)} · Ctrl-click: add or remove · Shift-click: a range">
       <span class="dot"></span>${esc(c.label)}<span class="n">${counts[c.key] || 0}</span>
     </button>`).join('');
 }
@@ -314,17 +340,16 @@ $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip');
   if (!b) return;
   const k = b.dataset.cat;
-  state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k);
+  state.cats = pickCats(state.cats, k, {
+    order: [...$('chips').children].map(x => x.dataset.cat), from: lastCat,
+    range: e.shiftKey, toggle: e.ctrlKey || e.metaKey || e.pointerType === 'touch', // phones have no Ctrl key
+  });
+  if (!e.shiftKey) lastCat = k;
   applyFilter();
 });
-$('chips').addEventListener('dblclick', e => {
-  const b = e.target.closest('.chip');
-  if (!b) return;
-  state.cats = new Set([b.dataset.cat]);
-  applyFilter();
-});
+$('chips').addEventListener('mousedown', e => e.shiftKey && e.preventDefault()); // no text selection
 $('search').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); });
-$('year').addEventListener('change', e => { state.year = e.target.value; applyFilter(); });
+$('year').addEventListener('change', e => { state.year = e.target.value; applyFilter(); if (!state.selected) placeMarkers(); });
 $('units').addEventListener('click', () => {
   state.units = imperial() ? 'metric' : 'imperial';
   localStorage.setItem('units', state.units);
@@ -347,7 +372,7 @@ function renderList() {
       <span class="bar"></span>
       <span class="name">${esc(a.name)}</span>
       <span class="when">${fmt.date(a.start)}</span>
-      <span class="sub">${esc(typeLabel(a.type))} · ${fmt.dist(a.stats.distance)} · ${fmt.elev(a.stats.gain)} · ${fmt.dur(a.stats.moving)}</span>
+      <span class="sub">${esc(typeLabel(a.type))} · ${fmt.dist(a.stats.distance)} · ${fmt.elev(a.stats.gain)} · ${fmt.dur(a.stats.moving)}${a.photos ? ` · ${a.photos} ${a.photos === 1 ? 'photo' : 'photos'}` : ''}</span>
     </button></li>`).join('') : '<li class="empty">No activities match these filters.</li>';
 }
 $('list').addEventListener('click', e => {
@@ -396,11 +421,14 @@ map.on('mouseleave', 'tracks-hit', () => {
 
 map.on('click', e => {
   hidePicker();
+  if (clickHandlers.some(fn => fn(e))) return; // a feature used this tap
   if (!map.getLayer('tracks-hit')) return;
   const ids = idsAt(e.point, PHONE.matches ? 12 : 8).filter(id => state.byId.has(id));
   if (ids.length === 1) navigate(ids[0]);
   else if (ids.length > 1) showPicker(ids, e.point);
 });
+
+const clickHandlers = [];
 
 function showPicker(ids, pt) {
   const acts = ids.map(id => state.byId.get(id)).sort((a, b) => b.start - a.start);
@@ -422,7 +450,7 @@ $('picker').addEventListener('click', e => {
   if (b) { hidePicker(); navigate(b.dataset.id); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || $('viewer').open) return; // Escape closes the photo viewer by itself
   if (!$('picker').hidden) hidePicker();
   else if (state.selected) navigate(null);
 });
@@ -442,7 +470,9 @@ async function route() {
   if (!state.byId.has(id)) return;
   if (id === state.selected && state.detail) return;
   stopFlight();
+  clearPhotos();
   state.selected = id;
+  showTab('activities');
   applyFilter();
   let d = state.details.get(id);
   if (!d) {
@@ -457,13 +487,16 @@ async function route() {
   renderDetail(d);
   if (PHONE.matches) setSheet('half');
   fitTo(d.bbox);
+  loadPhotos(id);
 }
 
 function clearSelection() {
   stopFlight();
+  clearPhotos();
   state.selected = state.detail = null;
+  placeMarkers();
   $('detail-view').hidden = true;
-  $('list-view').hidden = false;
+  $('list-view').hidden = tab !== 'activities';
   for (const s of ['sel', 'ends', 'cursor']) map.getSource(s)?.setData(EMPTY);
   applyFilter();
 }
@@ -682,6 +715,99 @@ function drawChart(d) {
   box.onpointerleave = hide;
   box.onpointercancel = hide;
 }
+
+// ------------------------------------------------------------ photos (from Immich, through this server)
+const photoUrl = (p, size) => `api/photos/${encodeURIComponent(p.id)}/${size}`;
+let pics = [], markers = [], shown = 0;
+let everyPic = [], roll = []; // all photos on the map; the ones the viewer is stepping through
+
+function clearPhotos() {
+  pics = [];
+  markers.forEach(m => m.remove());
+  markers = [];
+  $('d-photos').hidden = true;
+  $('d-strip').innerHTML = '';
+  if ($('viewer').open) $('viewer').close();
+}
+
+async function loadPhotos(id) {
+  let list = [];
+  try {
+    const r = await fetch(`api/activities/${encodeURIComponent(id)}/photos`);
+    if (r.ok) list = await r.json();
+  } catch { /* the map works without photos */ }
+  if (state.selected !== id || !list.length) return;
+  pics = list;
+  $('d-photos').hidden = false;
+  $('d-photos-title').textContent = `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}`;
+  $('d-strip').innerHTML = pics.map((p, i) =>
+    `<button data-i="${i}" aria-label="Photo ${i + 1} of ${pics.length}"><img loading="lazy" alt="" src="${photoUrl(p, 'thumbnail')}"></button>`).join('');
+  placeMarkers();
+}
+
+// One marker per spot: photos closer than 46 px on screen share one, with a count.
+// With no activity open: every photo in view (the "Photos" layer), following the year filter.
+function placeMarkers() {
+  markers.forEach(m => m.remove());
+  const groups = [], box = map.getBounds();
+  const overview = !state.selected;
+  const list = !overview ? pics : !showPhotos || tab === 'plan' ? [] : everyPic.filter(p => box.contains([p.lon, p.lat])
+    && (!state.year || new Date(p.t * 1000).getFullYear() === +state.year));
+  list.forEach((p, i) => {
+    const at = map.project([p.lon, p.lat]);
+    const g = groups.find(x => Math.hypot(x.at.x - at.x, x.at.y - at.y) < 46);
+    g ? g.items.push(i) : groups.push({ at, items: [i] });
+  });
+  markers = groups.map(({ items }) => {
+    const p = list[items.at(overview ? -1 : 0)], el = document.createElement('button'); // overview: newest on top
+    el.className = 'photo-pin';
+    el.setAttribute('aria-label', items.length > 1 ? `${items.length} photos here` : 'Photo');
+    el.innerHTML = `<img alt="" src="${photoUrl(p, 'thumbnail')}">${items.length > 1 ? `<span>${items.length}</span>` : ''}`;
+    el.addEventListener('click', e => { e.stopPropagation(); overview ? openPhoto(0, items.map(i => list[i]).reverse()) : openPhoto(items[0], pics); });
+    return new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
+  });
+}
+map.on('moveend', () => { if ((pics.length || (!state.selected && everyPic.length)) && !flight) placeMarkers(); });
+
+function openPhoto(i, list = roll) {
+  roll = list;
+  shown = (i + roll.length) % roll.length;
+  const p = roll[shown];
+  $('v-img').src = photoUrl(p, 'preview');
+  $('v-cap').textContent = [
+    `${shown + 1} of ${roll.length}`,
+    roll === pics ? new Date(p.t * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : fmt.longDate(p.t),
+    p.d != null && `${fmt.dist(p.d)} in`, p.camera,
+  ].filter(Boolean).join(' · ');
+  $('v-open').href = `http://${location.hostname}:2283/photos/${encodeURIComponent(p.id)}`;
+  const act = roll !== pics && state.byId.get(p.activity);
+  $('v-act').hidden = !act;
+  if (act) { $('v-act').textContent = act.name; $('v-act').onclick = () => { $('viewer').close(); navigate(act.id); }; }
+  $('v-prev').hidden = $('v-next').hidden = roll.length < 2;
+  if (!$('viewer').open) $('viewer').showModal();
+  [1, -1].forEach(k => { new Image().src = photoUrl(roll[(shown + k + roll.length) % roll.length], 'preview'); });
+}
+$('d-strip').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) openPhoto(+b.dataset.i, pics);
+});
+$('v-close').addEventListener('click', () => $('viewer').close());
+$('v-prev').addEventListener('click', () => openPhoto(shown - 1));
+$('v-next').addEventListener('click', () => openPhoto(shown + 1));
+$('viewer').addEventListener('click', e => { if (e.target === $('viewer')) $('viewer').close(); });
+$('viewer').addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') openPhoto(shown - 1);
+  if (e.key === 'ArrowRight') openPhoto(shown + 1);
+});
+let swipeX = null;
+$('viewer').addEventListener('touchstart', e => { swipeX = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+$('viewer').addEventListener('touchend', e => {
+  if (swipeX == null || roll.length < 2) return;
+  const dx = e.changedTouches[0].clientX - swipeX;
+  if (Math.abs(dx) > 50) openPhoto(shown + (dx < 0 ? 1 : -1));
+  swipeX = null;
+});
+
 let resizeTimer;
 addEventListener('resize', () => {
   clearTimeout(resizeTimer);
@@ -744,8 +870,127 @@ async function load(first = false) {
       route();
     }
   };
-  map.isStyleLoaded() ? apply() : map.once('idle', apply);
+  // As soon as our layers exist: waiting for 'idle' would mean waiting for every background tile
+  map.getSource('tracks') ? apply() : map.once('style.load', () => setTimeout(apply));
 }
 state.fidOf = new Map();
 load(true);
 setInterval(() => !state.selected && document.visibilityState === 'visible' && load(), 10 * 60 * 1000);
+
+// ------------------------------------------------------------ features: tabs, layers, plug-ins
+// Each static/features/<name>.js exports init(ctx). See ctx below for what they can use.
+const tabs = [{ id: 'activities', label: 'Activities' }];
+let tab = 'activities';
+
+function renderTabs() {
+  $('tabs').hidden = tabs.length < 2;
+  $('tabs').innerHTML = tabs.map(t => `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${esc(t.label)}</button>`).join('');
+}
+function showTab(id) {
+  if (id === tab) return;
+  const from = tabs.find(t => t.id === tab), to = tabs.find(t => t.id === id);
+  if (!to) return;
+  tab = id; // before navigate(), which looks at it
+  if (id !== 'activities' && state.selected) navigate(null);
+  if (from.el) from.el.hidden = true;
+  if (to.el) to.el.hidden = false;
+  $('list-view').hidden = id !== 'activities' || !!state.selected;
+  if (id !== 'activities') $('detail-view').hidden = true;
+  from.onHide?.();
+  to.onShow?.();
+  if (!state.selected) placeMarkers(); // they'd be in the way of planning
+  renderTabs();
+}
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) showTab(b.dataset.tab);
+});
+
+const layers = []; // {id, group, label, desc, legend, show(), hide(), controls, on}
+const savedLayers = new Set(JSON.parse(localStorage.getItem('layers') || '[]'));
+function setLayer(id, on) {
+  const l = layers.find(x => x.id === id);
+  if (!l || l.on === on) return;
+  if (on && l.exclusive) layers.filter(x => x !== l && x.on && x.exclusive === l.exclusive).forEach(x => setLayer(x.id, false));
+  l.on = on;
+  runHook(() => (on ? l.show() : l.hide()));
+  on ? savedLayers.add(id) : savedLayers.delete(id);
+  localStorage.setItem('layers', JSON.stringify([...savedLayers]));
+  renderLayers();
+}
+function renderLayers() {
+  const box = $('layers'), groups = [...new Set(layers.map(l => l.group))];
+  box.innerHTML = groups.map(g => `<h3>${esc(g)}</h3>` + layers.filter(l => l.group === g).map(l => `
+    <label class="layer"><input type="checkbox" data-layer="${l.id}" ${l.on ? 'checked' : ''}>
+      <span>${esc(l.label)}${l.desc ? `<small>${esc(l.desc)}</small>` : ''}</span></label>
+    <div class="layer-controls" data-controls="${l.id}" ${l.on && l.controls ? '' : 'hidden'}></div>`).join('')).join('');
+  for (const l of layers) if (l.on && l.controls) box.querySelector(`[data-controls="${l.id}"]`).append(l.controls);
+  const on = layers.filter(l => l.on && l.legend);
+  $('legend').hidden = !on.length;
+  $('legend').innerHTML = on.map(l => `<div><b>${esc(l.label)}</b>${typeof l.legend === 'function' ? l.legend() : l.legend}</div>`).join('');
+  $('layers-btn').classList.toggle('active', layers.some(l => l.on));
+}
+$('layers').addEventListener('change', e => { if (e.target.dataset.layer) setLayer(e.target.dataset.layer, e.target.checked); });
+$('layers-btn').addEventListener('click', () => {
+  $('layers').hidden = !$('layers').hidden;
+  $('layers-btn').setAttribute('aria-expanded', !$('layers').hidden);
+});
+
+const ctx = {
+  map, maplibregl, state, fmt, esc, $, EMPTY, PHONE, DARK, darkBase, fitTo, setSheet, niceTicks, num, color, navigate, showTab,
+  currentTab: () => tab,
+  /** Run fn(map) now and after every base map change: add your sources and layers in it (check they don't exist). */
+  onStyle(fn) { styleHooks.push(fn); if (map.getSource('tracks')) runHook(fn); },
+  /** addLayer's beforeId, so overlays sit under the activity tracks. */
+  belowTracks: () => (map.getLayer('tracks-casing') ? 'tracks-casing' : undefined),
+  /** fn(e) sees map taps first (after markers); return true if you used it. */
+  onMapClick(fn) { clickHandlers.push(fn); },
+  /** Add a tab. Returns its <section>; fill it yourself. */
+  addTab({ id, label, onShow, onHide }) {
+    const el = document.createElement('section');
+    el.id = `tab-${id}`; el.className = 'feature-tab'; el.hidden = true;
+    $('panel').append(el);
+    tabs.push({ id, label, el, onShow, onHide });
+    const order = ['activities', 'ski', 'resorts', 'plan', 'segments', 'stats'], at = t => (order.indexOf(t.id) + 1) || 99;
+    tabs.sort((x, y) => at(x) - at(y));
+    renderTabs();
+    return el;
+  },
+  /** Add a switch to the Layers menu. show()/hide() must also work again after a base map change (use onStyle).
+      exclusive: 'name' turns off the others with that name. legend: HTML or () => HTML. controls: an element. */
+  addLayerToggle(l) {
+    layers.push({ on: false, ...l });
+    renderLayers();
+    if (savedLayers.has(l.id)) setLayer(l.id, true);
+  },
+  setLayer, refreshLegend: renderLayers,
+  isLayerOn: id => !!layers.find(l => l.id === id)?.on,
+  async json(url, opts) {
+    const r = await fetch(url, opts);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `${r.status}`);
+    return r.json();
+  },
+};
+
+// Every photo with a location, when the server offers them. On until switched off.
+let showPhotos = false;
+async function loadEveryPic() {
+  try { everyPic = await ctx.json('api/photos'); } catch { return; }
+  if (!everyPic.length) return;
+  if (!layers.some(l => l.id === 'photos')) {
+    if (localStorage.getItem('photos-seen') == null) { savedLayers.add('photos'); localStorage.setItem('photos-seen', '1'); }
+    ctx.addLayerToggle({
+      id: 'photos', group: 'Your activities', label: 'Photos', desc: `${num(everyPic.length)} from your phone and camera`,
+      show() { showPhotos = true; placeMarkers(); }, hide() { showPhotos = false; placeMarkers(); },
+    });
+  }
+  if (!state.selected) placeMarkers();
+}
+loadEveryPic();
+setInterval(() => document.visibilityState === 'visible' && loadEveryPic(), 10 * 60 * 1000);
+
+fetch('api/features').then(r => r.json()).then(async names => {
+  for (const n of names) {
+    try { await (await import(`./features/${n}.js`)).init(ctx); } catch (e) { console.error(`feature ${n}`, e); }
+  }
+});

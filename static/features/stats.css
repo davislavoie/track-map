@@ -1,0 +1,72 @@
+/* heatmap, segments and stats (loaded by those three; class names start with heat-, sg- and st-) */
+.heat-controls label { display: block; padding: 3px 0; }
+.heat-check { display: flex !important; gap: 8px; align-items: center; }
+.heat-ramp { display: block; width: 170px; max-width: 100%; height: 8px; border-radius: 4px; }
+.heat-ends { display: flex; justify-content: space-between; gap: 10px; max-width: 170px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- shared bits ---------- */
+#tab-stats > * + *, #tab-segments > * + * { margin-top: 12px; }
+.st-card { border-top: 1px solid var(--line); padding-top: 14px; }
+.st-card .card-head { flex-wrap: wrap; }
+.st-note { color: var(--text-2); font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.st-note b { color: var(--text); }
+#tab-stats .chart, #tab-segments .chart { margin-top: 6px; touch-action: pan-y; }
+#tab-stats .chart .ln, #tab-segments .chart .ln { stroke-width: 2; }
+.feature-tab .tip { z-index: 2; }
+.tip .key { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.st-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-2); }
+.st-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.pill:disabled { opacity: .4; cursor: default; }
+.st-link { border: 0; background: none; padding: 0; color: var(--accent); text-align: left; font-size: inherit; }
+.st-scroll { overflow-x: auto; }
+#tab-stats table, #tab-segments table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+#tab-stats th, #tab-segments th { text-align: right; font-weight: 600; color: var(--text-2); font-size: 12px; padding: 5px 4px; white-space: nowrap; }
+#tab-stats td, #tab-segments td { text-align: right; padding: 5px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+#tab-stats th:first-child, #tab-stats td:first-child, #tab-segments th:first-child, #tab-segments td:first-child { text-align: left; }
+
+/* ---------- stats ---------- */
+#tab-stats .tabs { width: max-content; max-width: 100%; }
+#tab-stats details summary { font-size: 13px; color: var(--text-2); cursor: pointer; padding: 6px 0; }
+.st-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-2); margin-top: 6px; }
+.st-pager .pill { font-size: 12px; color: var(--text); }
+.st-goal { padding: 6px 0 8px; }
+.st-goal > div:first-child { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.st-goal small { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.st-x { border: 0; background: none; color: var(--text-2); padding: 4px 8px; font-size: 12px; }
+.st-meter { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); margin: 4px 0; }
+.st-meter span { display: block; height: 100%; border-radius: 4px; background: var(--c); }
+.st-meter i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
+.st-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.st-form select, .st-form input, .sg-form input[type="text"] {
+  border: 1px solid var(--line); background: var(--surface-2); border-radius: 9px; padding: 6px 8px; font-size: 13px; min-width: 0; max-width: 100%;
+}
+.st-form input { width: 86px; flex: 1; }
+#tab-stats h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.st-top { margin: 0; padding: 0 0 0 20px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.st-top li { padding: 4px 0; }
+.st-top li::marker { color: var(--text-2); font-size: 12px; }
+.st-top div { display: flex; justify-content: space-between; gap: 8px; }
+.st-top span { color: var(--text-2); font-size: 13px; }
+.st-top small { font-size: 13px; color: var(--text-2); }
+.st-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0; }
+.st-tiles dt { font-size: 12px; color: var(--text-2); }
+.st-tiles dd { margin: 1px 0; font-size: 18px; font-weight: 650; }
+.st-tiles small { font-size: 12px; color: var(--text-2); }
+.st-hero { font-size: 34px; font-weight: 680; line-height: 1.1; }
+
+/* ---------- segments ---------- */
+.sg-list { list-style: none; margin: 0; padding: 0; }
+.sg-list .item { --c: var(--accent); margin: 0 -10px; width: calc(100% + 20px); }
+.sg-list .item.on { background: var(--surface-2); }
+.sg-rank { font-weight: 650; }
+.sg-rank.best { color: var(--accent); }
+#tab-segments tr.on td { background: var(--surface-2); }
+.sg-form { display: grid; gap: 8px; font-size: 13px; }
+.sg-form input[type="text"] { width: 100%; font-size: 15px; }
+.sg-form input[type="range"] { width: 100%; accent-color: var(--accent); }
+.sg-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sg-ends button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 7px 10px; text-align: left; font-variant-numeric: tabular-nums; }
+.sg-ends button small { display: block; color: var(--text-2); }
+.sg-ends button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sg-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.chart .sg-band { fill: var(--accent); opacity: .16; }

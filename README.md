@@ -8,13 +8,19 @@ Works on phone (bottom sheet) and desktop (side panel). Private over Tailscale: 
 
 ## Features
 - All tracks at once, colored by activity type: Ride, Run, Hike & walk, Ski, Water, Other
-- Filters: type chips (click to toggle, double-click for only that type), year, search by name or place
+- Filters: type chips (click for only that type, Ctrl-click to add or remove, Shift-click for a range; taps toggle on a phone), year, search by name or place
 - Tap a track: distance, moving and elapsed time, elevation, pace or speed, heart rate, calories, training effect
 - Profile chart: drag along it and a dot follows on the map
 - Where tracks overlap, a tap shows a list to pick from
 - Base maps: Topo (OpenTopoMap), Satellite (Esri), Streets (OpenFreeMap; follows light/dark mode)
 - **3D terrain** (AWS Terrain Tiles): right-drag or ctrl-drag on desktop, two fingers on a phone, to tilt and rotate
 - **Fly through in 3D**: the camera follows the track
+- **Photos** (optional, from [Immich](https://immich.app)): the ones taken along a track show on the map and in its panel
+- **Plan**: draw routes that follow trails and roads (BRouter) or go straight off-trail; climb, steepness, GPX in and out
+- **Segments, Stats, Personal heatmap**: times over the same stretch, totals and goals, how often you passed each spot
+- **Ski**: find new spots, snow depth, snowfall, forecasts, radar, wind, a snow report for any point, resorts with live reports and cams
+- **Terrain and land layers**: slope angle, aspect, sun and shade by day and hour, tree openness, forest type, public land, trails,
+  mapped ski lines, winter parking, wildlife areas
 - Miles or km; links to an activity (`#/a/<id>`) work and the back button works on phones
 
 ## How it works
@@ -33,6 +39,47 @@ InfluxDB garmin_data ──> app/data.py ──> /api/activities          list +
   from the name ("skin" means ski, "jog" means run) and then from speed.
 - Front end: plain HTML/CSS/JS with MapLibre GL v6 kept in `static/vendor`. No build step.
 
+## Photos
+```
+python3 setup_photos.py       # asks for your Immich login, makes a key that can only view photos
+```
+A photo shows on an activity if it was taken while recording (± 2 minutes), within 750 m of where the track was at
+that moment. It needs a location and a time zone, so screenshots and the like stay out. Matches update every 30 minutes.
+
+**The map has no login, so anyone who can open it can see these photos.** Only matched photos are served, never the
+rest of the library, but keep the map on a private network. To turn photos off, delete `secrets/immich-key`.
+
+To also show photos taken away from your tracks, put `PHOTO_SCOPE=all` in `.env`. That can include photos taken at home.
+
+## Ski spot finder
+The top of the Ski tab. `pipeline/spots.py` walks downhill from every point of northern Vermont and New Hampshire and keeps the lines
+(120 m of drop or more) with skiable slopes and open enough trees. It never enters ski areas, land recorded as closed, deer
+wintering areas, mapped cliffs or water. `app/features/spots.py` then scores them every half hour:
+
+| Part | From |
+|---|---|
+| Terrain | vertical, tree openness, how much good ground lies around the line |
+| Cover | snow depth (SNODAS corrected with stations, plus what fell since); trees need more than fields |
+| New snow, wind shelter | hourly weather at that height; terrain shelter against the wind that moved the snow |
+| Shade, short walk | winter sun on the slope; straight-line distance to likely winter parking |
+
+*Today* uses the snow now, *After the storm* adds the next 48 hours, *Best terrain* ignores snow. Places near your own ski tracks,
+private land and avalanche terrain are left out until you switch them on. "Near your tracks" is worked out on this machine.
+
+How good is it? Lines it picks lie on mapped backcountry ski lines 1.3 times as often as on similar ground nearby. That narrows a
+search; it doesn't prove a place. Tree openness is lidar in Vermont and a rough satellite estimate elsewhere. Deadfall, brush, small
+cliffs, creeks, plowing and posted signs are not in the data. **It is not a safety check**: the avalanche notes are slope angles only.
+
+## Building the map data
+The ski, terrain and land features need about 30 GB of public data in `GEO_DIR`, made once (hours, mostly downloads):
+```
+python pipeline/terrain.py                                          # heights, slope, wind shelter, horizon, sun
+# then pipeline/land_*.py in the order given in pipeline/land_common.py
+python pipeline/spots.py                                            # ski lines, ~8 min, needs a C compiler
+python pipeline/routes_segments.py                                  # trail network for the planner
+```
+Snow and weather download themselves. Without `GEO_DIR` the rest of the map still works.
+
 ## Run
 ```
 docker compose up -d --build          # joins the sunset-code_default network to reach InfluxDB
@@ -49,6 +96,12 @@ INFLUX_URL=http://localhost:8086 .venv/bin/uvicorn app.main:app --reload --port 
 | `INFLUX_URL` | `http://localhost:8086` | `http://influxdb:8086` in Docker |
 | `INFLUX_DB` | `garmin_data` | |
 | `REFRESH_SECONDS` | `600` | how often to check for new activities |
+| `IMMICH_URL` | `http://localhost:2283` | `http://host.docker.internal:2283` in Docker |
+| `IMMICH_KEY_FILE` | `./secrets/immich-key` | `/secrets/immich-key` in Docker |
+| `PHOTO_REFRESH_SECONDS` | `1800` | how often to re-read the photo list |
+| `GEO_DIR` | `~/.cache/track-map-data` | public map data, rebuildable |
+| `DATA_DIR` | `./userdata` | your saved routes, segments and goals: back this up |
+| `BROUTER_URL` | `http://localhost:17777` | `http://brouter:17777` in Docker |
 | `CACHE_DIR` | `./cache` | `/data/cache` in Docker |
 
 After changing how activities are processed, bump `CACHE_VERSION` in `app/data.py` so the cache rebuilds.
@@ -56,3 +109,9 @@ After changing how activities are processed, bump `CACHE_VERSION` in `app/data.p
 ## Map data
 © OpenStreetMap contributors · OpenTopoMap (CC-BY-SA) · Esri World Imagery · OpenFreeMap · AWS Terrain Tiles
 (Mapzen). MapLibre GL JS is BSD-3 (`static/vendor/MAPLIBRE-LICENSE.txt`).
+
+Ski, terrain and land: USGS 3DEP and NRCan elevation · Vermont Center for Geographic Information and UVM Spatial Analysis Lab (lidar, land
+cover) · Meta/WRI canopy height · Hansen/UMD forest loss · USGS NLCD and PAD-US · Copernicus Sentinel-2 · Vermont ANR · NH GRANIT ·
+USDA Forest Service · NOAA SNODAS (NSIDC), NOHRSC, NBM, HRRR, MRMS · National Weather Service · ACIS and CoCoRaHS ·
+[Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use) · Mount Washington Avalanche Center. Trails, parking and
+routing data © OpenStreetMap contributors (ODbL), routed by [BRouter](https://github.com/abrensch/brouter) (MIT).

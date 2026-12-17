@@ -1,0 +1,420 @@
+"""Gridded snow data for the region, each layer kept as a small GeoTIFF in GEO_DIR/snow (500 m, EPSG:3857).
+
+  snodas_depth, snodas_swe             NOAA SNODAS model analysis, daily 06Z, ~1 km          cm, mm of water
+  obs_24h/48h/72h, obs_season          NOHRSC National Snowfall Analysis, 00/12Z, ~4 km      cm
+  obs_day_YYYYMMDD                     the same analysis for one day (12Z to 12Z)            cm
+  fc_24h/48h/72h                       NWS National Blend of Models (NBM), ~2.5 km           cm
+  hrrr_24h/48h                         HRRR, a second opinion, 3 km                          cm
+  wind_sfc_HH, wind_ridge_HH           wind HH hours ahead: NBM 10 m, HRRR 850 hPa           m/s (bands u, v, gust)
+
+Every file carries valid_from, valid_to, issued and source as tags, so nothing is shown without its time.
+"""
+from __future__ import annotations
+
+import gzip
+import io
+import logging
+import math
+import os
+import re
+import tarfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import rasterio
+import requests
+from rasterio.enums import Resampling
+from rasterio.io import MemoryFile
+from rasterio.transform import Affine, array_bounds, from_origin
+from rasterio.warp import reproject, transform as warp_points
+
+from ..fetch import HEADERS
+
+log = logging.getLogger("track-map")
+DIR = Path(os.getenv("GEO_DIR") or Path(os.getenv("CACHE_DIR", "./cache")) / "geo") / "snow"
+REGION = (-73.5, 43.6, -71.0, 45.02)  # west, south, east, north
+RES = 500
+_R = 6378137.0
+
+
+def merc(lon, lat):
+    lon, lat = np.asarray(lon, float), np.asarray(lat, float)
+    return _R * np.radians(lon), _R * np.log(np.tan(np.pi / 4 + np.radians(lat) / 2))
+
+
+def _grid():
+    x0, y0 = merc(REGION[0], REGION[1])
+    x1, y1 = merc(REGION[2], REGION[3])
+    left, top = math.floor(x0 / RES) * RES, math.ceil(y1 / RES) * RES
+    return from_origin(left, top, RES, RES), (math.ceil((top - y0) / RES), math.ceil((x1 - left) / RES))
+
+
+TRANSFORM, SHAPE = _grid()
+_cache: dict[str, tuple] = {}
+_lock = threading.Lock()
+
+
+def iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+
+
+def parse(s: str) -> datetime:
+    return datetime.strptime(s, "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)
+
+
+# ------------------------------------------------------------ store
+def write(name: str, a: np.ndarray, **tags):
+    a = np.atleast_3d(a.astype("float32")) if a.ndim == 2 else a.astype("float32").transpose(1, 2, 0)
+    DIR.mkdir(parents=True, exist_ok=True)
+    tmp = DIR / f".{name}.{os.getpid()}-{threading.get_ident()}.tif"
+    with rasterio.open(tmp, "w", driver="GTiff", width=SHAPE[1], height=SHAPE[0], count=a.shape[2], dtype="float32",
+                       crs="EPSG:3857", transform=TRANSFORM, nodata=float("nan"), compress="deflate", predictor=3) as d:
+        d.write(a.transpose(2, 0, 1))
+        d.update_tags(**{k: str(v) for k, v in tags.items()})
+    tmp.replace(DIR / f"{name}.tif")
+
+
+def read(name: str):
+    """(array [bands, rows, cols], tags), or None when that layer was never downloaded."""
+    p = DIR / f"{name}.tif"
+    try:
+        m = p.stat().st_mtime_ns
+    except OSError:
+        return None
+    with _lock:
+        hit = _cache.get(name)
+    if hit and hit[0] == m:
+        return hit[1], hit[2]
+    with rasterio.open(p) as d:
+        a, tags = d.read(), d.tags()
+    with _lock:
+        _cache[name] = (m, a, tags)
+    return a, tags
+
+
+def tags(name: str) -> dict | None:
+    r = read(name)
+    return r[1] if r else None
+
+
+def sample(name: str, lats, lons, band: int = 0) -> np.ndarray:
+    """Values at points (NaN outside the region or where there is no data). Bilinear, except SNODAS: its own 1 km cell."""
+    lats, lons = np.atleast_1d(np.asarray(lats, float)), np.atleast_1d(np.asarray(lons, float))
+    r = read(name)
+    if r is None:
+        return np.full(lats.shape, np.nan)
+    x, y = merc(lons, lats)
+    return _pick(r[0][band], (x - TRANSFORM.c) / RES - .5, (TRANSFORM.f - y) / RES - .5, nearest=name.startswith("snodas"))
+
+
+def _pick(a, c, r, nearest=False):
+    h, w = a.shape
+    ok = (c > -.5) & (c < w - .5) & (r > -.5) & (r < h - .5)
+    c, r = np.clip(np.where(ok, c, 0), 0, w - 1), np.clip(np.where(ok, r, 0), 0, h - 1)
+    if nearest:
+        v = a[np.rint(r).astype(int), np.rint(c).astype(int)]
+    else:
+        c0, r0 = np.minimum(c.astype(int), w - 2), np.minimum(r.astype(int), h - 2)
+        fc, fr = c - c0, r - r0
+        v = (a[r0, c0] * (1 - fc) + a[r0, c0 + 1] * fc) * (1 - fr) + (a[r0 + 1, c0] * (1 - fc) + a[r0 + 1, c0 + 1] * fc) * fr
+    return np.where(ok, v, np.nan)
+
+
+def on_grid(name: str, transform: Affine, shape: tuple[int, int], band: int = 0) -> np.ndarray | None:
+    """The layer resampled to any EPSG:3857 window (e.g. a block of GEO_DIR/grid)."""
+    r = read(name)
+    if r is None:
+        return None
+    out = np.full(shape, np.nan, "float32")
+    reproject(r[0][band], out, src_transform=TRANSFORM, src_crs="EPSG:3857", dst_transform=transform, dst_crs="EPSG:3857",
+              src_nodata=np.nan, dst_nodata=np.nan, resampling=Resampling.nearest if name.startswith("snodas") else Resampling.bilinear)
+    return out
+
+
+def _to_grid(a, transform, crs, resampling=Resampling.bilinear):
+    out = np.full(SHAPE, np.nan, "float32")
+    reproject(a.astype("float32"), out, src_transform=transform, src_crs=crs, dst_transform=TRANSFORM, dst_crs="EPSG:3857",
+              src_nodata=np.nan, dst_nodata=np.nan, resampling=resampling)
+    return out
+
+
+def _get(url, **kw):
+    r = requests.get(url, headers={**HEADERS, **kw.pop("headers", {})}, timeout=kw.pop("timeout", 90), **kw)
+    r.raise_for_status()
+    return r
+
+
+# ------------------------------------------------------------ SNODAS (NSIDC G02158)
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+SNODAS_URL = "https://noaadata.apps.nsidc.org/NOAA/G02158/masked/{0:%Y}/{0:%m}_{1}/SNODAS_{0:%Y%m%d}.tar"
+
+
+def snodas_raw(day) -> dict:
+    """{'depth': (mm, transform, valid), 'swe': ...} cut to the region, from one daily file."""
+    t = tarfile.open(fileobj=io.BytesIO(_get(SNODAS_URL.format(day, MONTHS[day.month - 1]), timeout=180).content))
+    members, out = {m.name: m for m in t}, {}
+    for code, name in (("1036tS", "depth"), ("1034tS", "swe")):
+        stem = next(n for n in members if code in n and n.endswith(".dat.gz"))[:-7]
+        head = {}
+        for line in gzip.decompress(t.extractfile(members[stem + ".txt.gz"]).read()).decode().splitlines():
+            k, _, v = line.partition(":")
+            head[k.strip()] = v.strip()
+        if "1000" not in head["Data units"]:
+            raise ValueError(f"SNODAS {name}: unexpected units {head['Data units']}")
+        w, h = int(head["Number of columns"]), int(head["Number of rows"])
+        a = np.frombuffer(gzip.decompress(t.extractfile(members[stem + ".dat.gz"]).read()), ">i2").reshape(h, w)
+        res = (float(head["Maximum x-axis coordinate"]) - float(head["Minimum x-axis coordinate"])) / w
+        left, top = float(head["Minimum x-axis coordinate"]), float(head["Maximum y-axis coordinate"])
+        c0, c1 = int((REGION[0] - left) / res) - 3, int((REGION[2] - left) / res) + 4
+        r0, r1 = int((top - REGION[3]) / res) - 3, int((top - REGION[1]) / res) + 4
+        a = a[r0:r1, c0:c1].astype("float32")
+        a[a < 0] = np.nan
+        valid = datetime(*(int(head[f"Stop {k}"]) for k in ("year", "month", "day", "hour")), tzinfo=timezone.utc)
+        out[name] = (a, from_origin(left + c0 * res, top - r0 * res, res, res), valid)
+    return out
+
+
+def update_snodas():
+    now = datetime.now(timezone.utc)
+    have = tags("snodas_depth")
+    for back in range(6):
+        day = now - timedelta(days=back)
+        if have and have["valid_to"][:10] >= day.strftime("%Y-%m-%d"):
+            return
+        try:
+            raw = snodas_raw(day)
+        except requests.HTTPError as e:
+            if e.response.status_code == 404:
+                continue
+            raise
+        for name, scale in (("depth", .1), ("swe", 1)):
+            a, tr, valid = raw[name]
+            write(f"snodas_{name}", _to_grid(a * scale, tr, "EPSG:4326", Resampling.nearest), valid_from=iso(valid), valid_to=iso(valid),
+                  issued=iso(valid), source="NOAA NOHRSC SNODAS via NSIDC (G02158)")
+        return
+    raise RuntimeError("no SNODAS file in the last 6 days")
+
+
+# ------------------------------------------------------------ observed snowfall (NOHRSC National Snowfall Analysis v2)
+NOHRSC = "https://www.nohrsc.noaa.gov/snowfall_v2/data/"
+_T = "%Y%m%d%H"
+
+
+def _nohrsc_file(fname: str, month: str) -> tuple[np.ndarray, str]:
+    """Snowfall in cm on our grid, and when the file was made. NetCDF because it states its unit; the .tif (inches) doesn't."""
+    r = _get(f"{NOHRSC}{month}/{fname}")
+    DIR.mkdir(parents=True, exist_ok=True)
+    p = DIR / f".{os.getpid()}-{threading.get_ident()}.nc"
+    try:
+        p.write_bytes(r.content)
+        with rasterio.open(p) as d:
+            if d.units[0] != "m":
+                raise ValueError(f"NOHRSC: unexpected unit {d.units[0]}")
+            a = d.read(1).astype("float32")
+            a[a < 0] = np.nan
+            return _to_grid(a * 100, d.transform, "EPSG:4326"), r.headers.get("Last-Modified", "")
+    finally:
+        p.unlink(missing_ok=True)
+
+
+def update_snowfall():
+    now = datetime.now(timezone.utc)
+    files: dict[str, str] = {}
+    for m in {now.strftime("%Y%m"), (now - timedelta(days=11)).strftime("%Y%m")}:
+        try:
+            for f in re.findall(r"sfav2_CONUS_[0-9a-z_]+\.nc", _get(f"{NOHRSC}{m}/").text):
+                files[f] = m
+        except requests.HTTPError as e:
+            if e.response.status_code != 404:   # the first hours of a month have no folder yet
+                raise
+    src = "NWS NOHRSC National Gridded Snowfall Analysis v2"
+    for h in (24, 48, 72):
+        ends = sorted(f for f in files if re.fullmatch(rf"sfav2_CONUS_{h}h_\d{{10}}\.nc", f))
+        if ends:
+            _save_snowfall(f"obs_{h}h", ends[-1], files, h, src)
+    season = sorted(f for f in files if re.fullmatch(r"sfav2_CONUS_\d{4}093012_to_\d{10}\.nc", f))
+    if season:
+        _save_snowfall("obs_season", season[-1], files, None, src)
+    keep = set()
+    for f in sorted(f for f in files if re.fullmatch(r"sfav2_CONUS_24h_\d{8}12\.nc", f))[-10:]:
+        day = f[16:24]
+        name = f"obs_day_{day}"
+        keep.add(f"{name}.tif")
+        # later observations revise the last couple of days
+        if not (DIR / f"{name}.tif").exists() or (now.date() - datetime.strptime(day, "%Y%m%d").date()).days <= 2:
+            _save_snowfall(name, f, files, 24, src)
+    for p in DIR.glob("obs_day_*.tif"):
+        if p.name not in keep:
+            p.unlink()
+
+
+def _save_snowfall(name, fname, files, hours, src):
+    end = datetime.strptime(re.findall(r"\d{10}", fname)[-1], _T).replace(tzinfo=timezone.utc)
+    start = end - timedelta(hours=hours) if hours else datetime.strptime(re.findall(r"\d{10}", fname)[0], _T).replace(tzinfo=timezone.utc)
+    a, made = _nohrsc_file(fname, files[fname])
+    write(name, a, valid_from=iso(start), valid_to=iso(end), issued=made, source=src)
+
+
+# ------------------------------------------------------------ forecasts: single GRIB messages from NOAA's open data buckets
+NBM = "https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.{0:%Y%m%d}/{0:%H}/core/blend.t{0:%H}z.core.f{1:03d}.co.grib2"
+HRRR = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{0:%Y%m%d}/conus/hrrr.t{0:%H}z.wrfsfcf{1:02d}.grib2"
+WIND_HOURS = {"sfc": (0, 6, 12, 24, 36, 48), "ridge": (0, 6, 12, 24, 36)}   # HRRR ends at 48 h, up to 12 h after the run started
+
+
+def messages(url: str, wanted: dict[str, str]) -> dict[str, tuple]:
+    """Download only the named GRIB messages, using the .idx file. wanted: {key: regex on the index line}."""
+    lines = _get(url + ".idx").text.strip().splitlines()
+    out = {}
+    for key, pat in wanted.items():
+        i = next((i for i, l in enumerate(lines) if re.search(pat, l)), None)
+        if i is None:
+            raise ValueError(f"{pat} not in {url}.idx")
+        a, b = int(lines[i].split(":")[1]), (int(lines[i + 1].split(":")[1]) - 1 if i + 1 < len(lines) else "")
+        with MemoryFile(_get(url, headers={"Range": f"bytes={a}-{b}"}).content) as mf, mf.open() as d:
+            v = d.read(1).astype("float32")
+            v[v >= 9000] = np.nan
+            out[key] = (v, d.transform, d.crs, d.tags(1).get("GRIB_UNIT", ""))
+    return out
+
+
+def latest_cycle(template: str, last_hour: int) -> datetime:
+    t = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    t -= timedelta(hours=t.hour % 6)
+    for _ in range(6):
+        if requests.head(template.format(t, last_hour) + ".idx", headers=HEADERS, timeout=30).ok:
+            return t
+        t -= timedelta(hours=6)
+    raise RuntimeError("no forecast run in the last 36 h")
+
+
+def _start(cycle):
+    """Forecast windows start at the last 6 h boundary, not at the model run (which can be hours old)."""
+    now = datetime.now(timezone.utc)
+    return max(0, int((now - cycle).total_seconds() // 21600) * 6)
+
+
+def _uv(speed, direction):
+    r = np.radians(direction)
+    return -speed * np.sin(r), -speed * np.cos(r)
+
+
+def update_nbm():
+    c = latest_cycle(NBM, 84)
+    s = _start(c)
+    have = tags("fc_72h")
+    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)):
+        return
+    src, total = "NWS National Blend of Models (NBM)", 0
+    steps = range(s + 6, s + 73, 6)
+    with ThreadPoolExecutor(4) as pool:
+        parts = list(pool.map(lambda f: messages(NBM.format(c, f), {"s": rf":ASNOW:surface:{f - 6}-{f} hour acc fcst:$"})["s"], steps))
+    for f, (v, tr, crs, unit) in zip(steps, parts):
+        if unit != "[m]":
+            raise ValueError(f"NBM snowfall unit {unit}")
+        total = total + np.maximum(_to_grid(v * 100, tr, crs), 0)
+        if f - s in (24, 48, 72):
+            write(f"fc_{f - s}h", total, valid_from=iso(c + timedelta(hours=s)), valid_to=iso(c + timedelta(hours=f)), issued=iso(c), source=src)
+    for h in WIND_HOURS["sfc"]:
+        f = s + h or 1   # there is no hour 0 in NBM
+        m = messages(NBM.format(c, f), {"w": r":WIND:10 m above ground:\d+ hour fcst:$", "d": r":WDIR:10 m above ground:\d+ hour fcst:$",
+                                        "g": r":GUST:10 m above ground:\d+ hour fcst:$"})
+        u, v = _uv(m["w"][0], m["d"][0])
+        tr, crs = m["w"][1:3]
+        t = iso(c + timedelta(hours=f))
+        write(f"wind_sfc_{h:02d}", np.stack([_to_grid(x, tr, crs) for x in (u, v, m["g"][0])]), valid_from=t, valid_to=t, issued=iso(c), source=src)
+
+
+def hrrr_to_earth(u, v, lon):
+    """HRRR winds follow its Lambert grid (lon0 -97.5, lat1 = lat2 = 38.5): turn them to true north."""
+    a = np.radians((lon + 97.5) * math.sin(math.radians(38.5)))
+    return u * np.cos(a) + v * np.sin(a), -u * np.sin(a) + v * np.cos(a)
+
+
+def update_hrrr():
+    c = latest_cycle(HRRR, 48)
+    s = _start(c)
+    have = tags("hrrr_48h")
+    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)):
+        return
+    src = "NOAA HRRR"
+
+    def total(f):
+        if f == 0:
+            return 0
+        v, tr, crs, unit = messages(HRRR.format(c, f), {"s": r":ASNOW:surface:0-\d+ (hour|day) acc fcst:"})["s"]
+        if unit != "[m]":
+            raise ValueError(f"HRRR snowfall unit {unit}")
+        return _to_grid(v * 100, tr, crs)
+    before = total(s)
+    for h in (24, 48):
+        f = min(s + h, 48)   # the run ends at 48 h, so the second window can be shorter: valid_to says so
+        write(f"hrrr_{h}h", np.maximum(total(f) - before, 0), valid_from=iso(c + timedelta(hours=s)), valid_to=iso(c + timedelta(hours=f)),
+              issued=iso(c), source=src)
+    lon = np.degrees((TRANSFORM.c + (np.arange(SHAPE[1]) + .5) * RES) / _R)[None, :]
+    for h in WIND_HOURS["ridge"]:
+        f = min(s + h, 48)
+        m = messages(HRRR.format(c, f), {"u": ":UGRD:850 mb:", "v": ":VGRD:850 mb:"})
+        u, v = hrrr_to_earth(_to_grid(*m["u"][:3]), _to_grid(*m["v"][:3]), lon)
+        t = iso(c + timedelta(hours=f))
+        write(f"wind_ridge_{h:02d}", np.stack([u, v, np.hypot(u, v)]), valid_from=t, valid_to=t, issued=iso(c), source=src + ", 850 hPa")
+
+
+# ------------------------------------------------------------ radar (NOAA MRMS: rate + surface precipitation type)
+MRMS = "https://mrms.ncep.noaa.gov/2D/"
+RADAR_DIR = Path(os.getenv("CACHE_DIR", "./cache")) / "snow-radar"
+RAIN_FLAGS = (1, 6, 7, 10, 91, 96)
+_radar_lock = threading.Lock()
+
+
+def radar_frames(minutes=120, step=10) -> list[str]:
+    """Download missing frames of the last two hours; returns their times (YYYYmmdd-HHMMSS), oldest first."""
+    with _radar_lock:
+        names = [set(re.findall(r"_(\d{8}-\d{6})\.grib2\.gz", _get(f"{MRMS}{p}/").text)) for p in ("PrecipFlag", "PrecipRate")]
+        times = sorted(names[0] & names[1])
+        if not times:
+            raise RuntimeError("no radar frames listed")
+        last = radar_time(times[-1])
+        want = [t for t in times if radar_time(t) == last or ((radar_time(t).minute % step == 0) and (last - radar_time(t)).total_seconds() <= minutes * 60)]
+        RADAR_DIR.mkdir(parents=True, exist_ok=True)
+
+        def have(t):
+            p = RADAR_DIR / f"{t}.npz"
+            try:
+                if not p.exists():
+                    _radar_frame(t, p)
+                return True
+            except Exception as e:
+                log.warning("radar frame %s: %s", t, e)
+                return False
+        with ThreadPoolExecutor(4) as pool:
+            out = [t for t, ok in zip(want, pool.map(have, want)) if ok]
+        for p in RADAR_DIR.glob("*.npz"):
+            if p.stem not in out and (last - radar_time(p.stem)).total_seconds() > 4 * 3600:
+                p.unlink()
+        return out
+
+
+def radar_time(t: str) -> datetime:
+    return datetime.strptime(t, "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
+
+
+def _radar_frame(t: str, p: Path):
+    a = {}
+    for prod in ("PrecipFlag", "PrecipRate"):
+        raw = gzip.decompress(_get(f"{MRMS}{prod}/MRMS_{prod}_00.00_{t}.grib2.gz").content)
+        with MemoryFile(raw) as mf, mf.open() as d:
+            w = rasterio.windows.from_bounds(REGION[0] - .05, REGION[1] - .05, REGION[2] + .05, REGION[3] + .05, d.transform).round_offsets().round_lengths()
+            v = d.read(1, window=w)
+            # the file declares an odd ellipsoid; its grid is plain lat/lon degrees
+            a[prod] = _to_grid(v, d.window_transform(w), "EPSG:4326", Resampling.nearest)
+    tmp = p.with_suffix(".tmp.npz")
+    np.savez_compressed(tmp, flag=np.nan_to_num(a["PrecipFlag"], nan=-3).astype("int16"), rate=np.nan_to_num(a["PrecipRate"], nan=-3).astype("float32"))
+    tmp.replace(p)
+
+
+def radar_read(t: str):
+    with np.load(RADAR_DIR / f"{t}.npz") as z:
+        return z["flag"], z["rate"]

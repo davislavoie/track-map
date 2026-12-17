@@ -1,0 +1,39 @@
+# Paste into compose.yml. First run: python pipeline/routes_segments.py  and  mkdir -p ~/track-map-userdata
+# (as your own user: if Docker makes that folder it belongs to root and the app can't write to it).
+services:
+  track-map:                           # add these to the existing service
+    environment:
+      BROUTER_URL: http://brouter:17777
+      DATA_DIR: /data/userdata         # saved routes
+    volumes:
+      - ${HOME}/track-map-userdata:/data/userdata   # YOUR data, can't be rebuilt: back it up
+    networks:
+      - sunset
+      - routing
+
+  brouter:                             # trail and road routing for the Plan tab; no ports, only track-map can reach it
+    build: ./brouter
+    image: track-map-brouter:1.7.10
+    container_name: track-map-brouter
+    restart: unless-stopped
+    volumes:
+      - ${HOME}/.cache/track-map-data/routes/segments4:/segments4:ro
+    networks:
+      - routing
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    cpus: 2
+    pids_limit: 128
+    logging:                           # BRouter logs every request
+      options: {max-size: 5m, max-file: "2"}
+
+networks:
+  sunset:
+    name: sunset-code_default
+    external: true
+  routing:
+    internal: true                     # no way out to the internet

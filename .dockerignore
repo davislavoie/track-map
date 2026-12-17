@@ -3,3 +3,5 @@
 cache
 tests
 __pycache__
+secrets
+.env

@@ -18,11 +18,17 @@
     <button data-base="satellite" role="radio">Satellite</button>
     <button data-base="streets" role="radio">Streets</button>
     <span class="sep" aria-hidden="true"></span>
+    <button id="layers-btn" aria-expanded="false" aria-controls="layers">Layers</button>
     <button id="terrain" class="t3d" aria-pressed="false" title="3D terrain: right-drag or two fingers to tilt and rotate">3D</button>
   </div>
 
+  <div id="layers" class="layers" hidden aria-label="Map layers"></div>
+  <div id="legend" class="legend" hidden></div>
+
   <aside id="panel" class="sheet-peek" aria-label="Activities">
     <div class="handle" id="handle" aria-hidden="true"><span></span></div>
+
+    <nav id="tabs" class="main-tabs" role="tablist" hidden></nav>
 
     <section id="list-view">
       <header class="panel-head">
@@ -58,6 +64,10 @@
       <div class="actions">
         <button id="fly" class="action" aria-pressed="false">Fly through in 3D</button>
       </div>
+      <div id="d-photos" class="card" hidden>
+        <div class="card-head"><h3 id="d-photos-title">Photos</h3></div>
+        <div id="d-strip" class="strip"></div>
+      </div>
       <div id="d-profile" class="card">
         <div class="card-head">
           <h3>Profile</h3>
@@ -74,6 +84,14 @@
   </aside>
 
   <div id="picker" class="picker" hidden role="dialog" aria-label="Choose a track"></div>
+
+  <dialog id="viewer" class="viewer" aria-label="Photo">
+    <img id="v-img" alt="">
+    <button id="v-close" class="vbtn" aria-label="Close">✕</button>
+    <button id="v-prev" class="vbtn" aria-label="Previous photo">‹</button>
+    <button id="v-next" class="vbtn" aria-label="Next photo">›</button>
+    <p class="vcap"><span id="v-cap"></span> <button id="v-act" class="vlink" hidden></button> <a id="v-open" target="_blank" rel="noopener">Open in Immich</a></p>
+  </dialog>
 
   <script type="module" src="app.js"></script>
 </body>

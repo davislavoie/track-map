@@ -1,0 +1,2161 @@
+{
+ "checked": "2026-12-16",
+ "elevations": "Heights are from public terrain data at the lowest and highest lift ends (OpenStreetMap).",
+ "resorts": [
+  {
+   "id": "stowe",
+   "name": "Stowe",
+   "state": "VT",
+   "size": "large",
+   "lat": 44.52891,
+   "lon": -72.78603,
+   "base_m": 476,
+   "top": {
+    "lat": 44.52395,
+    "lon": -72.80794,
+    "m": 1113
+   },
+   "facts": {
+    "vertical_ft": 2360,
+    "trails": 128,
+    "lifts": 12,
+    "source": "https://skivermont.com/stowe-mountain-resort"
+   },
+   "links": {
+    "site": "https://www.stowe.com/",
+    "report": "https://www.stowe.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "map": "https://www.stowe.com/the-mountain/about-the-mountain/trail-maps.aspx",
+    "cams": "https://www.stowe.com/the-mountain/mountain-conditions/mountain-cams.aspx",
+    "tickets": "https://www.stowe.com/plan-your-trip/lift-access/tickets.aspx",
+    "road": "https://www.stowe.com/explore-the-resort/about-the-resort/getting-here.aspx"
+   },
+   "social": "https://www.facebook.com/stowemountainresort/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Designated routes only, at set times. No pass mentioned. Call the hotline for what is open today.",
+    "routes": "Early season: Chin Clip. Morning: Nosedive. Day: Easy Mile. Evening: Perry Merrill and Toll Road. Big Spruce only after Spruce Peak lifts close for the season.",
+    "hours": "Nosedive 4:00–7:30 am; Easy Mile 8 am–4 pm; Perry Merrill and Toll Road 4:30–10 pm",
+    "dogs": "No dogs",
+    "phone": "802-253-3690 (uphill hotline)",
+    "url": "https://www.stowe.com/the-mountain/about-the-mountain/uphill-access-policy.aspx",
+    "season": "2026/27"
+   },
+   "cams": [
+    {
+     "label": "Snow stake, last 24 h",
+     "src": "https://player.brownrice.com/embed/stowesnowstake"
+    },
+    {
+     "label": "Gondola, Midway base",
+     "src": "https://player.brownrice.com/embed/stowemidwaybasestation"
+    },
+    {
+     "label": "Spruce Peak village",
+     "src": "https://player.brownrice.com/embed/stowevillage"
+    },
+    {
+     "label": "Stowe",
+     "src": "https://player.brownrice.com/embed/stowevillage2"
+    }
+   ],
+   "live": {
+    "parser": "vail",
+    "url": "https://www.stowe.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "lifts": "https://www.stowe.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Stowe"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "VT-108 Stowe",
+     "Rt 108, Mountain Road"
+    ],
+    [
+     "Vermont",
+     "Waterbury VT-100",
+     "Rt 100, Waterbury"
+    ]
+   ],
+   "road_note": "Rt 108 over Smugglers' Notch is closed in winter, so getting between the Stowe and Smugglers' Notch sides means driving all the way around.",
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "smuggs",
+   "name": "Smugglers' Notch",
+   "state": "VT",
+   "size": "large",
+   "lat": 44.57295,
+   "lon": -72.77477,
+   "base_m": 474,
+   "top": {
+    "lat": 44.56147,
+    "lon": -72.75885,
+    "m": 1104
+   },
+   "facts": {
+    "vertical_ft": 2610,
+    "trails": 78,
+    "lifts": 8,
+    "source": "https://skivermont.com/smugglers-notch-resort"
+   },
+   "links": {
+    "site": "https://www.smuggs.com/",
+    "report": "https://www.smuggs.com/conditions/winter-report/",
+    "map": "https://www.smuggs.com/conditions-stats/trail-map/",
+    "cams": "https://www.smuggs.com/conditions-stats/web-cams/",
+    "tickets": "https://www.smuggs.com/tickets-passes/lift-tickets/",
+    "road": "https://www.smuggs.com/resort-info/directions/"
+   },
+   "phone": "802-644-1182 (ski patrol)",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Allowed when routes are listed in the daily snow report (posted by 4 pm). Closed trails are off limits. No resort emergency services from 4:30 pm to 8 am.",
+    "routes": "As listed each day. Never: Robin's Run, Freefall, Madonna Liftline above Link",
+    "hours": "As listed each day",
+    "dogs": "No pets",
+    "url": "https://www.smuggs.com/conditions-stats/trail-policies/"
+   },
+   "cams": [
+    {
+     "label": "Village (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/live_stream?channel=UCwH2utPZMAkEyLqVgFZJc6Q"
+    },
+    {
+     "label": "Madonna and Sterling base (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/live_stream?channel=UCrAloHbA_PX8bZsMDPfqawA"
+    }
+   ],
+   "live": {
+    "parser": "smuggs",
+    "url": "https://www.smuggs.com/conditions/winter-report/"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Smugglers’ Notch Resort"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "VT-108 Stowe",
+     "Rt 108, Stowe side of the Notch"
+    ]
+   ],
+   "road_note": "Rt 108 over Smugglers' Notch is closed in winter, so getting between the Stowe and Smugglers' Notch sides means driving all the way around.",
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "bolton",
+   "name": "Bolton Valley",
+   "state": "VT",
+   "size": "medium",
+   "lat": 44.4204,
+   "lon": -72.84894,
+   "base_m": 657,
+   "top": {
+    "lat": 44.41496,
+    "lon": -72.83437,
+    "m": 948
+   },
+   "facts": {
+    "vertical_ft": 1704,
+    "trails": 71,
+    "lifts": 6,
+    "source": "https://skivermont.com/bolton-valley"
+   },
+   "links": {
+    "site": "https://www.boltonvalley.com/",
+    "report": "https://www.boltonvalley.com/winter/trail-maps-snow-reports/snow-reports/",
+    "map": "https://www.boltonvalley.com/winter/trail-maps-snow-reports/trail-maps/",
+    "cams": "https://www.boltonvalley.com/the-resort/live-webcams/",
+    "tickets": "https://www.boltonvalley.com/winter/tickets-passes/nordic-backcountry-uphill-passes/",
+    "road": "https://www.boltonvalley.com/plan-your-trip/getting-here/"
+   },
+   "phone": "802-434-3444",
+   "social": "https://www.facebook.com/boltonvalley/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Ticket or pass needed at all times, lifts running or not. Skins and skis only on the two routes; snowshoes are fine on Nordic and backcountry terrain.",
+    "pass": "Nordic/Backcountry/Uphill (NBU) ticket, $20 midweek or $40 on peak weekends, or a season pass",
+    "routes": "Wilderness and Timberline. Never to the top of Vista Peak",
+    "hours": "Timberline closed 9 pm–5 am; Wilderness open unless marked closed",
+    "dogs": "No dogs on alpine trails",
+    "url": "https://www.boltonvalley.com/the-resort/uphill-policy/",
+    "season": "page still headed 2025-2026"
+   },
+   "cams": [
+    {
+     "label": "Main base (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/VX9ANOUYO1k"
+    },
+    {
+     "label": "Vista Peak (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/xWdZHDUHjv8"
+    }
+   ],
+   "live": {
+    "parser": "bolton",
+    "url": "https://www.boltonvalley.com/the-resort/uphill-policy/"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Bolton Valley"
+   },
+   "no_live": "Their own snow report has no numbers in the page itself, so lifts, trails and snow come from Ski Vermont.",
+   "roads": [
+    [
+     "Vermont",
+     "BOLTON RWIS CCTV",
+     "I-89, Bolton"
+    ],
+    [
+     "Vermont",
+     "BOLTON RWIS CCTV RT2",
+     "Rt 2 and I-89, Bolton"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "mrg",
+   "name": "Mad River Glen",
+   "state": "VT",
+   "size": "medium",
+   "lat": 44.2021,
+   "lon": -72.91789,
+   "base_m": 501,
+   "top": {
+    "lat": 44.19138,
+    "lon": -72.93107,
+    "m": 1109
+   },
+   "facts": {
+    "vertical_ft": 2037,
+    "trails": 60,
+    "lifts": 5,
+    "source": "https://skivermont.com/mad-river-glen"
+   },
+   "links": {
+    "site": "https://www.madriverglen.com/",
+    "report": "https://www.madriverglen.com/conditions/",
+    "map": "https://www.madriverglen.com/trail-maps/",
+    "cams": "https://www.madriverglen.com/live-web-cam/",
+    "tickets": "https://www.madriverglen.com/lift-tickets/",
+    "road": "https://www.madriverglen.com/getting-here/"
+   },
+   "phone": "802-496-3551",
+   "social": "https://www.facebook.com/SkiItIfYouCan/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "While lifts run: only co-op shareholders and pass holders, on the marked route, skins only. Outside lift hours it is open to others unless the snow report says otherwise. Uphill parking is restricted to one area, not the Mad River Glen side of Rt 17.",
+    "pass": "Shareholder card or season pass while lifts run",
+    "routes": "Periwinkle, trees, S-Turn, Snail (yellow discs)",
+    "hours": "Before opening: leave at least 45 min before lifts start and be descending by opening. After closing: start 45 min after lifts stop",
+    "dogs": "No dogs in ski season",
+    "url": "https://www.madriverglen.com/uphill-policy/"
+   },
+   "cams": [
+    {
+     "label": "Single Chair base (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/wVOqgmbvCrY"
+    },
+    {
+     "label": "Single Chair mid-station (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/m31OIfdFY_c"
+    },
+    {
+     "label": "Birdcage (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/JViQ_cai7aQ"
+    }
+   ],
+   "live": {
+    "parser": "mrg",
+    "url": "https://www.madriverglen.com/conditions/"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Mad River Glen"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "BUELS GORE RWIS CCTV",
+     "Rt 17, top of Appalachian Gap"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "sugarbush",
+   "name": "Sugarbush",
+   "state": "VT",
+   "size": "large",
+   "lat": 44.13534,
+   "lon": -72.89616,
+   "base_m": 496,
+   "top": {
+    "lat": 44.16055,
+    "lon": -72.92913,
+    "m": 1234
+   },
+   "facts": {
+    "vertical_ft": 2600,
+    "trails": 111,
+    "lifts": 16,
+    "source": "https://skivermont.com/sugarbush"
+   },
+   "links": {
+    "site": "https://www.sugarbush.com/",
+    "report": "https://www.sugarbush.com/mountain/conditions",
+    "cams": "https://www.sugarbush.com/mountain/webcams",
+    "tickets": "https://www.sugarbush.com/plan-your-trip/lift-tickets",
+    "road": "https://www.sugarbush.com/guest-services/directions"
+   },
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Free season-long uphill pass needed. Headlamp from half an hour after sunset. Using closed trails can cost you the privilege.",
+    "pass": "Free Uphill Travel Pass",
+    "routes": "Lincoln Peak: Easy Rider, Lower Pushover, Pushover, Birch Run. Mt. Ellen: one designated route",
+    "hours": "Lincoln Peak 5–10 pm once open. Mt. Ellen at all hours once open, except roughly 4–5 pm",
+    "dogs": "No dogs",
+    "url": "https://www.sugarbush.com/mountain/terrain-and-maps/uphill-travel",
+    "via": "Read through a search engine, not from the page itself: check it there."
+   },
+   "cams_note": "The site owner (Alterra) does not allow automated access, so its cams were not tested or embedded.",
+   "assoc": {
+    "id": "vt",
+    "name": "Sugarbush"
+   },
+   "no_live": "Alterra's terms forbid automated reading of their site. Numbers come from Ski Vermont.",
+   "roads": [
+    [
+     "Vermont",
+     "BUELS GORE RWIS CCTV",
+     "Rt 17, top of Appalachian Gap"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "jay",
+   "name": "Jay Peak",
+   "state": "VT",
+   "size": "large",
+   "lat": 44.93595,
+   "lon": -72.50082,
+   "base_m": 560,
+   "top": {
+    "lat": 44.92438,
+    "lon": -72.52592,
+    "m": 1166
+   },
+   "facts": {
+    "vertical_ft": 2153,
+    "trails": 81,
+    "lifts": 9,
+    "source": "https://skivermont.com/jay-peak"
+   },
+   "links": {
+    "site": "https://jaypeakresort.com/",
+    "report": "https://jaypeakresort.com/skiing-riding/snow-report-maps/snow-report",
+    "map": "https://jaypeakresort.com/skiing-riding/snow-report-maps/trail-map",
+    "cams": "https://jaypeakresort.com/resort/photo-day",
+    "tickets": "https://jaypeakresort.com/skiing-riding/tickets-passes/202627-lift-tickets",
+    "road": "https://jaypeakresort.com/trip-planning/getting-here"
+   },
+   "social": "https://www.facebook.com/JayPeakResort/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "During operating hours, on designated routes that patrol has opened. Not recommended outside operating hours: winch cats run daily and there is no rescue.",
+    "pass": "Free Uphill Travel Pass and armband, after signing a waiver at Tramside Customer Service",
+    "routes": "Marked on the trail map; all start at the Stateside base",
+    "hours": "Operating hours",
+    "dogs": "No dogs",
+    "url": "https://jaypeakresort.com/skiing-riding/tickets-passes/earn-your-turns",
+    "season": "2026/27"
+   },
+   "cams": [
+    {
+     "label": "Tramside",
+     "src": "https://manage.hdrelay.com/webPlayer/iframe/6526fd621c3bd6b512d2585a"
+    },
+    {
+     "label": "Stateside",
+     "src": "https://manage.hdrelay.com/webPlayer/iframe/6526ffb1071b19b5189bb07c"
+    }
+   ],
+   "live": {
+    "parser": "jay",
+    "url": "https://digital.jaypeakresort.com/conditions/snow-report/snow-report/"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Jay Peak"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "WESTFIELD RWIS CCTV",
+     "Rt 242, Westfield"
+    ],
+    [
+     "Vermont",
+     "WESTFIELD RWIS CCTV EAST",
+     "Rt 242, second camera"
+    ],
+    [
+     "Vermont",
+     "VT-105 WB JAY",
+     "Rt 105, Long Trail lot"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "burke",
+   "name": "Burke Mountain",
+   "state": "VT",
+   "size": "medium",
+   "lat": 44.58733,
+   "lon": -71.91603,
+   "base_m": 372,
+   "top": {
+    "lat": 44.5708,
+    "lon": -71.89412,
+    "m": 978
+   },
+   "facts": {
+    "vertical_ft": 2011,
+    "trails": 55,
+    "lifts": 4,
+    "source": "https://skivermont.com/burke-mountain-resort"
+   },
+   "links": {
+    "site": "https://skiburke.com/",
+    "report": "https://skiburke.com/the-mountain/weather-conditions",
+    "map": "https://skiburke.com/the-mountain/weather-conditions/#map",
+    "cams": "https://skiburke.com/webcams",
+    "tickets": "https://skiburke.com/tickets-passes/winter-day-tickets",
+    "road": "https://skiburke.com/plan-your-trip/getting-to-burke"
+   },
+   "social": "https://www.facebook.com/BurkeMtn",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Open day and night on different routes, with a signed waiver and armband. During lift hours you must come down on skis or a board, not on snowshoes.",
+    "pass": "Season pass, $50 uphill season pass, day pass, or Uphill New England pass",
+    "routes": "Lift hours: Big Dipper edge and Deer Run (yellow discs). Other hours: Willoughby to Deer Run. Never Warren's Way",
+    "hours": "Operational routes 8 am–5 pm; non-operational routes 5 pm–8 am",
+    "dogs": "No dogs during operating hours",
+    "url": "https://skiburke.com/the-mountain/uphill",
+    "season": "2026/27"
+   },
+   "cams": [
+    {
+     "label": "Sherburne base",
+     "src": "https://rtsp.me/embed/RQyhZSN2/"
+    },
+    {
+     "label": "Mid Burke Express summit",
+     "src": "https://rtsp.me/embed/Ne77N52Z/"
+    },
+    {
+     "label": "Warren's Way training hill",
+     "src": "https://rtsp.me/embed/Dsr7Fi5b/"
+    }
+   ],
+   "live": {
+    "parser": "burke",
+    "url": "https://skiburke.com/the-mountain/weather-conditions"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Burke Mountain Resort"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "ST.JOHNSBURY RWIS CCTV",
+     "I-91, St. Johnsbury"
+    ],
+    [
+     "Vermont",
+     "WESTMORE RWIS CCTV",
+     "Rt 5A, Westmore (Willoughby)"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "killington",
+   "name": "Killington",
+   "state": "VT",
+   "size": "large",
+   "lat": 43.61779,
+   "lon": -72.80347,
+   "base_m": 766,
+   "top": {
+    "lat": 43.60465,
+    "lon": -72.81876,
+    "m": 1276
+   },
+   "facts": {
+    "vertical_ft": 3050,
+    "trails": 155,
+    "lifts": 20,
+    "source": "https://skivermont.com/killington"
+   },
+   "links": {
+    "site": "https://killington.com/",
+    "report": "https://killington.com/mountain-report",
+    "map": "https://killington.com/winter-trail-map",
+    "cams": "https://killington.com/webcams",
+    "tickets": "https://killington.com/lift-tickets",
+    "road": "https://killington.com/transportation-parking-and-shuttles"
+   },
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Uphill pass (armband) and a signed risk form needed, also for pass holders. Open routes are in the mountain report.",
+    "pass": "Uphill Travel Pass, good at Killington and Pico: free with a season pass, otherwise about $55–59 in past seasons",
+    "routes": "Start at the Ramshead lot, by the uphill sign plaza",
+    "hours": "See the mountain report",
+    "url": "https://killington.com/uphill-travel",
+    "via": "Read through a search engine, partly from past seasons: check it there.",
+    "season": "2024/25 and undated"
+   },
+   "cams_note": "Killington/Pico's terms forbid automated reading and framing of their site, so its cams were not tested or embedded.",
+   "assoc": {
+    "id": "vt",
+    "name": "Killington"
+   },
+   "no_live": "Killington/Pico's terms forbid automated reading and framing of their site. Numbers come from Ski Vermont.",
+   "roads": [
+    [
+     "Vermont",
+     "MENDON MOUNTAIN RWIS CCTV",
+     "Rt 4, Mendon Mountain"
+    ],
+    [
+     "Vermont",
+     "MENDON MOUNTAIN RWIS CCTV  WEST",
+     "Rt 4, second camera"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "pico",
+   "name": "Pico",
+   "state": "VT",
+   "size": "medium",
+   "lat": 43.66175,
+   "lon": -72.84482,
+   "base_m": 613,
+   "top": {
+    "lat": 43.63971,
+    "lon": -72.83573,
+    "m": 1195
+   },
+   "facts": {
+    "vertical_ft": 1967,
+    "trails": 58,
+    "lifts": 6,
+    "source": "https://skivermont.com/pico-mountain"
+   },
+   "links": {
+    "site": "https://picomountain.com/",
+    "report": "https://picomountain.com/mountain-report",
+    "map": "https://picomountain.com/winter-trail-map",
+    "cams": "https://picomountain.com/webcams",
+    "tickets": "https://picomountain.com/lift-tickets",
+    "road": "https://picomountain.com/transportation-parking-and-shuttles"
+   },
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Same pass and rules as Killington.",
+    "pass": "Uphill Travel Pass, shared with Killington",
+    "routes": "Start at the far left of the lot, by the Little Pico Triple",
+    "hours": "See the mountain report",
+    "url": "https://picomountain.com/uphill-travel",
+    "via": "Read through a search engine, partly from past seasons: check it there.",
+    "season": "2024/25 and undated"
+   },
+   "cams_note": "Killington/Pico's terms forbid automated reading and framing of their site, so its cams were not tested or embedded.",
+   "assoc": {
+    "id": "vt",
+    "name": "Pico Mountain"
+   },
+   "no_live": "Killington/Pico's terms forbid automated reading and framing of their site. Numbers come from Ski Vermont.",
+   "roads": [
+    [
+     "Vermont",
+     "MENDON MOUNTAIN RWIS CCTV",
+     "Rt 4, Mendon Mountain"
+    ],
+    [
+     "Vermont",
+     "MENDON MOUNTAIN RWIS CCTV  WEST",
+     "Rt 4, second camera"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "okemo",
+   "name": "Okemo",
+   "state": "VT",
+   "size": "large",
+   "lat": 43.40398,
+   "lon": -72.72248,
+   "base_m": 460,
+   "top": {
+    "lat": 43.4036,
+    "lon": -72.7513,
+    "m": 1009
+   },
+   "facts": {
+    "vertical_ft": 2200,
+    "trails": 122,
+    "lifts": 20,
+    "source": "https://skivermont.com/okemo"
+   },
+   "links": {
+    "site": "https://www.okemo.com/",
+    "report": "https://www.okemo.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "map": "https://www.okemo.com/the-mountain/about-the-mountain/trail-maps.aspx",
+    "cams": "https://www.okemo.com/the-mountain/mountain-conditions/mountain-cams.aspx",
+    "tickets": "https://www.okemo.com/plan-your-trip/lift-access/tickets.aspx",
+    "road": "https://www.okemo.com/explore-the-resort/about-the-resort/getting-here.aspx"
+   },
+   "social": "https://www.facebook.com/okemomountain",
+   "uphill": {
+    "allowed": "limited",
+    "summary": "Can be limited or closed. Call the hotline for approved routes; the policy page itself could not be found.",
+    "phone": "802-228-1491 (uphill hotline)",
+    "url": "https://www.okemo.com/the-mountain/about-the-mountain/mountain-safety.aspx",
+    "via": "Read through a search engine: check it there."
+   },
+   "cams": [
+    {
+     "label": "Summit",
+     "src": "https://player.brownrice.com/embed/okemosummit"
+    },
+    {
+     "label": "Snow stake",
+     "src": "https://player.brownrice.com/embed/okemosnowstake"
+    },
+    {
+     "label": "Sugar House",
+     "src": "https://player.brownrice.com/embed/okemosugarhouse"
+    },
+    {
+     "label": "Roundhouse",
+     "src": "https://player.brownrice.com/embed/okemoroundhouse"
+    }
+   ],
+   "live": {
+    "parser": "vail",
+    "url": "https://www.okemo.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "lifts": "https://www.okemo.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Okemo"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "LUDLOW  vt-100",
+     "Rt 100, Ludlow"
+    ],
+    [
+     "Vermont",
+     "MOUNT HOLLY RWIS CCTV",
+     "Rt 103, Mount Holly"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "stratton",
+   "name": "Stratton",
+   "state": "VT",
+   "size": "large",
+   "lat": 43.11274,
+   "lon": -72.90874,
+   "base_m": 650,
+   "top": {
+    "lat": 43.09575,
+    "lon": -72.92103,
+    "m": 1182
+   },
+   "facts": {
+    "vertical_ft": 2003,
+    "trails": 99,
+    "lifts": 15,
+    "source": "https://skivermont.com/stratton"
+   },
+   "links": {
+    "site": "https://www.stratton.com/",
+    "report": "https://www.stratton.com/the-mountain/mountain-report",
+    "cams": "https://www.stratton.com/the-mountain/webcams"
+   },
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Free season-long uphill pass from Guest Services, after agreeing to the policy. Recommended only during daytime operating hours.",
+    "pass": "Free uphill pass",
+    "routes": "Designated routes on the trail map and at Guest Services",
+    "hours": "Daytime operating hours",
+    "url": "https://www.stratton.com/the-mountain/safety-and-responsibility/uphill-travel",
+    "via": "Read on skivermont.com and through a search engine: check it there."
+   },
+   "cams_note": "The site blocks automated access, so its cams were not tested or embedded.",
+   "assoc": {
+    "id": "vt",
+    "name": "Stratton"
+   },
+   "no_live": "Their site blocks automated access. Numbers come from Ski Vermont.",
+   "roads": [
+    [
+     "Vermont",
+     "WINHALL RWIS CCTV",
+     "Rt 11/30, Winhall"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "mountsnow",
+   "name": "Mount Snow",
+   "state": "VT",
+   "size": "large",
+   "lat": 42.9674,
+   "lon": -72.8954,
+   "base_m": 606,
+   "top": {
+    "lat": 42.95925,
+    "lon": -72.92276,
+    "m": 1094
+   },
+   "facts": {
+    "vertical_ft": 1700,
+    "trails": 86,
+    "lifts": 19,
+    "source": "https://skivermont.com/mount-snow-resort"
+   },
+   "links": {
+    "site": "https://www.mountsnow.com/",
+    "report": "https://www.mountsnow.com/the-mountain/mountain-conditions/weather-report.aspx",
+    "map": "https://www.mountsnow.com/the-mountain/about-the-mountain/trail-maps.aspx",
+    "cams": "https://www.mountsnow.com/the-mountain/mountain-conditions/mountain-cams.aspx",
+    "tickets": "https://www.mountsnow.com/plan-your-trip/lift-access/tickets.aspx",
+    "road": "https://www.mountsnow.com/explore-the-resort/about-the-resort/getting-here.aspx"
+   },
+   "social": "https://www.facebook.com/MountSnowVermont/",
+   "uphill": {
+    "allowed": "limited",
+    "summary": "Call the hotline first: daytime uphill may be closed. Not allowed during early-season preparation or right after the season.",
+    "routes": "As given on the hotline",
+    "hours": "As given on the hotline",
+    "dogs": "Not during operating hours; leashed otherwise",
+    "phone": "802-339-8474 (uphill hotline)",
+    "url": "https://www.mountsnow.com/the-mountain/about-the-mountain/safety/our-multi-use-mountain/uphill-access-policy.aspx"
+   },
+   "cams": [
+    {
+     "label": "Snow stake",
+     "src": "https://player.brownrice.com/embed/mountsnowsnowstake"
+    },
+    {
+     "label": "Summit",
+     "src": "https://player.brownrice.com/embed/mountsnowsummit"
+    },
+    {
+     "label": "Main base",
+     "src": "https://player.brownrice.com/embed/mountsnowbase"
+    },
+    {
+     "label": "Carinthia",
+     "src": "https://player.brownrice.com/embed/mountsnowcarinthia"
+    },
+    {
+     "label": "Somerset",
+     "src": "https://player.brownrice.com/embed/mountsnowsomerset"
+    }
+   ],
+   "live": {
+    "parser": "vail",
+    "url": "https://www.mountsnow.com/the-mountain/mountain-conditions/weather-report.aspx",
+    "lifts": "https://www.mountsnow.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Mount Snow Resort"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "SEARSBURG RWIS CCTV",
+     "Rt 9, Searsburg"
+    ],
+    [
+     "Vermont",
+     "MARLBORO RWIS CCTV",
+     "Rt 9, Hogback Mountain"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "bromley",
+   "name": "Bromley",
+   "state": "VT",
+   "size": "medium",
+   "lat": 43.21301,
+   "lon": -72.93567,
+   "base_m": 602,
+   "top": {
+    "lat": 43.22739,
+    "lon": -72.93949,
+    "m": 996
+   },
+   "facts": {
+    "vertical_ft": 1334,
+    "trails": 47,
+    "lifts": 9,
+    "source": "https://skivermont.com/bromley-mountain-resort"
+   },
+   "links": {
+    "site": "https://bromley.com/",
+    "report": "https://bromley.com/snow-report",
+    "map": "https://bromley.com/trail-map",
+    "cams": "https://bromley.com/webcams",
+    "tickets": "https://bromley.com/lift-tickets",
+    "road": "https://maps.app.goo.gl/LWtaMdCorcZJbmHu9"
+   },
+   "phone": "802-824-5522",
+   "social": "https://www.facebook.com/bromleymountain",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Skis, splitboards and snowshoes on designated routes, dawn to dusk. No boot-packing. Check the snow report for route status.",
+    "pass": "$99 uphill season pass, day ticket or Uphill New England pass; free with a Bromley season pass",
+    "routes": "Three routes, e.g. Lower Boulevard to Upper Twister, and Lower Thruway to Upper Thruway",
+    "hours": "Dawn to dusk",
+    "dogs": "No dogs on trails",
+    "url": "https://bromley.com/uphill-travel"
+   },
+   "cams": [
+    {
+     "label": "Cam 1",
+     "src": "https://manage.hdrelay.com/webPlayer/iframe/62c706d67fd92a4cfa4d6b3a"
+    },
+    {
+     "label": "Cam 2",
+     "src": "https://manage.hdrelay.com/webPlayer/iframe/62c706fe9c18934d009615cf"
+    }
+   ],
+   "live": {
+    "parser": "bromley",
+    "url": "https://bromley.com/snow-report"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Bromley Mountain Resort"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "WINHALL RWIS CCTV",
+     "Rt 11/30, Winhall"
+    ],
+    [
+     "Vermont",
+     "WINHALL RWIS CCTV WEST",
+     "Rt 11/30, second camera"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "magic",
+   "name": "Magic Mountain",
+   "state": "VT",
+   "size": "medium",
+   "lat": 43.2021,
+   "lon": -72.77179,
+   "base_m": 421,
+   "top": {
+    "lat": 43.19165,
+    "lon": -72.75888,
+    "m": 866
+   },
+   "facts": {
+    "vertical_ft": 1500,
+    "trails": 50,
+    "lifts": 5,
+    "source": "https://skivermont.com/magic-mountain"
+   },
+   "links": {
+    "site": "https://www.magicmtn.com/",
+    "report": "https://www.magicmtn.com/snow-report",
+    "map": "https://www.magicmtn.com/trail-map",
+    "cams": "https://www.youtube.com/live/1oIZzUYaA8I",
+    "tickets": "https://www.magicmtn.com/lift-ticket-info"
+   },
+   "social": "https://www.facebook.com/skimagicvt/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Free on days when lifts do not run (usually Monday to Wednesday), once the season has started. With lifts running you need a ticket, season pass holders too. Closed around 6-inch powder days.",
+    "pass": "Ticket from the window when lifts run",
+    "routes": "Wooded trail left of the Green Chair (orange markers), or the Magic Carpet side when that lacks snow",
+    "dogs": "No dogs with skiers",
+    "phone": "802-428-3301 (ski patrol)",
+    "url": "https://www.magicmtn.com/uphill-policy"
+   },
+   "cams": [
+    {
+     "label": "Base (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/1oIZzUYaA8I"
+    }
+   ],
+   "live": {
+    "parser": "magic",
+    "url": "https://www.magicmtn.com/snow-report"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Magic Mountain"
+   },
+   "no_live": "Their page carries two sets of numbers, one left from last season, so they can't be trusted automatically. Numbers come from Ski Vermont.",
+   "roads": [
+    [
+     "Vermont",
+     "WINHALL RWIS CCTV",
+     "Rt 11/30, Winhall"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "snowbowl",
+   "name": "Middlebury Snowbowl",
+   "state": "VT",
+   "size": "medium",
+   "lat": 43.92646,
+   "lon": -72.94494,
+   "base_m": 519,
+   "top": {
+    "lat": 43.92756,
+    "lon": -72.96056,
+    "m": 812
+   },
+   "facts": {
+    "vertical_ft": 1050,
+    "trails": 29,
+    "lifts": 4,
+    "source": "https://skivermont.com/middlebury-snowbowl"
+   },
+   "links": {
+    "site": "https://middleburysnowbowl.com/",
+    "report": "https://middleburysnowbowl.com/conditions/",
+    "map": "https://middleburysnowbowl.com/trail-map/",
+    "cams": "https://middleburysnowbowl.com/webcams/",
+    "tickets": "https://middleburysnowbowl.com/lift-tickets/"
+   },
+   "phone": "802-443-7669",
+   "social": "https://facebook.com/MiddleburySnowBowl/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Uphill ticket or season pass needed. Follow the signed uphill routes, single file. Patrol only during operating hours.",
+    "pass": "Uphill ticket, uphill season pass or season pass, from the ticket office",
+    "routes": "Signed routes from the base of Voter and Proctor",
+    "phone": "802-443-7613 (ski patrol)",
+    "url": "https://middleburysnowbowl.com/mountain-safety/"
+   },
+   "cams": [
+    {
+     "label": "Sheehan base (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/LksqsdTsxvg"
+    },
+    {
+     "label": "Worth Mountain chair (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/zittSTsKYNs"
+    }
+   ],
+   "assoc": {
+    "id": "vt",
+    "name": "Middlebury Snowbowl"
+   },
+   "no_live": "Their report is an app inside the page, without readable numbers. Numbers come from Ski Vermont.",
+   "roads": [
+    [
+     "Vermont",
+     "RIPTON VT-125 SNOWBOWL CCTV",
+     "Rt 125 at the Snowbowl"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "s6",
+   "name": "Saskadena Six",
+   "state": "VT",
+   "size": "small",
+   "lat": 43.6643,
+   "lon": -72.54208,
+   "base_m": 225,
+   "top": {
+    "lat": 43.66146,
+    "lon": -72.54874,
+    "m": 407
+   },
+   "facts": {
+    "vertical_ft": 650,
+    "trails": 28,
+    "lifts": 3,
+    "source": "https://skivermont.com/saskadena-six"
+   },
+   "links": {
+    "site": "https://www.saskadenasix.com/",
+    "report": "https://www.saskadenasix.com/winter/conditions",
+    "tickets": "https://www.saskadenasix.com/winter/lift-tickets-passes"
+   },
+   "phone": "802-457-6661",
+   "social": "https://www.facebook.com/saskadenasix",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Allowed on operating and non-operating days, for people who will ski or ride down. Closed until opening day.",
+    "pass": "$69 uphill season pass or the multi-mountain pass, both through Uphill New England; included with a season pass after registering there. Wear the armband",
+    "routes": "Listed with their status in the conditions report",
+    "url": "https://www.saskadenasix.com/winter/uphill-travel"
+   },
+   "cams_note": "No cams found on their site.",
+   "live": {
+    "parser": "s6",
+    "url": "https://www.saskadenasix.com/winter/conditions"
+   },
+   "assoc": {
+    "id": "vt",
+    "name": "Saskadena Six"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "QUECHEE US-4",
+     "Rt 4, Quechee"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "quechee",
+   "name": "Quechee",
+   "state": "VT",
+   "size": "small",
+   "lat": 43.6569,
+   "lon": -72.44325,
+   "base_m": 194,
+   "top": {
+    "lat": 43.66363,
+    "lon": -72.44702,
+    "m": 371
+   },
+   "facts": {
+    "vertical_ft": 650,
+    "trails": 13,
+    "lifts": 3,
+    "source": "https://skivermont.com/quechee"
+   },
+   "links": {
+    "site": "https://quecheeclub.com/web/pages/skiquechee",
+    "report": "https://quecheeclub.com/web/pages/ski-conditions-weather-station"
+   },
+   "phone": "802-295-9356",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Open to the public with an uphill ticket; included for members.",
+    "pass": "Uphill ticket, or $50 season pass",
+    "routes": "One designated route",
+    "url": "https://quecheeclub.com/web/pages/cross-country-uphill-travel"
+   },
+   "cams_note": "No cams found.",
+   "assoc": {
+    "id": "vt",
+    "name": "Quechee"
+   },
+   "roads": [
+    [
+     "Vermont",
+     "QUECHEE US-4",
+     "Rt 4, Quechee"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "cochrans",
+   "name": "Cochran's",
+   "state": "VT",
+   "size": "small",
+   "lat": 44.393,
+   "lon": -72.982,
+   "base_m": 136,
+   "facts": {
+    "source": "https://cochranskiarea.com/"
+   },
+   "links": {
+    "site": "https://cochranskiarea.com/",
+    "tickets": "https://cochranskiarea.com/tickets-passes/tickets/"
+   },
+   "phone": "802-434-2479",
+   "uphill": {
+    "allowed": "unknown",
+    "summary": "No uphill policy found on their site: ask first.",
+    "url": "https://cochranskiarea.com/"
+   },
+   "cams_note": "No cams found.",
+   "no_live": "Nothing readable is published; their front page says whether they are open.",
+   "roads": [
+    [
+     "Vermont",
+     "BOLTON RWIS CCTV",
+     "I-89, Bolton"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "neslopes",
+   "name": "Northeast Slopes",
+   "state": "VT",
+   "size": "small",
+   "lat": 44.07208,
+   "lon": -72.24991,
+   "base_m": 250,
+   "top": {
+    "lat": 44.07019,
+    "lon": -72.2551,
+    "m": 356
+   },
+   "facts": {
+    "vertical_ft": 360,
+    "trails": 12,
+    "lifts": 3,
+    "source": "https://northeastslopes.org/"
+   },
+   "links": {
+    "site": "https://northeastslopes.org/",
+    "report": "https://northeastslopes.org/",
+    "map": "https://northeastslopes.org/wp-content/uploads/2018/01/Northeast-Slopes-Trail-Map.pdf"
+   },
+   "phone": "802-439-5789",
+   "uphill": {
+    "allowed": "unknown",
+    "summary": "No uphill policy found on their site: ask first.",
+    "url": "https://northeastslopes.org/"
+   },
+   "cams_note": "No cams found.",
+   "no_live": "A volunteer hill: opening news is on their site and Facebook.",
+   "roads": [
+    [
+     "Vermont",
+     "TOPSHAM RWIS CCTV",
+     "Rt 302, Topsham"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "lyndon",
+   "name": "Lyndon Outing Club",
+   "state": "VT",
+   "size": "small",
+   "lat": 44.53335,
+   "lon": -71.98691,
+   "base_m": 257,
+   "top": {
+    "lat": 44.53352,
+    "lon": -71.98587,
+    "m": 267
+   },
+   "facts": {
+    "trails": 10,
+    "lifts": 2,
+    "source": "https://skivermont.com/lyndon-outing-club"
+   },
+   "links": {
+    "site": "https://www.skilyndon.com/",
+    "report": "https://www.skilyndon.com/skiing-and-riding/conditions/"
+   },
+   "uphill": {
+    "allowed": "unknown",
+    "summary": "No uphill policy found (they do hold an uphill event in March): ask first.",
+    "url": "https://www.skilyndon.com/"
+   },
+   "cams_note": "No cams found.",
+   "no_live": "A volunteer hill: hours are on their Instagram and Facebook.",
+   "roads": [
+    [
+     "Vermont",
+     "ST.JOHNSBURY RWIS CCTV",
+     "I-91, St. Johnsbury"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "ascutney",
+   "name": "Ascutney Outdoors",
+   "state": "VT",
+   "size": "small",
+   "lat": 43.46496,
+   "lon": -72.46855,
+   "base_m": 222,
+   "top": {
+    "lat": 43.4605,
+    "lon": -72.46094,
+    "m": 389
+   },
+   "facts": {
+    "source": "https://www.ascutneyoutdoors.org/skiing/"
+   },
+   "links": {
+    "site": "https://www.ascutneyoutdoors.org/",
+    "report": "https://www.ascutneyoutdoors.org/skiing/",
+    "cams": "https://www.ascutneyoutdoors.org/",
+    "road": "https://www.ascutneyoutdoors.org/location/"
+   },
+   "uphill": {
+    "allowed": "yes",
+    "summary": "The old ski area above the T-bar is public land for backcountry skiing, reached by a skin track from the Outdoors Center. Not groomed, maintained or patrolled, with old ski area remains under the snow.",
+    "routes": "Skin track from the Outdoors Center, or the West Windsor Town Forest trailhead",
+    "url": "https://www.ascutneyoutdoors.org/backcountry/"
+   },
+   "cams_page": "https://www.ascutneyoutdoors.org/",
+   "cams_note": "They link a weather cam from their front page.",
+   "no_live": "A volunteer hill that depends on natural snow: status is on their front page.",
+   "roads": [
+    [
+     "Vermont",
+     "WEATHERSFIELD RWIS CCTV",
+     "I-91, Weathersfield"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "brattleboro",
+   "name": "Brattleboro Ski Hill",
+   "state": "VT",
+   "size": "small",
+   "lat": 42.84821,
+   "lon": -72.5858,
+   "base_m": 130,
+   "top": {
+    "lat": 42.84498,
+    "lon": -72.58608,
+    "m": 178
+   },
+   "facts": {
+    "lifts": 1,
+    "source": "https://skivermont.com/brattleboro-ski-hill"
+   },
+   "links": {
+    "site": "https://www.facebook.com/BrattSkiHill"
+   },
+   "uphill": {
+    "allowed": "unknown",
+    "summary": "No uphill policy found: ask first.",
+    "url": "https://www.facebook.com/BrattSkiHill"
+   },
+   "cams_note": "No cams found.",
+   "no_live": "News is on their Facebook page only.",
+   "roads": [
+    [
+     "Vermont",
+     "BRATTLEBORO BRIDGE RWIS CCTV",
+     "I-91, Brattleboro"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "hardack",
+   "name": "Hard'Ack",
+   "state": "VT",
+   "size": "small",
+   "lat": 44.81534,
+   "lon": -73.06721,
+   "base_m": 189,
+   "top": {
+    "lat": 44.81624,
+    "lon": -73.06979,
+    "m": 236
+   },
+   "facts": {
+    "source": null
+   },
+   "cams_note": "No cams found.",
+   "no_live": "No working official site was found (hardack.org now shows unrelated content, so it is not linked). Whether it runs this winter is unconfirmed.",
+   "roads": [
+    [
+     "Vermont",
+     "GEORGIA RWIS CCTV",
+     "I-89, Georgia"
+    ]
+   ],
+   "note": "A town rope tow in St. Albans.",
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "bellowsfalls",
+   "name": "Bellows Falls Ski Tow",
+   "state": "VT",
+   "size": "small",
+   "lat": 43.12953,
+   "lon": -72.45355,
+   "base_m": 129,
+   "top": {
+    "lat": 43.12774,
+    "lon": -72.45596,
+    "m": 212
+   },
+   "facts": {
+    "source": null
+   },
+   "cams_note": "No cams found.",
+   "no_live": "Run by the town of Rockingham when there is enough natural snow. No official page could be read. Whether it runs this winter is unconfirmed.",
+   "roads": [
+    [
+     "Vermont",
+     "ROCKINGHAM I-91 South",
+     "I-91, Rockingham"
+    ]
+   ],
+   "note": "A town rope tow.",
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "cannon",
+   "name": "Cannon",
+   "state": "NH",
+   "size": "large",
+   "lat": 44.17918,
+   "lon": -71.71169,
+   "base_m": 573,
+   "top": {
+    "lat": 44.15774,
+    "lon": -71.69919,
+    "m": 1228
+   },
+   "facts": {
+    "vertical_ft": 2180,
+    "trails": 98,
+    "lifts": 9,
+    "source": "https://www.skinh.com/resorts/cannon-mountain"
+   },
+   "links": {
+    "site": "https://www.cannonmt.com/",
+    "report": "https://www.cannonmt.com/mountain-report",
+    "cams": "https://www.cannonmt.com/webcam",
+    "tickets": "https://estore.cannonmt.com/",
+    "road": "https://www.cannonmt.com/directions"
+   },
+   "phone": "603-823-7722",
+   "social": "https://www.facebook.com/CannonMountain/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Skins only, only while lifts run, on the one route, and only when the report says it is open. Night skinning is strictly prohibited.",
+    "pass": "Season pass or uphill season pass, with an armband from Guest Services",
+    "routes": "Lower, Middle and Upper Ravine",
+    "hours": "9 am–4 pm (from 8:30 am on weekends and holidays); last trip up 3 pm",
+    "url": "https://www.cannonmt.com/policies"
+   },
+   "cams": [
+    {
+     "label": "Summit, 4,080 ft",
+     "src": "https://g1.ipcamlive.com/player/player.php?alias=6894a26492e8d"
+    },
+    {
+     "label": "Cannon from the observatory network (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/Al8DjPO4gbU",
+     "page": "https://mountwashington.org/weather-cams/cannon-mountain-weather-cam/",
+     "by": "Mount Washington Observatory"
+    }
+   ],
+   "live": {
+    "parser": "cannon",
+    "url": "https://www.cannonmt.com/mountain-report"
+   },
+   "assoc": {
+    "id": "nh",
+    "name": "Cannon Mountain"
+   },
+   "roads": [
+    [
+     "NewHampshire",
+     "93 S 108.2 CCTV AX 1",
+     "I-93, Franconia Notch south"
+    ],
+    [
+     "NewHampshire",
+     "93 S 117.6 CCTV AX 1",
+     "I-93, mile 117.6"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "brettonwoods",
+   "name": "Bretton Woods",
+   "state": "NH",
+   "size": "large",
+   "lat": 44.25935,
+   "lon": -71.46006,
+   "base_m": 488,
+   "top": {
+    "lat": 44.24333,
+    "lon": -71.47062,
+    "m": 906
+   },
+   "facts": {
+    "vertical_ft": 1500,
+    "trails": 103,
+    "lifts": 8,
+    "source": "https://www.skinh.com/resorts/bretton-woods"
+   },
+   "links": {
+    "site": "https://www.brettonwoods.com/",
+    "report": "https://www.brettonwoods.com/snow-trail-report/",
+    "map": "https://www.brettonwoods.com/plan-visit/maps/",
+    "cams": "https://www.brettonwoods.com/live-cam-forecast/",
+    "tickets": "https://store.brettonwoods.com/s/tickets"
+   },
+   "phone": "603-278-3320",
+   "social": "https://www.facebook.com/brettonwoodsnh/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "During normal operating hours only, with an uphill ticket. Last trip up one hour before lifts close.",
+    "pass": "Uphill access ticket",
+    "routes": "Looker's right of Ridge View and Outer Bounds",
+    "hours": "Operating hours; last start 1 h before lifts close",
+    "phone": "603-278-3320",
+    "url": "https://www.skinh.com/activities/uphill-travel",
+    "via": "From Ski NH's summary of the resort's rules."
+   },
+   "cams": [
+    {
+     "label": "Base lodge",
+     "src": "https://share.earthcam.net/public/tJ90CoLmq7TzrY396Yd88MlGBqOqJTN_pjTjufj7dk4/base_lodge"
+    },
+    {
+     "label": "Mount Washington view",
+     "src": "https://share.earthcam.net/public/tJ90CoLmq7TzrY396Yd88OU2Ku2wsJIhhIYM-honxgs/bretton_woods"
+    },
+    {
+     "label": "Ski area from the hotel (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/kI754xml6aM",
+     "page": "https://mountwashington.org/weather-cams/view-from-bretton-woods/",
+     "by": "Mount Washington Observatory"
+    }
+   ],
+   "live": {
+    "parser": "brettonwoods",
+    "url": "https://www.brettonwoods.com/snow-trail-report/"
+   },
+   "assoc": {
+    "id": "nh",
+    "name": "Bretton Woods"
+   },
+   "roads": [
+    [
+     "NewHampshire",
+     "115 S 4.0 CCTV AX 1",
+     "Rt 115, Jefferson"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "wildcat",
+   "name": "Wildcat",
+   "state": "NH",
+   "size": "medium",
+   "lat": 44.26441,
+   "lon": -71.23673,
+   "base_m": 591,
+   "top": {
+    "lat": 44.24938,
+    "lon": -71.22487,
+    "m": 1204
+   },
+   "facts": {
+    "vertical_ft": 2112,
+    "trails": 48,
+    "lifts": 5,
+    "source": "https://www.skinh.com/resorts/wildcat-mountain"
+   },
+   "links": {
+    "site": "https://www.skiwildcat.com/",
+    "report": "https://www.skiwildcat.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "map": "https://www.skiwildcat.com/the-mountain/about-the-mountain/trail-map.aspx",
+    "cams": "https://www.skiwildcat.com/the-mountain/mountain-conditions/mountain-cams.aspx",
+    "tickets": "https://www.skiwildcat.com/plan-your-trip/lift-access/tickets.aspx",
+    "road": "https://www.skiwildcat.com/explore-the-resort/about-the-resort/getting-here.aspx"
+   },
+   "social": "https://www.facebook.com/WildcatMountain/",
+   "uphill": {
+    "allowed": "limited",
+    "summary": "Past policy: one route, before and after operating hours only. This season's policy page could not be found, so check with them first.",
+    "routes": "Stray Cat, Middle Polecat, Catnap, Upper Polecat (2022 trail map)",
+    "hours": "Past seasons: before 8:30 am and after 4 pm",
+    "url": "https://www.skiwildcat.com/",
+    "via": "From older documents through a search engine: not confirmed for this season.",
+    "season": "2021–2025"
+   },
+   "cams": [
+    {
+     "label": "Snow stake",
+     "src": "https://player.brownrice.com/embed/wildcat3"
+    },
+    {
+     "label": "Base area",
+     "src": "https://player.brownrice.com/embed/wildcat2"
+    },
+    {
+     "label": "Base lodge",
+     "src": "https://player.brownrice.com/embed/wildcat1"
+    },
+    {
+     "label": "Wildcat from the observatory network",
+     "kind": "link",
+     "src": "https://mountwashington.org/weather-cams/wildcat-weather-camera/",
+     "by": "Mount Washington Observatory"
+    }
+   ],
+   "live": {
+    "parser": "vail",
+    "url": "https://www.skiwildcat.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "lifts": "https://www.skiwildcat.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx"
+   },
+   "assoc": {
+    "id": "nh",
+    "name": "Wildcat Mountain"
+   },
+   "roads": [
+    [
+     "NewHampshire",
+     "NH 16 N 109.6 - US 2 CCTV AX 1 Gorham",
+     "Rt 16, Gorham"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "attitash",
+   "name": "Attitash",
+   "state": "NH",
+   "size": "large",
+   "lat": 44.08224,
+   "lon": -71.23295,
+   "base_m": 189,
+   "top": {
+    "lat": 44.0687,
+    "lon": -71.21968,
+    "m": 692
+   },
+   "facts": {
+    "vertical_ft": 1750,
+    "trails": 76,
+    "lifts": 8,
+    "source": "https://www.skinh.com/resorts/attitash-mountain-resort"
+   },
+   "links": {
+    "site": "https://www.attitash.com/",
+    "report": "https://www.attitash.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "map": "https://www.attitash.com/the-mountain/about-the-mountain/trail-map.aspx",
+    "cams": "https://www.attitash.com/the-mountain/mountain-conditions/mountain-cams.aspx",
+    "tickets": "https://www.attitash.com/plan-your-trip/lift-access/tickets.aspx",
+    "road": "https://www.attitash.com/explore-the-resort/about-the-resort/getting-here.aspx"
+   },
+   "social": "https://www.facebook.com/AttitashMountain",
+   "uphill": {
+    "allowed": "limited",
+    "summary": "Their page still shows last spring's notice. Uphill route is also the way down; everything else is closed outside operating hours. Winching every night. Call their uphill line first.",
+    "dogs": "No pets",
+    "url": "https://www.attitash.com/the-mountain/more-options/uphill-access-policy.aspx",
+    "season": "page not updated for this winter"
+   },
+   "cams": [
+    {
+     "label": "Snow stake",
+     "src": "https://player.brownrice.com/embed/attitash4"
+    },
+    {
+     "label": "Attitash base",
+     "src": "https://player.brownrice.com/embed/attitash3"
+    },
+    {
+     "label": "Bear Peak base",
+     "src": "https://player.brownrice.com/embed/attitash1"
+    }
+   ],
+   "live": {
+    "parser": "vail",
+    "url": "https://www.attitash.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx",
+    "lifts": "https://www.attitash.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx"
+   },
+   "assoc": {
+    "id": "nh",
+    "name": "Attitash Mountain"
+   },
+   "roads": [
+    [
+     "NewHampshire",
+     "16 NH 302 Barnes Rd CCTV AX 1",
+     "Rt 16/302, North Conway"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "loon",
+   "name": "Loon",
+   "state": "NH",
+   "size": "large",
+   "lat": 44.05652,
+   "lon": -71.62974,
+   "base_m": 298,
+   "top": {
+    "lat": 44.03505,
+    "lon": -71.61992,
+    "m": 924
+   },
+   "facts": {
+    "vertical_ft": 2190,
+    "trails": 73,
+    "lifts": 13,
+    "source": "https://www.skinh.com/resorts/loon-mountain-resort"
+   },
+   "links": {
+    "site": "https://www.loonmtn.com/",
+    "report": "https://www.loonmtn.com/mountain-report",
+    "cams": "https://www.loonmtn.com/mountain-report",
+    "tickets": "https://www.loonmtn.com/lift-tickets"
+   },
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Designated routes only, with a ticket or pass; routes close when their trails are closed in the report. Coming down before opening, use the route you climbed. Allow 60+ minutes.",
+    "pass": "Uphill pass, lift ticket, or a valid Loon, New England or Ikon pass. Recent wording says the new uphill pass covers weekdays only and there are no single-day uphill tickets",
+    "routes": "Designated routes to Loon Peak and South Peak",
+    "url": "https://www.loonmtn.com/policies/uphill-access",
+    "via": "From Ski NH's summary and a search engine; they differ on tickets, so check it there."
+   },
+   "cams_note": "Boyne's terms forbid framing, so the cams are linked only.",
+   "assoc": {
+    "id": "nh",
+    "name": "Loon Mountain Resort"
+   },
+   "no_live": "Boyne's terms forbid automated reading of their site. Numbers come from Ski NH.",
+   "roads": [
+    [
+     "NewHampshire",
+     "93 M 102.6 CCTV AX 1",
+     "I-93, Lincoln"
+    ],
+    [
+     "NewHampshire",
+     "93 N 99.6 CCTV AX 3",
+     "I-93, mile 99.6"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "waterville",
+   "name": "Waterville Valley",
+   "state": "NH",
+   "size": "large",
+   "lat": 43.96537,
+   "lon": -71.52879,
+   "base_m": 576,
+   "top": {
+    "lat": 43.95937,
+    "lon": -71.55577,
+    "m": 1173
+   },
+   "facts": {
+    "vertical_ft": 2020,
+    "trails": 62,
+    "lifts": 10,
+    "source": "https://www.skinh.com/resorts/waterville-valley-resort"
+   },
+   "links": {
+    "site": "https://www.waterville.com/",
+    "report": "https://www.waterville.com/snow-report-maps",
+    "cams": "https://www.waterville.com/cams",
+    "road": "https://www.waterville.com/hours-of-operation"
+   },
+   "phone": "1-800-468-2553",
+   "social": "https://www.facebook.com/wvresort/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Pass and liability release needed, reflective armband on the way up. Before opening, come down the way you went up. Everyone down by 4 pm.",
+    "pass": "Uphill New England pass (Waterville or multi-mountain)",
+    "routes": "Valley Run to Out of Sight or Oblivion; Main Street, Ruthie's Run, Tree Line; Valley Run to Chandlers Way. Tecumseh Trail is free to climb",
+    "hours": "First route 7 am–3:30 pm; others from 9 am (8 am weekends) to 3:30 pm",
+    "url": "https://www.waterville.com/uphill",
+    "season": "2025/26 page"
+   },
+   "cams_note": "Their cam page has no player that could be read or tested.",
+   "assoc": {
+    "id": "nh",
+    "name": "Waterville Valley Resort"
+   },
+   "no_live": "Their own report is built in the browser without readable numbers. Numbers come from Ski NH.",
+   "roads": [
+    [
+     "NewHampshire",
+     "93 M 95.9 CCTV AX 3",
+     "I-93, Woodstock"
+    ],
+    [
+     "NewHampshire",
+     "93 NN 86.8 CCTV AX 3",
+     "I-93, mile 86.8"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "black",
+   "name": "Black Mountain",
+   "state": "NH",
+   "size": "medium",
+   "lat": 44.16582,
+   "lon": -71.16657,
+   "base_m": 376,
+   "top": {
+    "lat": 44.17743,
+    "lon": -71.16878,
+    "m": 684
+   },
+   "facts": {
+    "vertical_ft": 1100,
+    "trails": 61,
+    "lifts": 5,
+    "source": "https://www.blackmt.com/the-mountain"
+   },
+   "links": {
+    "site": "https://www.blackmt.com/",
+    "report": "https://www.blackmt.com/conditions",
+    "map": "https://www.blackmt.com/trail-map",
+    "tickets": "https://www.blackmt.com/tickets"
+   },
+   "social": "https://www.facebook.com/BlackMtnNH/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Day ticket or season pass, scanned at the East Bowl Triple before climbing. Closed whenever there is snowmaking or grooming. Skin party on Friday nights.",
+    "pass": "Day ticket, season pass or uphill season pass",
+    "routes": "Juniper to Sugarbush for the Alpine Cabin; Upper Black Beauty for the summit (lime green markers)",
+    "hours": "9 am–4 pm; Fridays also 5:30–8 pm",
+    "dogs": "No dogs",
+    "url": "https://www.blackmt.com/uphill-policy"
+   },
+   "cams_note": "No cams found on their site.",
+   "live": {
+    "parser": "black",
+    "url": "https://www.blackmt.com/conditions"
+   },
+   "roads": [
+    [
+     "NewHampshire",
+     "16 NH 302 Barnes Rd CCTV AX 1",
+     "Rt 16/302, North Conway"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "cranmore",
+   "name": "Cranmore",
+   "state": "NH",
+   "size": "medium",
+   "lat": 44.05554,
+   "lon": -71.11007,
+   "base_m": 166,
+   "top": {
+    "lat": 44.05782,
+    "lon": -71.09257,
+    "m": 511
+   },
+   "facts": {
+    "vertical_ft": 1200,
+    "trails": 60,
+    "lifts": 7,
+    "source": "https://www.skinh.com/resorts/cranmore-mountain-resort"
+   },
+   "links": {
+    "site": "https://cranmore.com/",
+    "report": "https://cranmore.com/snow-report",
+    "map": "https://cranmore.com/trail-map",
+    "cams": "https://cranmore.com/cams",
+    "tickets": "https://cranmore.com/tickets"
+   },
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Designated routes in designated hours, with an uphill ticket or pass.",
+    "pass": "Uphill day ticket, uphill season pass or Uphill New England pass",
+    "url": "https://cranmore.com/uphill-travel",
+    "via": "From Ski NH's summary of the resort's rules."
+   },
+   "cams": [
+    {
+     "label": "Meister hut, summit (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/j80QDMVrWXQ",
+     "page": "https://mountwashington.org/weather-cams/cranmore-mountain-mesiter-cam/",
+     "by": "Mount Washington Observatory"
+    }
+   ],
+   "cams_note": "Cranmore's own cams are linked only; the one here is run by the Mount Washington Observatory.",
+   "assoc": {
+    "id": "nh",
+    "name": "Cranmore Mountain Resort"
+   },
+   "no_live": "Cranmore's terms forbid automated reading of their site. Numbers come from Ski NH.",
+   "roads": [
+    [
+     "NewHampshire",
+     "16 NH 302 Barnes Rd CCTV AX 1",
+     "Rt 16/302, North Conway"
+    ],
+    [
+     "NewHampshire",
+     "16 NH 302 Eastman CCTV AX 1",
+     "Rt 16/302, Eastman"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "dartmouth",
+   "name": "Dartmouth Skiway",
+   "state": "NH",
+   "size": "small",
+   "lat": 43.78995,
+   "lon": -72.0997,
+   "base_m": 281,
+   "top": {
+    "lat": 43.77839,
+    "lon": -72.1049,
+    "m": 578
+   },
+   "facts": {
+    "vertical_ft": 968,
+    "trails": 30,
+    "lifts": 4,
+    "source": "https://www.skinh.com/resorts/dartmouth-skiway"
+   },
+   "links": {
+    "site": "https://dartmouthskiway.com/",
+    "report": "https://dartmouthskiway.com/mountain-2/",
+    "tickets": "https://dartmouthskiway.com/tickets/"
+   },
+   "social": "https://www.facebook.com/DartmouthSkiway/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Allowed in and outside operating hours with a pass and signed release, on designated routes or open runs. Stay away from grooming and snowmaking.",
+    "pass": "Uphill season pass, daily uphill ticket or Uphill New England pass",
+    "routes": "Designated routes or open runs during operating hours",
+    "hours": "Any time, but only open terrain 9 am–4 pm",
+    "dogs": "No dogs",
+    "url": "https://dartmouthskiway.com/uphill/"
+   },
+   "cams_note": "No cams found.",
+   "assoc": {
+    "id": "nh",
+    "name": "Dartmouth Skiway"
+   },
+   "no_live": "Their report is an app inside the page, without readable numbers. Numbers come from Ski NH.",
+   "roads": [
+    [
+     "Vermont",
+     "THETFORD RWIS CCTV",
+     "I-91, Thetford"
+    ]
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "whiteface",
+   "name": "Whiteface",
+   "state": "NY",
+   "size": "large",
+   "lat": 44.35322,
+   "lon": -73.86125,
+   "base_m": 367,
+   "top": {
+    "lat": 44.36445,
+    "lon": -73.89945,
+    "m": 1326
+   },
+   "facts": {
+    "vertical_ft": 3166,
+    "trails": 94,
+    "source": "https://whiteface.com/?p=11436"
+   },
+   "links": {
+    "site": "https://whiteface.com/"
+   },
+   "uphill": {
+    "allowed": "limited",
+    "summary": "Early mornings only, with a pass; check in with ski patrol first. No uphill travel while the ski area is open. The route is chosen each morning.",
+    "pass": "Uphill pass ($129; $59 for season pass holders) or uphill day ticket",
+    "routes": "One of five lettered routes, set daily",
+    "hours": "6:00–8:30 am on program days",
+    "url": "https://whiteface.com/?p=2942",
+    "via": "Read through a search engine: check it there.",
+    "season": "2025/26; this winter not confirmed"
+   },
+   "cams_note": "Their site blocks automated visitors, so nothing there could be tested.",
+   "no_live": "Their site blocks automated visitors. Open it to see the report.",
+   "road_note": "New York road cams are not in the New England 511 data.",
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "sutton",
+   "name": "Mont Sutton",
+   "state": "QC",
+   "size": "large",
+   "lat": 45.10494,
+   "lon": -72.56497,
+   "base_m": 399,
+   "top": {
+    "lat": 45.0855,
+    "lon": -72.5489,
+    "m": 847
+   },
+   "facts": {
+    "vertical_ft": 1509,
+    "trails": 60,
+    "lifts": 7,
+    "source": "https://montsutton.com/en/technical-sheet/"
+   },
+   "links": {
+    "site": "https://montsutton.com/en/",
+    "report": "https://montsutton.com/en/conditions/",
+    "map": "https://montsutton.com/wp-content/uploads/2026/12/CartePistes_Web_2027.jpg",
+    "cams": "https://montsutton.com/en/conditions/",
+    "tickets": "https://montsutton.com/en/subscription/lift-tickets/"
+   },
+   "social": "https://www.facebook.com/montsutton",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Alpine touring trails up; marked open runs down. Outside lift hours only the designated zones. Not when the mountain is closed for the season.",
+    "pass": "Touring ticket, or a season pass",
+    "routes": "Touring trails on their map; separate day and night zones",
+    "hours": "8:30 am–4:30 pm; designated zones also 7–8:30 am and 4:30–8 pm, out by 8 pm",
+    "url": "https://montsutton.com/en/activities/alpine-touring/"
+   },
+   "cams": [
+    {
+     "label": "400 m altitude",
+     "src": "https://seebooks.montsutton.com/netcam/netcam.jpg",
+     "kind": "image"
+    }
+   ],
+   "cams_note": "Their second cam (840 m, on YouTube) was offline when checked.",
+   "live": {
+    "parser": "sutton",
+    "url": "https://montsutton.com/en/conditions/"
+   },
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "owlshead",
+   "name": "Owl's Head",
+   "state": "QC",
+   "size": "medium",
+   "lat": 45.08049,
+   "lon": -72.28946,
+   "base_m": 241,
+   "top": {
+    "lat": 45.06337,
+    "lon": -72.29793,
+    "m": 711
+   },
+   "facts": {
+    "trails": 53,
+    "lifts": 6,
+    "source": "https://owlshead.com/en/ski-conditions/"
+   },
+   "links": {
+    "site": "https://owlshead.com/en/",
+    "report": "https://owlshead.com/en/ski-conditions/",
+    "map": "https://owlshead.com/wp-content/uploads/2026/12/Carte-hiver2027_OH_v13-scaled.png",
+    "cams": "https://owlshead.com/en/webcams/",
+    "tickets": "https://owlshead.com/en/ski-rates-2/",
+    "road": "https://owlshead.com/en/contact-information/"
+   },
+   "social": "https://www.facebook.com/owlsheadresort/",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Official climbing trails during lift hours, designated zones before and after. Nobody on the hill 8:00–8:30 am or 8 pm–6 am. No crampons or snowshoes.",
+    "pass": "Alpine touring day ticket or season pass",
+    "routes": "Trails on their touring map",
+    "hours": "8:30 am–4 pm; designated zones also 6–8 am and 4:30–8 pm",
+    "dogs": "No dogs",
+    "url": "https://owlshead.com/en/alpine-touring/"
+   },
+   "cams": [
+    {
+     "label": "Summit",
+     "src": "https://g3.ipcamlive.com/player/player.php?alias=summit"
+    },
+    {
+     "label": "Base chalet",
+     "src": "https://g1.ipcamlive.com/player/player.php?alias=chaletoutside"
+    }
+   ],
+   "live": {
+    "parser": "owlshead",
+    "url": "https://owlshead.com/en/ski-conditions/"
+   },
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "orford",
+   "name": "Mont-Orford",
+   "state": "QC",
+   "size": "large",
+   "lat": 45.311,
+   "lon": -72.21005,
+   "base_m": 321,
+   "top": {
+    "lat": 45.31277,
+    "lon": -72.23975,
+    "m": 834
+   },
+   "facts": {
+    "vertical_ft": 1933,
+    "trails": 43,
+    "lifts": 7,
+    "source": "https://montorford.com/fr-ca/hiver/fiche-technique/"
+   },
+   "links": {
+    "site": "https://montorford.com/en-ca/home",
+    "report": "https://montorford.com/en-ca/winter/conditions-ski/",
+    "map": "https://montorford.com/en-ca/winter/maps-of-the-mountain/",
+    "cams": "https://montorford.com/en-ca/winter/services/cameras/",
+    "tickets": "https://montorford.com/en-ca/winter/alpine-skiing/daily-tickets-alpine-skiing/"
+   },
+   "social": "https://www.facebook.com/montorford",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Wooded climbing trails and zones; outside lift hours only designated runs down, never black runs or terrain parks. White light in front and red behind in the dark.",
+    "pass": "Uphill day ticket or season pass",
+    "routes": "Trails and zones on their map",
+    "hours": "6 am–10 pm; last climb 9 pm",
+    "url": "https://montorford.com/en-ca/winter/season-pass-uphill-skiing/"
+   },
+   "cams": [
+    {
+     "label": "Base",
+     "src": "https://g1.ipcamlive.com/player/player.php?alias=69247706b6ce0"
+    }
+   ],
+   "live": {
+    "parser": "orford",
+    "url": "https://montorford.com/en-ca/winter/conditions-ski/"
+   },
+   "checked": "2026-12-16"
+  },
+  {
+   "id": "bromont",
+   "name": "Bromont",
+   "state": "QC",
+   "size": "large",
+   "lat": 45.30258,
+   "lon": -72.63724,
+   "base_m": 186,
+   "top": {
+    "lat": 45.28951,
+    "lon": -72.63766,
+    "m": 541
+   },
+   "facts": {
+    "trails": 122,
+    "lifts": 11,
+    "source": "https://www.bromontmontagne.com/en/discover-the-mountain/"
+   },
+   "links": {
+    "site": "https://www.bromontmontagne.com/en/",
+    "report": "https://www.bromontmontagne.com/en/detailed-conditions/",
+    "map": "https://www.bromontmontagne.com/en/maps-of-the-mountain/",
+    "cams": "https://www.bromontmontagne.com/en/webcams/",
+    "tickets": "https://www.bromontmontagne.com/en/ski-tickets/",
+    "road": "https://www.bromontmontagne.com/en/parking-and-shuttle/"
+   },
+   "social": "https://www.facebook.com/Bromontmontagnedexperiences",
+   "uphill": {
+    "allowed": "yes",
+    "summary": "Access ticket needed, also for season pass holders. Climb only in marked corridors; never descend the climbing trails.",
+    "pass": "Alpine touring ticket or season pass",
+    "routes": "Marked corridors on each side of the mountain",
+    "hours": "From 1 h before that side opens to 1 h before it closes; sunrise to sunset when it is closed",
+    "phone": "1-866-276-6668, option 5 (patrol)",
+    "url": "https://www.bromontmontagne.com/en/alpine-touring/",
+    "season": "2026/27"
+   },
+   "cams_note": "Their pictures update every ten minutes on their own page.",
+   "live": {
+    "parser": "bromont",
+    "url": "https://www.bromontmontagne.com/en/detailed-conditions/"
+   },
+   "checked": "2026-12-16"
+  }
+ ],
+ "summit_cams": {
+  "name": "Mount Washington",
+  "page": "https://mountwashington.org/webcams/",
+  "cams": [
+   {
+    "label": "Observation deck (YouTube)",
+    "src": "https://www.youtube-nocookie.com/embed/XLP41GH-amE",
+    "page": "https://mountwashington.org/weather-cams/observation-deck-weather-camera/",
+    "by": "Mount Washington Observatory"
+   },
+   {
+    "label": "Tower (YouTube)",
+    "src": "https://www.youtube-nocookie.com/embed/WBif_Ysrjw8",
+    "page": "https://mountwashington.org/weather-cams/tower-weather-camera/",
+    "by": "Mount Washington Observatory"
+   },
+   {
+    "label": "North view",
+    "src": "https://g1.ipcamlive.com/player/player.php?alias=665f45bb4d20f",
+    "page": "https://mountwashington.org/weather-cams/north-view/",
+    "by": "Mount Washington Observatory"
+   },
+   {
+    "label": "West view",
+    "kind": "link",
+    "src": "https://mountwashington.org/weather-cams/west-view/",
+    "by": "Mount Washington Observatory"
+   },
+   {
+    "label": "Cog railway, Waumbek station",
+    "kind": "link",
+    "src": "https://mountwashington.org/weather-cams/waumbek-station-cam/",
+    "by": "Mount Washington Observatory"
+   },
+   {
+    "label": "Cog railway, up the tracks",
+    "kind": "link",
+    "src": "https://mountwashington.org/weather-cams/cog-waumbek-station-upthetracks/",
+    "by": "Mount Washington Observatory"
+   }
+  ]
+ }
+}

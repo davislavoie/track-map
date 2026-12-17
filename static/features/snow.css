@@ -1,0 +1,52 @@
+.snow { --snow: var(--c-ride); --rain: var(--c-hike); --temp: var(--c-run); --wind: var(--text-2); font-size: 14px; line-height: 1.45; }
+.snow h2 { font-size: 18px; margin: 22px 0 6px; }
+.snow h2:first-child { margin-top: 0; }
+.snow small, .snow .note { color: var(--text-2); font-size: 12px; }
+.snow p + p { margin-top: 6px; }
+.snow a { color: var(--accent); }
+.snow .num { font-variant-numeric: tabular-nums; }
+.snow-cover { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.snow-cover b { display: block; font-size: 16px; margin-bottom: 2px; }
+.snow-alert, .snow-card { border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; }
+.snow-alert { border-left: 4px solid #d28e05; }
+.snow-alert.severe { border-left-color: #ec4647; }
+.snow-alert summary, .snow-card summary { cursor: pointer; padding: 10px 12px; list-style: none; }
+.snow-alert summary::-webkit-details-marker, .snow-card summary::-webkit-details-marker { display: none; }
+.snow-alert pre { white-space: pre-wrap; font: inherit; font-size: 13px; padding: 0 12px 10px; margin: 0; }
+.snow-card summary { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.snow-card summary > small { grid-column: 1 / 3; }
+.snow-card summary::after { content: none; }
+.snow-card .body { padding: 0 12px 12px; }
+.snow-card .depth { font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+.snow table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.snow th { text-align: right; font-weight: 500; color: var(--text-2); font-size: 12px; padding: 4px 0 4px 6px; border-bottom: 1px solid var(--line); }
+.snow td { text-align: right; padding: 5px 0 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.snow th:first-child, .snow td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+.snow tr.future td:first-child { color: var(--text-2); }
+.snow tr:last-child td { border-bottom: 0; }
+.snow .scroll { overflow-x: auto; }
+.snow .danger { display: inline-block; border-radius: 6px; padding: 2px 8px; font-weight: 650; font-size: 13px; }
+.snow .action { margin-top: 8px; width: 100%; }
+.snow details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 6px 0; }
+.snow-report { border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.snow-report .top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.snow-report h2 { margin: 0; }
+.snow-report .close { border: 0; background: none; font-size: 18px; color: var(--text-2); padding: 0 4px; }
+.snow-chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; margin-top: 8px; }
+.snow-chart svg { display: block; width: 100%; }
+.snow-chart text { fill: var(--text-2); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.snow-chart text.title { fill: var(--text); font-size: 12px; font-weight: 600; }
+.snow-chart .grid { stroke: var(--line); }
+.snow-chart .future { fill: var(--text-2); opacity: .07; }
+.snow-chart .cross, .snow-chart .now { stroke: var(--text-2); }
+.snow-chart .now { stroke-dasharray: 3 3; }
+.snow-chart .tip { top: auto; bottom: 100%; white-space: normal; width: 176px; z-index: 3; }
+.snow-scale { display: flex; margin-top: 4px; }
+.snow-scale span { flex: 1; min-width: 17px; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.snow-scale i { display: block; height: 9px; }
+.snow-old { color: #c2410c; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .snow-old { color: #f59e5b; } }
+.layer-controls select { width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px 8px; }
+.snow-radar { display: flex; align-items: center; gap: 8px; }
+.snow-radar button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 10px; min-width: 62px; }
+.snow-radar output { font-variant-numeric: tabular-nums; white-space: nowrap; }

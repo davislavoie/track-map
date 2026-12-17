@@ -1,0 +1,510 @@
+"""Snow: depth, snowfall, wind and radar layers, a report for any spot, and conditions on the main mountains.
+
+  GET /api/snow/layers                      layers with valid times, colour scales and the largest value in the region
+  GET /api/snow/layer/{id}.png?units=       one layer as a picture (place it with "corners" from /layers)
+  GET /api/snow/wind/{id}                   wind arrows (GeoJSON points) for a wind layer
+  GET /api/snow/radar, /radar/{t}.png       the last two hours: green rain, blue snow
+  GET /api/snow/stations                    measured depth and daily snowfall, last 10 days
+  GET /api/snow/point?lat&lon&elev          history, forecast and snowpack analysis for a spot
+  GET /api/snow/ski                         mountains, stake, storm outlook, warnings, avalanche forecast
+  GET /api/snow/status                      age and errors of every source
+
+For other features: fields(), fields_grid(), field_info() and transport_wind(s)(). Sources: _snow_grids, _snow_point, _snow_obs.
+"""
+from __future__ import annotations
+
+import asyncio
+import io
+import logging
+import math
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import requests
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse, Response
+from PIL import Image
+
+from .. import fetch
+from . import _snow_grids as grids
+from . import _snow_obs as obs
+from . import _snow_point as point
+
+log = logging.getLogger("track-map")
+router = APIRouter(prefix="/snow")
+IN = 2.54
+
+# ------------------------------------------------------------ layers and their colours
+# Binned scales: light to dark, one direction of lightness, so more snow always looks heavier. Steps are chosen per unit.
+BLUES = ["#d3e6fb", "#a9cdf6", "#7db1ee", "#5292e2", "#2f72cc", "#2453a8", "#3d3a97", "#572b85", "#641c69", "#4a0f45", "#2c0829"]
+WINDS = ["#fde7c8", "#fbcb95", "#f5a65f", "#e67d39", "#cb5526", "#a1341f", "#74201f", "#4a1420"]
+FALL = {"imperial": [.1, 1, 2, 4, 6, 8, 12, 18, 24, 36], "metric": [.25, 2, 5, 10, 15, 20, 30, 45, 60, 90]}
+SCALES = {
+    "fall": FALL,
+    "season": {"imperial": [1, 6, 12, 24, 48, 72, 100, 150, 200, 300], "metric": [2, 15, 30, 60, 120, 180, 250, 380, 500, 750]},
+    "depth": {"imperial": [1, 3, 6, 12, 18, 24, 36, 48, 72, 100], "metric": [2, 8, 15, 30, 45, 60, 90, 120, 180, 250]},
+    "swe": {"imperial": [.1, .5, 1, 2, 4, 6, 8, 12, 18, 24], "metric": [2, 12, 25, 50, 100, 150, 200, 300, 450, 600]},
+    "wind": {"imperial": [10, 20, 30, 40, 50, 60, 80, 100], "metric": [15, 30, 50, 65, 80, 100, 130, 160]},
+}
+UNITS = {"fall": ("in", "cm", IN), "season": ("in", "cm", IN), "depth": ("in", "cm", IN), "swe": ("in water", "mm water", 25.4), "wind": ("mph", "km/h", None)}
+LAYERS = {  # id: (label, scale, hours after which it counts as old)
+    "depth_est": ("Snow depth, corrected with stations", "depth", 48), "snodas_depth": ("Snow depth (SNODAS model)", "depth", 48),
+    "snodas_swe": ("Water in the snow (SNODAS model)", "swe", 48),
+    "obs_24h": ("Snowfall, last 24 h", "fall", 30), "obs_48h": ("Snowfall, last 48 h", "fall", 30), "obs_72h": ("Snowfall, last 72 h", "fall", 30),
+    "obs_season": ("Snowfall, season so far", "season", 48),
+    "fc_24h": ("Forecast snow, next 24 h", "fall", 12), "fc_48h": ("Forecast snow, next 48 h", "fall", 12), "fc_72h": ("Forecast snow, next 72 h", "fall", 12),
+    "hrrr_24h": ("Forecast snow, next 24 h (HRRR)", "fall", 12), "hrrr_48h": ("Forecast snow, up to 48 h (HRRR)", "fall", 12),
+    **{f"wind_{lv}_{h:02d}": (("Gusts" if lv == "sfc" else "Ridge wind") + (f", in {h} h" if h else ", now"), "wind", 12)
+       for lv, hours in grids.WIND_HOURS.items() for h in hours},
+}
+
+
+def shown(name: str, a: np.ndarray, units: str) -> np.ndarray:
+    """The band to colour, in display units."""
+    kind = LAYERS[name][1]
+    if kind == "wind":
+        return a[2] * (2.23694 if units == "imperial" else 3.6)
+    return a[0] / (UNITS[kind][2] if units == "imperial" else 1)
+
+
+def age_hours(tags: dict, name: str) -> float:
+    """Age of what it describes: the end of an observation, the start of a forecast window, the model run for wind."""
+    t = tags["issued"] if name.startswith("wind") else tags["valid_from"] if name.startswith(("fc", "hrrr")) else tags["valid_to"]
+    return (datetime.now(timezone.utc) - grids.parse(t)).total_seconds() / 3600
+
+
+def corners():
+    w, s, e, n = grids.array_bounds(*grids.SHAPE, grids.TRANSFORM)
+    lon = lambda x: math.degrees(x / grids._R)
+    lat = lambda y: math.degrees(2 * math.atan(math.exp(y / grids._R)) - math.pi / 2)
+    return [[lon(w), lat(n)], [lon(e), lat(n)], [lon(e), lat(s)], [lon(w), lat(s)]]
+
+
+@router.get("/layers")
+def layers(units: str = Query("imperial", pattern="^(imperial|metric)$")):
+    out = []
+    for name, (label, kind, old) in LAYERS.items():
+        r = grids.read(name)
+        if r is None:
+            out.append({"id": name, "label": label, "missing": True, "error": errors.get(JOB_OF(name))})
+            continue
+        a, tags = r
+        v, pal, steps = shown(name, a, units), WINDS if kind == "wind" else BLUES, SCALES[kind][units]
+        out.append({"id": name, "label": label, "kind": kind, "unit": UNITS[kind][units == "metric"], **{k: tags[k] for k in ("valid_from", "valid_to", "issued", "source")},
+                    "max": round(float(np.nanmax(v)), 1), "scale": [{"from": s, "color": c} for s, c in zip(steps, pal)],
+                    "old": age_hours(tags, name) > old, "age_hours": round(age_hours(tags, name), 1)})
+    return JSONResponse({"corners": corners(), "layers": out}, headers={"Cache-Control": "no-cache"})
+
+
+def colorize(v: np.ndarray, steps, palette) -> np.ndarray:
+    """RGBA: transparent below the first step and where there is no data."""
+    lut = np.array([[0, 0, 0, 0]] + [[int(c[i:i + 2], 16) for i in (1, 3, 5)] + [255] for c in palette[:len(steps)]], "uint8")
+    return lut[np.digitize(np.nan_to_num(v, nan=-1), steps)]
+
+
+def png(rgba: np.ndarray, headers=None) -> Response:
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG")
+    return Response(buf.getvalue(), media_type="image/png", headers=headers or {"Cache-Control": "max-age=600"})
+
+
+@router.get("/layer/{name}.png")
+def layer_png(name: str, units: str = Query("imperial", pattern="^(imperial|metric)$")):
+    r = grids.read(name) if name in LAYERS else None
+    if r is None:
+        raise HTTPException(404, "No such layer, or not downloaded yet")
+    kind = LAYERS[name][1]
+    return png(colorize(shown(name, r[0], units), SCALES[kind][units], WINDS if kind == "wind" else BLUES))
+
+
+@router.get("/wind/{name}")
+def wind_arrows(name: str, step: int = Query(14, ge=6, le=60)):
+    r = grids.read(name) if LAYERS.get(name, ("", ""))[1] == "wind" else None
+    if r is None:
+        raise HTTPException(404, "No such wind layer, or not downloaded yet")
+    (u, v, gust), tags = r
+    feats = []
+    for i in range(step // 2, grids.SHAPE[0], step):
+        for j in range(step // 2, grids.SHAPE[1], step):
+            if not np.isfinite(u[i, j]):
+                continue
+            x, y = grids.TRANSFORM * (j + .5, i + .5)
+            feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [
+                round(math.degrees(x / grids._R), 4), round(math.degrees(2 * math.atan(math.exp(y / grids._R)) - math.pi / 2), 4)]},
+                "properties": {"ms": round(float(np.hypot(u[i, j], v[i, j])), 1), "gust": round(float(gust[i, j]), 1),
+                               "from": round(float(point.direction(u[i, j], v[i, j])))}})
+    return JSONResponse({"type": "FeatureCollection", "features": feats, **{k: tags[k] for k in ("valid_to", "issued", "source")}}, headers={"Cache-Control": "max-age=600"})
+
+
+# ------------------------------------------------------------ radar
+RATES = [.1, .5, 1, 2.5, 5, 10]   # mm of water per hour
+SNOW_COLORS = ["#b5d4f7", "#7fb2ee", "#4a8ae0", "#2a62bd", "#2b3f92", "#3b1f6b"]
+RAIN_COLORS = ["#bfe8b6", "#84d07a", "#48b04c", "#1f8a38", "#0f652c", "#0a4020"]
+_radar = {"at": 0.0, "frames": [], "error": None}
+_radar_lock = threading.Lock()
+
+
+@router.get("/radar")
+def radar():
+    with _radar_lock:   # only runs while somebody is looking
+        if time.time() - _radar["at"] > 110:
+            try:
+                _radar.update(frames=grids.radar_frames(), error=None)
+            except Exception as e:
+                _radar["error"] = str(e)
+                log.warning("radar: %s", e)
+            _radar["at"] = time.time()
+        frames = [{"id": t, "time": grids.iso(grids.radar_time(t))} for t in _radar["frames"]]
+    if not frames:
+        raise HTTPException(503, f"No radar: {_radar['error']}")
+    flag, _ = grids.radar_read(frames[-1]["id"])
+    n = flag.size
+    return JSONResponse({"frames": frames, "corners": corners(), "error": _radar["error"], "source": "NOAA MRMS",
+                         "latest": {"snow_pct": round(100 * float((flag == 3).sum()) / n), "rain_pct": round(100 * float(np.isin(flag, grids.RAIN_FLAGS).sum()) / n),
+                                    "no_coverage_pct": round(100 * float((flag < 0).sum()) / n)},
+                         "rates_mm_h": RATES, "snow": SNOW_COLORS, "rain": RAIN_COLORS}, headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/radar/{t}.png")
+def radar_png(t: str):
+    if t not in _radar["frames"]:
+        raise HTTPException(404, "No such frame")
+    flag, rate = grids.radar_read(t)
+    out = np.zeros((*flag.shape, 4), "uint8")
+    for flags, colors in (((3,), SNOW_COLORS), (grids.RAIN_FLAGS, RAIN_COLORS)):
+        m = np.isin(flag, flags)
+        out[m] = colorize(rate, RATES, colors)[m]
+    return png(out, {"Cache-Control": "max-age=86400"})
+
+
+# ------------------------------------------------------------ for other features (the spot finder)
+FIELDS = {"depth_cm": "snodas_depth", "swe_mm": "snodas_swe", "snow24_cm": "obs_24h", "snow48_cm": "obs_48h", "snow72_cm": "obs_72h", "season_cm": "obs_season",
+          "fc24_cm": "fc_24h", "fc48_cm": "fc_48h", "fc72_cm": "fc_72h", "hrrr24_cm": "hrrr_24h", "hrrr48_cm": "hrrr_48h", "depth_est_cm": "depth_est"}
+
+
+def fields(points, names=None) -> dict[str, np.ndarray]:
+    """Values at many spots at once, no network. points: [(lat, lon)] or [(lat, lon, elev_m)]; names: from FIELDS (default all).
+    NaN = no data. With elev, depth_est_cm is worked out for that height; otherwise it comes from the 500 m grid.
+    Prefer depth_est_cm to depth_cm: SNODAS misses thin summit snow. field_info() has the valid times."""
+    pts = [tuple(p) for p in points]
+    lat, lon = (np.array([p[i] for p in pts], float) for i in (0, 1))
+    out = {n: grids.sample(FIELDS[n], lat, lon) for n in names or FIELDS}
+    if "depth_est_cm" in out and pts and all(len(p) > 2 and p[2] is not None for p in pts):
+        st = _station_arrays()
+        if st:
+            out["depth_est_cm"] = obs.correct(lat, lon, [p[2] for p in pts], grids.sample("snodas_depth", lat, lon), *st)
+    return out
+
+
+def fields_grid(names, transform, shape) -> dict[str, np.ndarray | None]:
+    """The same layers on any EPSG:3857 window, e.g. a block of GEO_DIR/grid/*.tif (transform, (rows, cols))."""
+    return {n: grids.on_grid(FIELDS[n], transform, shape) for n in names}
+
+
+def field_info() -> dict[str, dict | None]:
+    """{name: {valid_from, valid_to, issued, source, age_hours, old}}, None when never downloaded."""
+    out = {}
+    for n, f in FIELDS.items():
+        t = grids.tags(f)
+        out[n] = t and {**{k: t[k] for k in ("valid_from", "valid_to", "issued", "source")}, "age_hours": round(age_hours(t, f), 1), "old": age_hours(t, f) > LAYERS[f][2]}
+    return out
+
+
+transport_winds = point.transport_winds
+
+
+def transport_wind(lat: float, lon: float, elev: float, hours: int = 72) -> dict | None:
+    """Snow-drifting wind at one spot; for many, transport_winds([(lat, lon, elev), ...], hours) shares the downloads."""
+    return transport_winds([(lat, lon, elev)], hours)[0]
+
+
+_stations = {"at": 0.0, "rows": []}
+
+
+def stations_now() -> list[dict]:
+    if time.time() - _stations["at"] > 1800 or not _stations["rows"]:
+        _stations.update(rows=obs.stations(local_today(), 10), at=time.time())
+    return _stations["rows"]
+
+
+def local_today():
+    """Today in Vermont, near enough without a time zone database."""
+    return (datetime.now(timezone.utc) - timedelta(hours=5)).date()
+
+
+def _station_arrays():
+    """Depths measured in the last 3 days, with SNODAS at the same place."""
+    try:
+        rows = stations_now()
+    except Exception as e:
+        log.warning("stations: %s", e)
+        return None
+    oldest = (local_today() - timedelta(days=2)).isoformat()
+    rows = [s for s in rows if s["depth_cm"] is not None and s["elev"] is not None and s["depth_date"] >= oldest]
+    if not rows:
+        return None
+    a = np.array([(s["lat"], s["lon"], s["elev"], s["depth_cm"]) for s in rows], float)
+    back = grids.sample("snodas_depth", a[:, 0], a[:, 1])
+    ok = np.isfinite(back)
+    return (*a[ok].T, back[ok]) if ok.any() else None
+
+
+# ------------------------------------------------------------ height of the ground (AWS terrain tiles, as the 3D view uses)
+TILE = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{}/{}/{}.png"
+
+
+def _tile(z, x, y) -> np.ndarray:
+    a = np.asarray(Image.open(io.BytesIO(fetch.get(TILE.format(z, x, y), 365 * 86400))).convert("RGB"), float)
+    return a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+
+
+def ground(lat: float, lon: float) -> float:
+    z = 12
+    x, y = (float(v) for v in grids.merc(lon, lat))
+    n, half = 2 ** z * 256, math.pi * grids._R
+    px, py = int((x + half) / (2 * half) * n), int((half - y) / (2 * half) * n)
+    return float(_tile(z, px // 256, py // 256)[py % 256, px % 256])
+
+
+def update_terrain():
+    """500 m mean ground height, once."""
+    if grids.read("ground"):
+        return
+    z, half = 9, math.pi * grids._R
+    w, s, e, n = grids.array_bounds(*grids.SHAPE, grids.TRANSFORM)
+    size = 2 * half / 2 ** z
+    xs, ys = range(int((w + half) / size), int((e + half) / size) + 1), range(int((half - n) / size), int((half - s) / size) + 1)
+    mosaic = np.block([[_tile(z, x, y) for x in xs] for y in ys])
+    tr = grids.from_origin(xs[0] * size - half, half - ys[0] * size, size / 256, size / 256)
+    now = grids.iso(datetime.now(timezone.utc))
+    grids.write("ground", grids._to_grid(mosaic, tr, "EPSG:3857", grids.Resampling.average), valid_from=now, valid_to=now, issued=now, source="AWS Terrain Tiles")
+
+
+def update_depth():
+    """SNODAS nudged by the stations, on the grid."""
+    s, g, st = grids.read("snodas_depth"), grids.read("ground"), _station_arrays()
+    if not (s and g) or st is None:
+        raise RuntimeError("needs SNODAS, terrain and station data")
+    rows, cols = np.mgrid[:grids.SHAPE[0], :grids.SHAPE[1]]
+    x, y = grids.TRANSFORM * (cols.ravel() + .5, rows.ravel() + .5)
+    lon, lat = np.degrees(x / grids._R), np.degrees(2 * np.arctan(np.exp(y / grids._R)) - np.pi / 2)
+    est = obs.correct(lat, lon, g[0][0].ravel(), s[0][0].ravel(), *st).reshape(grids.SHAPE)
+    t = s[1]
+    grids.write("depth_est", est, valid_from=t["valid_from"], valid_to=t["valid_to"], issued=grids.iso(datetime.now(timezone.utc)),
+                source=f"SNODAS corrected with {len(st[0])} stations (ACIS)")
+
+
+# ------------------------------------------------------------ one spot
+def weather_at(lat, lon, elev):
+    c = point.cell_of(lat, lon)
+    d = point.cells([c]).get(c)
+    if d is None:
+        return None
+    w = point.at_height(d, elev)
+    n = point.now_index(w)
+    while n > 1 and not np.isfinite(w["temp"][n - 1]):
+        n -= 1
+    return d, w, n
+
+
+@router.get("/point")
+def spot(lat: float = Query(ge=grids.REGION[1], le=grids.REGION[3]), lon: float = Query(ge=grids.REGION[0], le=grids.REGION[2]),
+         elev: float | None = Query(None, ge=0, le=2000)):
+    if elev is None:
+        try:
+            elev = ground(lat, lon)
+        except Exception as e:
+            raise HTTPException(503, f"Ground height unavailable ({e}); pass elev") from e
+    f = {k: _round(v[0]) for k, v in fields([(lat, lon, elev)]).items()}
+    out = {"lat": lat, "lon": lon, "elev": round(elev), "now": f, "info": field_info(), "observed_days": observed_days(lat, lon)}
+    got = weather_at(lat, lon, elev)
+    if got is None:
+        out["weather"] = None   # say so in the page; don't fill in
+        return out
+    d, w, n = got
+    out["weather"] = {"source": "Open-Meteo (HRRR, then GFS)", "fetched": d["fetched"], "model_elev": d["elev"], "offset": d["offset"], "now_index": n,
+                      "hourly": {k: [_round(x, 2 if k in ("rain", "snow") else 1) for x in w[k]] for k in ("temp", "snow", "rain", "wind", "gust", "dir")} | {"time": w["time"].astype(int).tolist()},
+                      "daily": point.daily(w, d["offset"], n)}
+    out["analysis"] = point.analyze(w, n, f["depth_est_cm"] if f["depth_est_cm"] is not None else f["depth_cm"], depth_time())
+    return JSONResponse(out, headers={"Cache-Control": "no-cache"})
+
+
+def depth_time() -> float | None:
+    t = grids.tags("snodas_depth")
+    return t and grids.parse(t["valid_to"]).timestamp()
+
+
+def _round(x, d=1):
+    return None if x is None or not np.isfinite(x) else round(float(x), d)
+
+
+def observed_days(lat, lon) -> list[dict]:
+    """Snowfall per day from the NOHRSC analysis; each 'day' ends at 12Z (7 am EST) on that date."""
+    return [{"date": f"{p.stem[8:12]}-{p.stem[12:14]}-{p.stem[14:]}", "snow_cm": _round(grids.sample(p.stem, lat, lon)[0])} for p in sorted(grids.DIR.glob("obs_day_*.tif"))]
+
+
+# ------------------------------------------------------------ the mountains
+MOUNTAINS = [  # summit from public terrain data; "mid" is a typical height for lower slopes
+    ("Mount Mansfield", 44.5439, -72.8142, 1339, 750), ("Sterling / Smugglers", 44.5615, -72.7586, 1110, 700),
+    ("Bolton Mountain", 44.4493, -72.8395, 1123, 650), ("Camels Hump", 44.3196, -72.8865, 1244, 700), ("Jay Peak", 44.9242, -72.5256, 1176, 700),
+    ("Burke / Willoughby", 44.5707, -71.8929, 995, 600), ("Killington / Pico", 43.6046, -72.8200, 1289, 800),
+    ("Mount Washington", 44.2706, -71.3031, 1917, 1150)]
+_ski: dict = {"body": None}
+_ski_lock = threading.Lock()
+
+
+def _try(what: str, fn, *a):
+    """One source failing must not hide the others; the page shows what failed."""
+    try:
+        return fn(*a), None
+    except Exception as e:
+        log.warning("%s: %s", what, e)
+        return None, f"{what}: {e}"
+
+
+def _twice(fn, *a):
+    """api.weather.gov often answers 502 once and then works."""
+    try:
+        return fn(*a)
+    except requests.RequestException:
+        time.sleep(3)
+        return fn(*a)
+
+
+def stake_now() -> dict:
+    """The stake, plus how much it rose over the last days against what the snowfall analysis says fell there."""
+    s = obs.stake(local_today())
+    days = observed_days(s["lat"], s["lon"])
+    r = [x["depth_cm"] for x in s["recent"] if days and x["date"] >= days[0]["date"] and x["depth_cm"] is not None]
+    if len(r) > 1 and all(d["snow_cm"] is not None for d in days):
+        s["rose_cm"], s["analysis_cm"] = round(sum(max(0, b - a) for a, b in zip(r, r[1:])), 1), round(sum(d["snow_cm"] for d in days), 1)
+        s["since"] = days[0]["date"]
+    return s
+
+
+def build_ski() -> dict:
+    point.cells([point.cell_of(m[1], m[2]) for m in MOUNTAINS])   # one request for all of them
+    errs = []
+
+    def need(what, fn, *a):
+        v, e = _try(what, fn, *a)
+        if e:
+            errs.append(e)
+        return v
+    info = field_info()
+    start = grids.parse(info["fc24_cm"]["valid_from"]) if info["fc24_cm"] else datetime.now(timezone.utc)
+    stations = need("Snow stations", stations_now) or []
+    with ThreadPoolExecutor(3) as pool:
+        official = list(pool.map(lambda m: _try(f"NWS forecast, {m[0]}", _twice, obs.nws_snow, m[1], m[2], start), MOUNTAINS))
+    errs += [e for _, e in official if e]
+    out = []
+    for (name, lat, lon, top, mid), (nws, _) in zip(MOUNTAINS, official):
+        f = {k: _round(v[0]) for k, v in fields([(lat, lon, top)]).items()}
+        m = {"name": name, "lat": lat, "lon": lon, "elev": top, "mid_elev": mid, "depth_est_cm": f["depth_est_cm"], "snodas_cm": f["depth_cm"],
+             "obs": {"24": f["snow24_cm"], "48": f["snow48_cm"], "72": f["snow72_cm"], "season": f["season_cm"]}}
+        fc = {"NBM": {h: f[f"fc{h}_cm"] for h in (24, 48, 72)}, "HRRR": {h: f.get(f"hrrr{h}_cm") for h in (24, 48)}}
+        if info["hrrr48_cm"] and (grids.parse(info["hrrr48_cm"]["valid_to"]) - grids.parse(info["hrrr48_cm"]["valid_from"])).total_seconds() < 48 * 3600:
+            fc["HRRR"][48] = None   # the run ends before the window does
+        if nws:
+            fc["NWS"] = {h: nws[f"fc{h}_cm"] for h in (24, 48, 72)}
+        for label, e in (("summit", top), ("mid", mid)):
+            got = weather_at(lat, lon, e)
+            if not got:
+                m[label] = None
+                continue
+            d, w, n = got
+            a = point.analyze(w, n, _round(fields([(lat, lon, e)], ["depth_est_cm"])["depth_est_cm"][0]), depth_time())
+            i = min(n, len(w["time"]) - 1)
+            m[label] = {"now": {k: _round(w[k][i]) for k in ("temp", "wind", "gust", "dir")}, "analysis": a, "fetched": d["fetched"],
+                        "days": [x for x in point.daily(w, d["offset"], n) if x["forecast"]][:7]}
+            if label == "summit":
+                h = (w["time"] - start.timestamp()) / 3600
+                fc["Open-Meteo"] = {k: _round(w["snow"][(h > 0) & (h <= k)].sum()) for k in (24, 48, 72)}
+        m["forecast"] = fc
+        near = [s for s in stations if s["depth_cm"] is not None and s["elev"] and math.hypot((s["lat"] - lat) * 111.2, (s["lon"] - lon) * 79.6) < 12]
+        near.sort(key=lambda s: -s["elev"])
+        m["stations"] = [{k: s[k] for k in ("name", "elev", "depth_cm", "depth_date", "trace")} for s in near[:3]]
+        out.append(m)
+    if any(m["summit"] is None for m in out):
+        errs.append("Open-Meteo: no hourly weather for some mountains")
+    for j, e in errors.items():
+        errs.append(f"{j}: {e}")
+    high = [s for s in stations if s["depth_cm"] is not None and s["depth_date"] >= (local_today() - timedelta(days=2)).isoformat()]
+    return {"updated": time.time(), "window_start": grids.iso(start), "info": info, "mountains": out, "stake": need("Mansfield stake", stake_now),
+            "alerts": need("NWS alerts", obs.alerts), "avalanche": need("Avalanche center", obs.avalanche),
+            "deepest": max(high, key=lambda s: s["depth_cm"], default=None) and {k: v for k, v in max(high, key=lambda s: s["depth_cm"]).items() if k != "days"},
+            "stations_reporting": len(high), "stations_bare": sum(s["depth_cm"] == 0 for s in high), "errors": errs}
+
+
+@router.get("/ski")
+def ski():
+    """Built by background() every 15 minutes (5 if something was missing); only the very first visitor may have to wait."""
+    if not _ski["body"]:
+        rebuild_ski()
+    return JSONResponse(_ski["body"], headers={"Cache-Control": "no-cache"})
+
+
+def rebuild_ski():
+    with _ski_lock:
+        body = _ski["body"]
+        if not body or time.time() - body["updated"] > (290 if body["errors"] else 890):
+            _ski["body"] = build_ski()
+
+
+@router.get("/stations")
+def stations():
+    rows, e = _try("Snow stations", stations_now)
+    if rows is None:
+        raise HTTPException(503, e)
+    return JSONResponse({"stations": rows, "source": "NWS co-op, airports and CoCoRaHS, via ACIS (NOAA Regional Climate Centers)"}, headers={"Cache-Control": "max-age=600"})
+
+
+# ------------------------------------------------------------ keeping it fresh
+JOBS = {  # name: (function, seconds between runs, a layer whose file age tells when it last ran - shared by every server using this GEO_DIR)
+    "terrain": (update_terrain, 30 * 86400, "ground"), "SNODAS": (grids.update_snodas, 3600, None), "snowfall analysis": (grids.update_snowfall, 3 * 3600, "obs_season"),
+    "NBM forecast": (grids.update_nbm, 1800, None), "HRRR forecast": (grids.update_hrrr, 1800, None), "depth": (update_depth, 3 * 3600, "depth_est")}
+errors: dict[str, str] = {}
+_ran: dict[str, float] = {}
+
+
+def JOB_OF(name: str) -> str:
+    return ("depth" if name == "depth_est" else "SNODAS" if name.startswith("snodas") else "snowfall analysis" if name.startswith("obs")
+            else "HRRR forecast" if name.startswith(("hrrr", "wind_ridge")) else "NBM forecast")
+
+
+def refresh():
+    """Run the jobs that are due. Failed ones are tried again after 10 minutes."""
+    for name, (fn, every, layer) in JOBS.items():
+        last = _ran.get(name, 0)
+        if layer and name not in errors:
+            try:
+                last = max(last, (grids.DIR / f"{layer}.tif").stat().st_mtime)
+            except OSError:
+                pass
+        if time.time() - last < (600 if name in errors else every):
+            continue
+        _ran[name] = time.time()
+        try:
+            fn()
+            errors.pop(name, None)
+        except Exception as e:
+            errors[name] = f"{type(e).__name__}: {e}"
+            log.warning("snow %s: %s", name, e)
+
+
+async def background():
+    while True:
+        try:
+            await asyncio.to_thread(refresh)
+            await asyncio.to_thread(rebuild_ski)
+        except Exception as e:
+            log.warning("snow: %s", e)
+        await asyncio.sleep(300)
+
+
+@router.get("/status")
+def status():
+    return {"errors": errors, "fields": field_info(), "open_meteo_calls_today": round(sum(w for _, w in point._calls))}

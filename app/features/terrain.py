@@ -1,0 +1,550 @@
+"""Terrain: slope, aspect, cast shadows, sun hours and wind shelter from a 10 m bare-earth elevation model.
+
+  GET /api/terrain/info                       what is built, attribution
+  GET /api/terrain/{slope|aspect}/{z}/{x}/{y}.png
+  GET /api/terrain/sun/{date}/{z}/{x}/{y}     bit planes: is this pixel in the sun, every 10 minutes of the day
+  GET /api/terrain/sun/{date}?lat&lon         that day's time steps, sunrise and sunset
+  GET /api/terrain/point?lat&lon&date         everything about one spot
+
+Data comes from pipeline/terrain.py. Other features can import:
+
+  sample(layers, lats, lons)                  {layer: values} at points
+  sample_line(layers, coords, step)           the same along a [[lon, lat], ...] line, with true distance in metres
+  read_window(layer, bounds)                  a grid/*.tif window as an array (NaN = no data) and its affine transform
+  sun_hours(bounds, day)                      hours of direct sun per 10 m pixel
+  solar_energy(bounds, start, end)            mean clear-sky direct beam on the slope, kWh/m2 per day
+  sun_position(when, lat, lon)                altitude and azimuth
+
+bounds are EPSG:3857 (west, south, east, north). All of it is bare ground: trees are not included, and in a forest
+they shade far more than the terrain does.
+"""
+from __future__ import annotations
+
+import asyncio
+import gzip
+import io
+import json
+import math
+import logging
+import os
+import shutil
+import threading
+import time
+from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import rasterio
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse, Response
+from PIL import Image
+from pyproj import Transformer
+from rasterio.enums import Resampling
+from rasterio.windows import Window
+
+log = logging.getLogger("track-map")
+router = APIRouter()
+GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
+TILES = Path(os.getenv("CACHE_DIR", "./cache")) / "terrain"
+TZ = ZoneInfo("America/New_York")
+R = 6378137.0
+ORIGIN = math.pi * R
+ATTRIBUTION = "Elevation: USGS 3DEP (public domain); Canada: NRCan MRDEM (OGL-Canada)"
+
+# ---------------------------------------------------------------- horizon encoding (shared with the pipeline)
+AZ0, AZ_STEP, AZ_N = 50.0, 4.0, 66            # sun azimuths seen at 43-46 N: 50 to 310 degrees
+H_MIN, H_RES = -3.0, 0.25                     # uint8 horizon angle: H_MIN + v * H_RES, up to 60.75
+WINDS = (0, 45, 90, 135, 180, 225, 270, 315)  # sx_<deg>.tif: wind FROM this direction
+STEP = 10                                     # minutes between sun samples
+
+
+# ---------------------------------------------------------------- sun
+def sun_position(when, lat, lon):
+    """(altitude, azimuth) in degrees; altitude includes standard refraction. when: aware datetime or unix seconds
+    (arrays welcome). NOAA / Meeus low-precision formulas, good to about 0.01 degrees."""
+    ts = when.timestamp() if isinstance(when, datetime) else np.asarray(when, dtype=float)
+    jd = ts / 86400 + 2440587.5
+    t = (jd + 69 / 86400 - 2451545) / 36525   # 69 s: clock time to dynamical time
+    rad = np.radians
+    l0 = 280.46646 + t * (36000.76983 + t * 0.0003032)
+    m = rad(357.52911 + t * (35999.05029 - 0.0001537 * t))
+    c = (np.sin(m) * (1.914602 - t * (0.004817 + 0.000014 * t)) + np.sin(2 * m) * (0.019993 - 0.000101 * t) + np.sin(3 * m) * 0.000289)
+    om = rad(125.04 - 1934.136 * t)
+    lam = rad(l0 + c - 0.00569 - 0.00478 * np.sin(om))
+    eps = rad(23.4392911 - 0.0130042 * t + 0.00256 * np.cos(om))
+    dec = np.arcsin(np.sin(eps) * np.sin(lam))
+    ra = np.arctan2(np.cos(eps) * np.sin(lam), np.cos(lam))
+    d = jd - 2451545
+    gmst = 280.46061837 + 360.98564736629 * d + 0.000387933 * (d / 36525) ** 2
+    ha = rad(gmst + lon) - ra
+    phi = rad(lat)
+    alt = np.degrees(np.arcsin(np.sin(phi) * np.sin(dec) + np.cos(phi) * np.cos(dec) * np.cos(ha)))
+    az = np.degrees(np.arctan2(np.sin(ha), np.cos(ha) * np.sin(phi) - np.tan(dec) * np.cos(phi))) + 180
+    refr = np.where(alt > -1, 1.02 / np.tan(rad(np.maximum(alt, -1) + 10.3 / (np.maximum(alt, -1) + 5.11))) / 60, 0)
+    return alt + refr, az % 360
+
+
+def day_steps(day: date, lat: float, lon: float):
+    """Every STEP minutes while the centre of the sun is above a flat horizon: unix times, altitudes, azimuths.
+    Steps are on round local clock times. The half width of a step at either end is missed at most."""
+    t0 = datetime(day.year, day.month, day.day, tzinfo=TZ).timestamp()
+    ts = t0 + np.arange(0, 24 * 60, STEP) * 60.0
+    alt, az = sun_position(ts, lat, lon)
+    up = alt > 0
+    return ts[up], alt[up], az[up]
+
+
+def sunrise_sunset(day: date, lat: float, lon: float):
+    """Upper edge of the sun on a flat horizon, as published in almanacs. Unix seconds."""
+    t0 = datetime(day.year, day.month, day.day, tzinfo=TZ).timestamp()
+    ts = t0 + np.arange(0, 86400, 30)
+    up = np.flatnonzero(sun_position(ts, lat, lon)[0] > -0.2667)   # refraction is already in the altitude
+    return float(ts[up[0]]), float(ts[up[-1]])
+
+
+# ---------------------------------------------------------------- rasters
+_local = threading.local()  # rasterio datasets must not be shared between threads
+_open_guard = threading.Lock()
+
+
+def _path(layer: str) -> Path:
+    return GEO / ("terrain" if layer == "horizon" else "grid") / f"{layer}.tif"
+
+
+def _ds(layer: str):
+    cache = _local.__dict__.setdefault("ds", {})
+    p = _path(layer)
+    try:
+        stamp = p.stat().st_mtime
+    except OSError:
+        raise FileNotFoundError(f"{p.name} is not built yet (run pipeline/terrain.py)")
+    old = cache.get(layer)
+    if old and old[0] == stamp:
+        return old[1]
+    if old:
+        old[1].close()
+    with _open_guard:
+        ds = rasterio.open(p)
+    cache[layer] = (stamp, ds)
+    return ds
+
+
+@lru_cache(1)
+def _to_merc():
+    return Transformer.from_crs(4326, 3857, always_xy=True)
+
+
+def merc(lon, lat):
+    return _to_merc().transform(lon, lat)
+
+
+def lonlat(x, y):
+    return math.degrees(x / R), math.degrees(math.atan(math.sinh(y / R)))
+
+
+def cos_lat(y):
+    """True ground metres per EPSG:3857 metre."""
+    return 1 / np.cosh(np.asarray(y) / R)
+
+
+def _read(layer, bounds, shape=None, resampling=Resampling.nearest, bands=1):
+    """Boundless read; missing = the file's nodata value."""
+    ds = _ds(layer)
+    w, s, e, n = bounds
+    win = Window((w - ds.transform.c) / ds.res[0], (ds.transform.f - n) / ds.res[1], (e - w) / ds.res[0], (n - s) / ds.res[1])
+    if shape is None:
+        shape = (max(1, round(win.height)), max(1, round(win.width)))
+    if win.col_off >= 0 and win.row_off >= 0 and win.col_off + win.width <= ds.width and win.row_off + win.height <= ds.height:
+        return ds.read(bands, window=win, out_shape=shape if bands == 1 else (ds.count, *shape), resampling=resampling)
+    # GDAL's boundless reads ignore overviews, so read the part inside and paste it
+    H, W = shape
+    out = np.full(shape if bands == 1 else (ds.count, H, W), ds.nodata if ds.nodata is not None else 0, dtype=ds.dtypes[0])
+    sx, sy = win.width / W, win.height / H
+    c0, c1 = max(0, math.ceil(-win.col_off / sx)), min(W, math.floor((ds.width - win.col_off) / sx))
+    r0, r1 = max(0, math.ceil(-win.row_off / sy)), min(H, math.floor((ds.height - win.row_off) / sy))
+    if c1 > c0 and r1 > r0:
+        sub = Window(win.col_off + c0 * sx, win.row_off + r0 * sy, (c1 - c0) * sx, (r1 - r0) * sy)
+        inner = (r1 - r0, c1 - c0)
+        out[..., r0:r1, c0:c1] = ds.read(bands, window=sub, out_shape=inner if bands == 1 else (ds.count, *inner), resampling=resampling)
+    return out
+
+
+def read_window(layer: str, bounds):
+    """(array, transform) of a grid/*.tif over bounds snapped outward to whole pixels. NaN where there is no data."""
+    ds = _ds(layer)
+    a, c, f = ds.res[0], ds.transform.c, ds.transform.f
+    w, n = c + math.floor((bounds[0] - c) / a) * a, f - math.floor((f - bounds[3]) / a) * a
+    e, s = c + math.ceil((bounds[2] - c) / a) * a, f - math.ceil((f - bounds[1]) / a) * a
+    z = _read(layer, (w, s, e, n)).astype("float32")
+    if ds.nodata is not None:
+        z[z == ds.nodata] = np.nan
+    return z, rasterio.Affine(a, 0, w, 0, -a, n)
+
+
+def sample(layers, lats, lons, bilinear=("dem", "slope")) -> dict[str, np.ndarray]:
+    """Values of grid layers at points, NaN where there is no data. Reads by block, so clustered points are quick."""
+    if isinstance(layers, str):
+        layers = [layers]
+    x, y = (np.atleast_1d(v) for v in merc(np.atleast_1d(lons), np.atleast_1d(lats)))
+    out = {}
+    for layer in layers:
+        ds = _ds(layer)
+        vals = np.full(len(x), np.nan)
+        col, row = (x - ds.transform.c) / ds.res[0], (ds.transform.f - y) / ds.res[1]
+        inside = (col >= 0) & (col < ds.width) & (row >= 0) & (row < ds.height)
+        key = (row // 512).astype(int) * 100000 + (col // 512).astype(int)
+        for k in np.unique(key[inside]):
+            i = np.flatnonzero(inside & (key == k))
+            r0, c0 = max(0, int(row[i].min()) - 1), max(0, int(col[i].min()) - 1)
+            r1, c1 = min(ds.height, int(row[i].max()) + 3), min(ds.width, int(col[i].max()) + 3)
+            z = ds.read(1, window=Window(c0, r0, c1 - c0, r1 - r0)).astype(float)
+            if ds.nodata is not None:
+                z[z == ds.nodata] = np.nan
+            if layer in bilinear:
+                fr, fc = np.clip(row[i] - .5 - r0, 0, z.shape[0] - 1), np.clip(col[i] - .5 - c0, 0, z.shape[1] - 1)
+                a, b = fr.astype(int), fc.astype(int)
+                a1, b1 = np.minimum(a + 1, z.shape[0] - 1), np.minimum(b + 1, z.shape[1] - 1)
+                u, v = fr - a, fc - b
+                vals[i] = (z[a, b] * (1 - v) + z[a, b1] * v) * (1 - u) + (z[a1, b] * (1 - v) + z[a1, b1] * v) * u
+            else:
+                vals[i] = z[row[i].astype(int) - r0, col[i].astype(int) - c0]
+        out[layer] = vals
+    return out
+
+
+def sample_line(layers, coords, step: float = 10):
+    """Sample every `step` true metres along [[lon, lat], ...]. Adds 'dist' (m along the ground), 'lat' and 'lon'."""
+    lon, lat = np.asarray(coords, dtype=float)[:, :2].T
+    x, y = merc(lon, lat)
+    d = np.hypot(np.diff(x), np.diff(y)) * cos_lat((y[1:] + y[:-1]) / 2)
+    cum = np.r_[0, np.cumsum(d)]
+    at = np.linspace(0, cum[-1], max(2, round(cum[-1] / step) + 1))
+    la, lo = np.interp(at, cum, lat), np.interp(at, cum, lon)
+    return {"dist": at, "lat": la, "lon": lo, **sample(layers, la, lo)}
+
+
+# ---------------------------------------------------------------- sun on the ground
+def _sun_masks(bounds, shape, ts, alt, az):
+    """For each time step, a bool array: direct sun on bare ground. Also returns cos(incidence) as a function."""
+    need = np.unique(np.clip(np.floor((az - AZ0) / AZ_STEP).astype(int)[:, None] + [0, 1], 0, AZ_N - 1))
+    hz = _horizon(bounds, shape, need)
+    z_bounds = bounds
+    slope = _read("slope", z_bounds, shape).astype("float32")
+    asp = _read("aspect", z_bounds, shape).astype("float32")
+    nod = slope < 0
+    slope, asp = np.radians(np.where(nod, 0, slope)), np.radians(np.where(asp < 0, 0, asp))
+    cs, ss_cos, ss_sin = np.cos(slope), np.sin(slope) * np.cos(asp), np.sin(slope) * np.sin(asp)
+    where = {int(b): i for i, b in enumerate(need)}
+
+    def at(i):
+        f = min(max((az[i] - AZ0) / AZ_STEP, 0), AZ_N - 1.001)
+        b, u = int(f), f - int(f)
+        h = hz[where[b]] * (1 - u) + hz[where[b + 1]] * u
+        a, z = math.radians(alt[i]), math.radians(az[i])
+        cosi = math.sin(a) * cs + math.cos(a) * (math.cos(z) * ss_cos + math.sin(z) * ss_sin)
+        return (h < alt[i]) & (cosi > 0) & ~nod, cosi
+    return at
+
+
+def _horizon(bounds, shape, bands):
+    """Horizon angles in degrees, float32 [band, row, col], smoothly resampled."""
+    ds = _ds("horizon")
+    a = ds.res[0]
+    px = (bounds[2] - bounds[0]) / shape[1]
+    # take whole source pixels around the window (at a matching overview), then interpolate ourselves
+    f = max(1, 2 ** math.floor(math.log2(max(px / a, 1))))
+    res = a * f
+    c, t = ds.transform.c, ds.transform.f
+    w, e = math.floor((bounds[0] - c) / res) - 1, math.ceil((bounds[2] - c) / res) + 1
+    n, s = math.floor((t - bounds[3]) / res) - 1, math.ceil((t - bounds[1]) / res) + 1
+    src = _read("horizon", (c + w * res, t - s * res, c + e * res, t - n * res), (s - n, e - w), bands=None)[bands].astype("float32")
+    rows = np.clip((t - bounds[3] + (np.arange(shape[0]) + .5) * (bounds[3] - bounds[1]) / shape[0]) / res - n - .5, 0, s - n - 1.001)
+    cols = np.clip((bounds[0] - c + (np.arange(shape[1]) + .5) * px) / res - w - .5, 0, e - w - 1.001)
+    i, j = rows.astype(int), cols.astype(int)
+    u, v = (rows - i).astype("float32")[None, :, None], (cols - j).astype("float32")[None, None, :]
+    top = src[:, i] * (1 - u) + src[:, i + 1] * u
+    return (top[:, :, j] * (1 - v) + top[:, :, j + 1] * v) * H_RES + H_MIN
+
+
+def _shape(bounds):
+    return round((bounds[3] - bounds[1]) / 10), round((bounds[2] - bounds[0]) / 10)
+
+
+def _centre(bounds):
+    lon, lat = lonlat((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2)
+    return lat, lon
+
+
+def sun_hours(bounds, day: date, shape=None) -> np.ndarray:
+    """Hours of direct sun on bare ground per 10 m pixel. Keep bounds under ~30 km: one sun position is used for all of it."""
+    steps = day_steps(day, *_centre(bounds))
+
+    def piece(b, shp):
+        at = _sun_masks(b, shp, *steps)
+        n = np.zeros(shp, "float32")
+        for i in range(len(steps[0])):
+            n += at(i)[0]
+        return n * STEP / 60
+    return _pieces(bounds, shape, piece)
+
+
+def _pieces(bounds, shape, fn, n=256):
+    """Run fn(bounds, shape) on small pieces, which stay in the CPU cache and keep memory flat."""
+    shape = shape or _shape(bounds)
+    out = np.empty(shape, "float32")
+    w, t = bounds[0], bounds[3]
+    px, py = (bounds[2] - w) / shape[1], (t - bounds[1]) / shape[0]
+    for r in range(0, shape[0], n):
+        for c in range(0, shape[1], n):
+            h, k = min(n, shape[0] - r), min(n, shape[1] - c)
+            out[r:r + h, c:c + k] = fn((w + c * px, t - (r + h) * py, w + (c + k) * px, t - r * py), (h, k))
+    return out
+
+
+def beam(alt):
+    """Clear-sky direct beam facing the sun, kW/m2 (Meinel & Meinel with Kasten-Young air mass)."""
+    alt = np.maximum(np.asarray(alt, float), 0.01)
+    am = 1 / (np.sin(np.radians(alt)) + 0.50572 * (alt + 6.07995) ** -1.6364)
+    return 1.353 * 0.7 ** (am ** 0.678)
+
+
+def solar_energy(bounds, start: date, end: date, shape=None, samples=6, every=2) -> np.ndarray:
+    """Mean clear-sky direct beam on the sloping ground, kWh/m2 per day, over start..end (inclusive), from `samples`
+    evenly spaced days and every `every`-th time step. No clouds, no diffuse light, no trees: for comparing slopes."""
+    span = (end - start).days
+    days = sorted({start + timedelta(days=round((k + .5) * span / samples)) for k in range(samples)})
+    ts, alt, az = (np.concatenate(v) for v in zip(*([x[::every] for x in day_steps(d, *_centre(bounds))] for d in days)))
+    power = beam(alt)
+
+    def piece(b, shp):
+        at = _sun_masks(b, shp, ts, alt, az)
+        out = np.zeros(shp, "float32")
+        for i in range(len(ts)):
+            lit, cosi = at(i)
+            out += np.where(lit, cosi, 0) * np.float32(power[i])
+        return out * np.float32(STEP * every / 60 / len(days))
+    return _pieces(bounds, shape, piece)
+
+
+# ---------------------------------------------------------------- tiles
+SLOPE_CLASSES = [(20, "#f7e463"), (25, "#f5b335"), (30, "#ee6c2a"), (35, "#d7263d"), (40, "#8e2a8b"), (45, "#2b2b6b")]
+ASPECTS = ["#3b6fd4", "#39b6c8", "#3fae6a", "#b5c934", "#f0b429", "#e8662f", "#c23b6e", "#7d4fc0"]  # N, NE, ... NW
+ALPHA = 165
+
+
+def _lut(colors):
+    return np.array([[0, 0, 0, 0]] + [[int(c[i:i + 2], 16) for i in (1, 3, 5)] + [ALPHA] for c in colors], dtype="float32")
+
+
+SLOPE_LUT, ASPECT_LUT = _lut([c for _, c in SLOPE_CLASSES]), _lut(ASPECTS)
+
+
+def slope_class(deg):
+    return np.digitize(deg, [c for c, _ in SLOPE_CLASSES])
+
+
+def tile_bounds(z, x, y):
+    s = 2 * ORIGIN / 2 ** z
+    return x * s - ORIGIN, ORIGIN - (y + 1) * s, (x + 1) * s - ORIGIN, ORIGIN - y * s
+
+
+def _check(z, x, y):
+    if not (8 <= z <= 16 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise HTTPException(404, "No such tile")
+
+
+def _overlaps(b):
+    g = _ds("slope").bounds
+    return b[0] < g.right and b[2] > g.left and b[1] < g.top and b[3] > g.bottom
+
+
+def _save(p: Path, data: bytes):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(p)
+
+
+def _stamp():  # rebuilt rasters get a new tile cache and new URLs
+    return str(max(int(_path(x).stat().st_mtime) for x in ("slope", "aspect", "horizon") if _path(x).exists()))
+
+
+def _colour_tile(kind, z, x, y):
+    """Classes are coloured at full detail and the colours averaged, so zooming out doesn't flatten steep ground."""
+    b = tile_bounds(z, x, y)
+    k = 4 if z <= 12 else 2 if z == 13 else 1
+    n = 256 * k
+    if z >= 14:  # at or above native resolution: smooth edges
+        slope = _read("slope", b, (n, n), Resampling.bilinear)
+    else:
+        slope = _read("slope", b, (n, n))
+    if kind == "slope":
+        rgba = SLOPE_LUT[slope_class(slope)]
+    else:
+        asp = _read("aspect", b, (n, n))
+        cls = ((np.where(asp < 0, 0, asp) + 22.5) // 45).astype(int) % 8 + 1
+        rgba = ASPECT_LUT[np.where((slope < 10) | (asp < 0), 0, cls)]
+    if k > 1:
+        a = rgba[..., 3:].reshape(256, k, 256, k, 1)
+        c = (rgba[..., :3].reshape(256, k, 256, k, 3) * a).sum((1, 3))
+        a = a.sum((1, 3))
+        rgba = np.concatenate([c / np.maximum(a, 1), a / k ** 2], -1)
+    buf = io.BytesIO()
+    Image.fromarray(np.round(rgba).astype("uint8"), "RGBA").save(buf, "PNG", compress_level=4)
+    return buf.getvalue()
+
+
+def _missing(e):
+    return HTTPException(503, str(e))
+
+
+@router.get("/terrain/info")
+def info():
+    built = {n: _path(n).exists() for n in ["dem", "slope", "aspect", "horizon"]}
+    g = json.loads((GEO / "grid" / "grid.json").read_text()) if (GEO / "grid" / "grid.json").exists() else None
+    b = [round(v, 4) for v in (*lonlat(*g["bounds"][:2]), *lonlat(*g["bounds"][2:]))] if g else None
+    return {"ready": all(built.values()), "built": built, "bounds": b, "version": _stamp() if built["slope"] else None,
+            "attribution": ATTRIBUTION, "step_minutes": STEP, "slope_classes": SLOPE_CLASSES, "aspect_colors": ASPECTS}
+
+
+@router.get("/terrain/{kind}/{z}/{x}/{y}.png")
+def colour_tile(kind: str, z: int, x: int, y: int):
+    if kind not in ("slope", "aspect"):
+        raise HTTPException(404, "No such layer")
+    _check(z, x, y)
+    head = {"Cache-Control": "public, max-age=604800"}
+    try:
+        p = TILES / _stamp() / kind / f"{z}-{x}-{y}.png"
+        if p.exists():
+            return Response(p.read_bytes(), media_type="image/png", headers=head)
+        if not _overlaps(tile_bounds(z, x, y)):
+            return Response(status_code=204, headers=head)
+        data = _colour_tile(kind, z, x, y)
+    except (FileNotFoundError, ValueError) as e:
+        raise _missing(e)
+    _save(p, data)
+    return Response(data, media_type="image/png", headers=head)
+
+
+def _day(s: str | None) -> date:
+    if not s:
+        return datetime.now(TZ).date()
+    try:
+        d = date.fromisoformat(s)
+    except ValueError:
+        raise HTTPException(400, "Date must be YYYY-MM-DD")
+    if not 1950 <= d.year <= 2100:
+        raise HTTPException(400, "Date out of range")
+    return d
+
+
+def _clock(ts):
+    return datetime.fromtimestamp(ts, TZ).strftime("%H:%M")
+
+
+# Every tile of a day uses the same list of time steps (from the middle of the region); each tile still uses the sun's
+# position at its own centre for those times.
+MID = (44.3, -72.3)
+
+
+@router.get("/terrain/sun/{day}")
+def sun_day(day: str, lat: float = Query(MID[0], ge=40, le=50), lon: float = Query(MID[1], ge=-80, le=-65)):
+    d = _day(day)
+    ts, alt, az = day_steps(d, *MID)
+    up, down = sunrise_sunset(d, lat, lon)
+    return {"date": d.isoformat(), "times": [_clock(t) for t in ts], "altitude": np.round(alt, 1).tolist(),
+            "azimuth": np.round(az, 1).tolist(), "sunrise": _clock(up), "sunset": _clock(down), "step_minutes": STEP}
+
+
+@router.get("/terrain/sun/{day}/{z}/{x}/{y}")
+def sun_tile(day: str, z: int, x: int, y: int):
+    """256 x 256 bits per time step (8192 bytes each, most significant bit first), 1 = direct sun, then one more plane:
+    1 = has data. The browser draws any time of day, or the sum, from this one download."""
+    d = _day(day)
+    _check(z, x, y)
+    head = {"Cache-Control": "public, max-age=604800", "Content-Encoding": "gzip"}
+    b = tile_bounds(z, x, y)
+    try:
+        p = TILES / _stamp() / "sun" / d.isoformat() / f"{z}-{x}-{y}.gz"
+        if p.exists():
+            return Response(p.read_bytes(), media_type="application/octet-stream", headers=head)
+        if not _overlaps(b):
+            return Response(status_code=204)
+        ts, _, _ = day_steps(d, *MID)
+        alt, az = sun_position(ts, *_centre(b))
+        at = _sun_masks(b, (256, 256), ts, alt, az)
+        planes = [np.packbits(at(i)[0]).tobytes() for i in range(len(ts))]
+        planes.append(np.packbits(_read("slope", b, (256, 256)) >= 0).tobytes())
+    except (FileNotFoundError, ValueError) as e:
+        raise _missing(e)
+    data = gzip.compress(b"".join(planes), 5)
+    _save(p, data)
+    return Response(data, media_type="application/octet-stream", headers=head)
+
+
+# ---------------------------------------------------------------- one spot
+COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+
+
+def describe(lat: float, lon: float, day: date | None = None) -> dict | None:
+    """Everything about one spot, or None outside the data. Sun times are for bare ground."""
+    day = day or datetime.now(TZ).date()
+    v = {k: float(a[0]) for k, a in sample(["dem", "slope", "aspect", "tpi", *(f"sx_{w:03d}" for w in WINDS)], [lat], [lon]).items()}
+    if math.isnan(v["dem"]):
+        return None
+    x, y = merc(lon, lat)
+    b = (x - 5, y - 5, x + 5, y + 5)
+    t0 = datetime(day.year, day.month, day.day, tzinfo=TZ).timestamp()
+    ts = t0 + np.arange(0, 1440, 2) * 60.0   # finer than the map: every 2 minutes
+    alt, az = sun_position(ts, lat, lon)
+    keep = alt > -1                          # a summit sees the sun a little below the flat horizon
+    ts, alt, az = ts[keep], alt[keep], az[keep]
+    at = _sun_masks(b, (1, 1), ts, alt, az)
+    lit = np.array([bool(at(i)[0][0, 0]) for i in range(len(ts))])
+    edges = np.flatnonzero(np.diff(np.r_[0, lit.astype(int), 0]))
+    spans = [[_clock(ts[a]), _clock(ts[b - 1])] for a, b in zip(edges[::2], edges[1::2])]
+    up, down = sunrise_sunset(day, lat, lon)
+    a = v["aspect"]
+    shelter = {COMPASS[i]: round(v[f"sx_{w:03d}"], 1) for i, w in enumerate(WINDS)}
+    return {"lat": lat, "lon": lon, "elevation_m": round(v["dem"], 1), "slope_deg": round(v["slope"], 1),
+            "aspect_deg": None if a < 0 else round(a), "aspect": None if a < 0 else COMPASS[int((a + 22.5) // 45) % 8],
+            "tpi_m": round(v["tpi"], 1), "date": day.isoformat(), "sun_hours": round(float(lit.sum()) * 2 / 60, 1),
+            "sun_spans": spans, "sunrise_flat": _clock(up), "sunset_flat": _clock(down), "shelter_deg": shelter,
+            "note": "Bare ground from a 10 m elevation model: no trees, and cliffs smaller than about 10 m are smoothed out."}
+
+
+@router.get("/terrain/point")
+def point(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), date: str | None = None):
+    try:
+        d = describe(lat, lon, _day(date))
+    except FileNotFoundError as e:
+        raise _missing(e)
+    if d is None:
+        raise HTTPException(404, "Outside the terrain data")
+    return JSONResponse(d, headers={"Cache-Control": "no-cache"})
+
+
+# ---------------------------------------------------------------- tile cache upkeep
+def prune(keep_days: float = 30):
+    """Drop tiles made from older rasters, and sun tiles nobody has needed for a while (they take a moment to remake)."""
+    if not TILES.exists():
+        return
+    current = _stamp() if _path("slope").exists() else None
+    for d in TILES.iterdir():
+        if d.name != current:
+            shutil.rmtree(d, ignore_errors=True)
+            continue
+        for day in (d / "sun").glob("*"):
+            if time.time() - day.stat().st_mtime > keep_days * 86400:
+                shutil.rmtree(day, ignore_errors=True)
+
+
+async def background():
+    while True:
+        try:
+            await asyncio.to_thread(prune)
+        except Exception as e:
+            log.warning("terrain cache: %s", e)
+        await asyncio.sleep(86400)

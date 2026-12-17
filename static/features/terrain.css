@@ -1,0 +1,32 @@
+.sws { display: flex; flex-wrap: wrap; gap: 3px 10px; }
+.sw { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sw i { width: 13px; height: 13px; border-radius: 3px; border: 1px solid var(--line); }
+.legend small { display: block; margin-top: 4px; color: var(--text-2); line-height: 1.35; }
+
+.sunbar {
+  position: fixed; z-index: 1; bottom: 40px; left: calc(var(--panel-w) + 12px + (100vw - var(--panel-w) - 12px) / 2);
+  transform: translateX(-50%); width: min(440px, calc(100vw - var(--panel-w) - 320px)); min-width: 300px;
+  background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); padding: 10px 14px; font-size: 13px;
+}
+.sunbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sunbar input[type="date"] { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 8px; }
+.sunbar output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sunbar input[type="range"] { width: 100%; margin: 8px 0 2px; accent-color: var(--accent); }
+.sunbar p { color: var(--text-2); font-size: 12px; line-height: 1.35; }
+
+.terrain-popup .maplibregl-popup-content { background: var(--surface); color: var(--text); border-radius: 10px; font: inherit; font-size: 13px; line-height: 1.4; }
+.terrain-popup p { margin: 4px 0; }
+.terrain-popup small { color: var(--text-2); }
+
+.terrain-card {
+  position: fixed; z-index: 3; top: 60px; left: 10px; right: 10px; background: var(--surface); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 10px 14px; font-size: 13px; line-height: 1.4;
+}
+.terrain-card p { margin: 4px 0; }
+.terrain-card small { color: var(--text-2); }
+.terrain-card button { float: right; border: 0; background: none; padding: 6px 8px; margin: -6px -8px 0 8px; color: var(--text-2); }
+.terrain-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+
+@media (max-width: 720px) {
+  .sunbar { left: 10px; right: 10px; bottom: calc(34vh + 34px); width: auto; min-width: 0; transform: none; padding: 8px 12px; }
+}

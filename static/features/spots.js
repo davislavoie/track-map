@@ -1,0 +1,161 @@
+// Ski spot finder: the top of the Ski tab. Places and scores come from /api/spots (app/features/spots.py).
+import * as T from './_spots_text.js';
+import { snow as snowText, ago } from './_snow_text.js';
+
+const PINK = '#c2187a';
+const MODES = [['today', 'Today'], ['storm', 'After the storm'], ['terrain', 'Best terrain']];
+const PARTS = { cover: 'Cover', fresh: 'New snow', terrain: 'Terrain', near: 'Short walk', shade: 'Shade', shelter: 'Wind shelter' };
+
+export async function init(ctx) {
+  const { map, maplibregl, esc, fmt, state } = ctx;
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'features/spots.css' }));
+  const host = document.getElementById('ski-spots');
+  if (!host) return console.error('spots: the Ski tab is missing');
+  const h = { elev: m => fmt.elev(m), dist: m => fmt.dist(m), snow: cm => snowText(cm, state.units) };
+  const want = { mode: 'today', steep: 'any', drop: 0, walk: 0, priv: false, skied: false, unmapped: false, avy: false, here: false, limit: 12,
+    ...JSON.parse(localStorage.getItem('spots') || '{}'), limit: 12 };
+  let data = null, error = null, open = null, asked = 0, markers = [], loadedAt = 0, waiting = false;
+  const visible = () => ctx.currentTab() === 'ski';
+
+  // ------------------------------------------------------------ data
+  async function load(show = false) {
+    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, min_drop: want.drop, max_walk: want.walk, private: want.priv, skied: want.skied, unmapped: want.unmapped, avalanche: want.avy, limit: want.limit });
+    if (want.here) { const b = map.getBounds(); q.set('bbox', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }
+    localStorage.setItem('spots', JSON.stringify(want));
+    waiting = true; render();
+    try {
+      const d = await ctx.json(`api/spots?${q}`);
+      if (me !== asked) return;
+      data = d; error = null; loadedAt = Date.now();
+    } catch (e) { if (me !== asked) return; data = null; error = e.message; }
+    waiting = false;
+    if (!data?.spots.some(s => s.id === open)) open = null;
+    render(); draw();
+    if (show && !want.here && data?.spots.length) ctx.fitTo(box(data.spots.map(s => s.line)));   // the best ones may be off the screen
+  }
+
+  // ------------------------------------------------------------ map
+  const line = s => ({ type: 'Feature', properties: { id: s.id, on: s.id === open ? 1 : 0 }, geometry: { type: 'LineString', coordinates: s.line } });
+  ctx.onStyle(() => {
+    if (!map.getSource('spots')) map.addSource('spots', { type: 'geojson', data: ctx.EMPTY });
+    const layout = { 'line-join': 'round', 'line-cap': 'round' }, w = (a, b) => ['interpolate', ['linear'], ['zoom'], 8, ['case', ['==', ['get', 'on'], 1], a + 1, a], 15, ['case', ['==', ['get', 'on'], 1], b + 3, b]];
+    if (!map.getLayer('spots-casing')) map.addLayer({ id: 'spots-casing', type: 'line', source: 'spots', layout, paint: { 'line-color': '#fff', 'line-width': w(3.5, 8), 'line-opacity': .9 } });
+    if (!map.getLayer('spots-line')) map.addLayer({ id: 'spots-line', type: 'line', source: 'spots', layout, paint: { 'line-color': PINK, 'line-width': w(1.5, 4) } });
+    draw();
+  });
+  function draw() {
+    const list = visible() && data ? data.spots : [];
+    map.getSource('spots')?.setData({ type: 'FeatureCollection', features: list.map(line) });
+    markers.forEach(m => m.remove());
+    markers = list.map((s, i) => {
+      const el = document.createElement('button');
+      el.type = 'button'; el.className = 'spot-n spot-marker'; el.textContent = i + 1; el.title = s.name;
+      el.addEventListener('click', e => { e.stopPropagation(); select(s.id, { scroll: true }); });
+      return new maplibregl.Marker({ element: el }).setLngLat(s.line[0]).addTo(map);
+    });
+  }
+  const box = lines => { const x = lines.flat().map(p => p[0]), y = lines.flat().map(p => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+  function select(id, { scroll = false, fly = true } = {}) {
+    open = open === id && !scroll ? null : id;
+    render(); draw();
+    const s = data.spots.find(x => x.id === open);
+    if (!s) return;
+    if (ctx.PHONE.matches) ctx.setSheet('half');
+    if (fly) ctx.fitTo(box([s.line]));
+    if (scroll) host.querySelector('.spot.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  let moved = 0;
+  map.on('moveend', () => { if (want.here && visible() && !open) { clearTimeout(moved); moved = setTimeout(() => load(), 500); } });
+
+  // ------------------------------------------------------------ page
+  const sel = (k, label, opts) => `<select data-k="${k}" aria-label="${label}">${opts.map(([v, t]) => `<option value="${v}" ${String(want[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const chk = (k, t) => `<label><input type="checkbox" data-k="${k}" ${want[k] ? 'checked' : ''}> ${t}</label>`;
+
+  function state0() { // what the snow allows, before any list of places
+    const r = data?.readiness;
+    if (!r || want.mode === 'terrain') return want.mode === 'terrain' ? '<div class="spots-note">Ignores the snow: where the hills, trees and walk in look best once there is good cover. Good for scouting.</div>' : '';
+    const high = r.depth_high_cm == null ? '' : ` Typical depth on the higher lines: ${h.snow(r.depth_high_cm)}${r.storm_high_cm >= 2 ? `, with ${h.snow(r.storm_high_cm)} forecast in 48 h` : ''}.`;
+    const n = want.mode === 'storm' ? r.ready_storm : r.ready, when = want.mode === 'storm' ? 'after the next 48 h' : 'right now';
+    const head = n === 0 ? `None of these places has enough snow ${when}.` : n < 150 ? `Only ${n} of ${fmt0(r.all)} places have enough snow ${when}.` : `${fmt0(n)} of ${fmt0(r.all)} places have enough snow ${when}.`;
+    return `<div class="spots-note"><b>${head}</b>${high}${n < 150 ? ' The list below is the least bad. Try Best terrain to scout for later.' : ''}</div>`;
+  }
+  const fmt0 = n => n.toLocaleString();
+
+  function profile(s) {
+    const e = s.profile.map(p => p[1]), lo = Math.min(...e), hi = Math.max(...e), L = s.profile.at(-1)[0] || 1;
+    const pts = s.profile.map(([d, z]) => `${(d / L * 100).toFixed(1)},${(4 + (1 - (z - lo) / (hi - lo || 1)) * 52).toFixed(1)}`).join('L');
+    return `<svg class="spot-profile" viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Profile from ${h.elev(hi)} down to ${h.elev(lo)}"><path d="M0,60L${pts}L100,60Z"/></svg>`;
+  }
+
+  function body(s) {
+    const storm = want.mode === 'storm', av = T.avalancheText(s), mid = s.line[s.line.length >> 1];
+    const rows = [
+      want.mode !== 'terrain' && s.snow && ['Cover', esc(T.coverText(s.snow.depth_cm, s.forest['5'] || 0, h))],
+      want.mode !== 'terrain' && ['New snow', esc(T.freshText(s, storm, h) || 'Unknown right now.')],
+      want.mode !== 'terrain' && T.windText(s, storm) && ['Wind', esc(T.windText(s, storm))],
+      ['Hazard', `<span class="${['', 'some', 'warn'][av.level]}">${esc(av.text)}</span>`],
+      ['Trees', esc(T.treesText(s))],
+      ['Slope', `Faces ${esc(T.facing(s.aspect) || 'several ways')}, typically ${Math.round(s.slope[1])}°, steepest tenth over ${Math.round(s.slope[2])}°. ${esc(T.sunText(s))}`],
+      ['Land', esc(T.accessText(s)) + (s.natural > .05 ? ' Partly a state natural area: no cutting.' : '')],
+      ['Parking', esc(T.walkText(s, h))],
+      ['Known?', esc(T.knownText(s, h)) + (s.skied >= .3 ? ' You have skied here.' : s.been >= .3 ? ' One of your other tracks (not logged as skiing) passes along it.' : '')],
+    ].filter(Boolean);
+    const [lon, lat] = mid, p = s.parking[0];
+    return `<div class="spot-body">${profile(s)}<ul>${rows.map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul>
+      <div class="spot-parts" aria-label="What the score is made of">${Object.entries(PARTS).filter(([k]) => s.parts[k] != null).map(([k, t]) => `<span>${t}</span><i style="--v:${Math.round(s.parts[k] * 100)}%" title="${Math.round(s.parts[k] * 100)} of 100"></i>`).join('')}</div>
+      <div class="spot-acts"><button type="button" class="action" data-act="plan">Plan this tour</button><button type="button" class="action" data-act="snow">Full snow report</button></div>
+      <div class="spots-links"><a href="https://caltopo.com/map.html#ll=${lat},${lon}&z=15" target="_blank" rel="noopener">CalTopo</a>
+        ${p ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Drive to parking</a>` : ''}
+        <a href="https://www.google.com/maps/@${lat},${lon},900m/data=!3m1!1e3" target="_blank" rel="noopener">Satellite photo</a></div></div>`;
+  }
+
+  function card(s, i) {
+    const on = s.id === open, p = s.parking[0];
+    return `<div class="spot ${on ? 'on' : ''}" data-id="${esc(s.id)}"><button type="button" class="spot-head" aria-expanded="${on}"><span class="spot-n">${i + 1}</span>
+      <span><b>${esc(s.name)}</b><small>${h.elev(s.drop)} down over ${h.dist(s.length)} · ${Math.round(s.slope[1])}° · faces ${esc(T.facing(s.aspect) || 'mixed')}${p ? ` · ${h.dist(p.distance_m)} from parking` : ''}</small></span>
+      <span class="spot-score">${s.score}<small>of 100</small></span></button>${on ? body(s) : ''}</div>`;
+  }
+
+  function render() {
+    const F = state.units === 'imperial', ft = (m, f) => (F ? f : `${m} m`);
+    host.innerHTML = `<div class="spots"><h2>Find a new spot</h2>
+      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.</p>
+      <div class="spots-modes">${MODES.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
+      <div class="spots-filters">
+        ${sel('steep', 'Steepness', [['any', 'Steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}
+        ${sel('drop', 'Vertical', [[0, 'Vertical'], [200, `Over ${ft(200, '650 ft')}`], [300, `Over ${ft(300, '1,000 ft')}`], [450, `Over ${ft(450, '1,500 ft')}`]])}
+        ${sel('walk', 'Distance from parking to the bottom of the run', [[0, 'Walk in'], [1609, `Under ${F ? '1 mi' : '1.6 km'}`], [3219, `Under ${F ? '2 mi' : '3.2 km'}`], [4828, `Under ${F ? '3 mi' : '4.8 km'}`]])}
+      </div>
+      <div class="spots-checks">${chk('here', 'Only this map view')}${chk('unmapped', 'Off the known maps')}${chk('priv', 'Include private land')}${chk('skied', 'Include skied')}${chk('avy', 'Avalanche terrain')}</div>
+      ${state0()}
+      ${error ? `<div class="spots-note">${esc(error)}.</div>` : !data ? '<p class="sub">Looking…</p>' : data.spots.length ? `
+        <p class="sub" aria-live="polite">${waiting ? 'Looking…' : `${fmt0(data.total)} match${data.hidden_skied ? `, ${fmt0(data.hidden_skied)} near your own ski tracks left out` : ''}${data.hidden_avalanche ? `, ${fmt0(data.hidden_avalanche)} in avalanche terrain left out` : ''}. Best first${want.here ? '' : ', at most two per mountain'}.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>
+        ${data.spots.map(card).join('')}
+        ${data.spots.length === want.limit && want.limit < 60 ? '<button type="button" class="action spots-more">Show more</button>' : ''}` : '<div class="spots-note">Nothing matches. Loosen a filter or move the map.</div>'}
+      </div>`;
+  }
+
+  host.addEventListener('click', e => {
+    const b = e.target.closest('button'), id = e.target.closest('.spot')?.dataset.id, s = data?.spots.find(x => x.id === id);
+    if (!b) return;
+    if (b.dataset.mode) { want.mode = b.dataset.mode; want.limit = 12; open = null; load(true); }
+    else if (b.matches('.spots-more')) { want.limit = Math.min(60, want.limit + 12); load(); }
+    else if (b.dataset.act === 'snow') ctx.snowReport?.(s.line[s.line.length >> 1][1], s.line[s.line.length >> 1][0], (s.top + s.bottom) / 2, s.name);
+    else if (b.dataset.act === 'plan') dispatchEvent(new CustomEvent('trackmap:plan', { detail: { name: s.name, profile: 'ski', points: T.tour(s) } }));
+    else if (b.matches('.spot-head')) select(id);
+  });
+  host.addEventListener('change', e => {
+    const k = e.target.dataset.k;
+    if (!k) return;
+    want[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'steep' ? e.target.value : +e.target.value;
+    want.limit = 12;
+    load(true);
+  });
+  document.getElementById('units').addEventListener('click', render);
+  // the Ski tab belongs to snow.js: follow it by its visibility
+  const tabEl = host.closest('section');
+  const follow = () => { if (!tabEl.hidden && Date.now() - loadedAt > 10 * 6e4) load(); else draw(); };
+  new MutationObserver(follow).observe(tabEl, { attributes: true, attributeFilter: ['hidden'] });
+  render();
+  follow();
+}

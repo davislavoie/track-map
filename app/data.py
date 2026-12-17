@@ -461,6 +461,10 @@ class Store:
             self.updated, self.error = time.time(), None
         log.info("refreshed %d activities (%d new) in %.1fs", len(acts), new, time.time() - t0)
 
+    def tracks_by_id(self) -> list[tuple[str, float, dict]]:
+        with self.lock:
+            return [(e["id"], self.acts[e["id"]]["start"], self.acts[e["id"]]["detail"]) for e in self.index]
+
     def detail(self, aid: str) -> dict | None:
         with self.lock:
             act = self.acts.get(aid)
