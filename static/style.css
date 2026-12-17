@@ -371,3 +371,4 @@ button:active { transform: scale(.98); }
 
 /* a card on the map wins over the legend (phones have no room for both) */
 @media (max-width: 720px) { body:has(.maplibregl-popup) .legend { display: none; } .legend { top: calc(118px + env(safe-area-inset-top)); } }
+.mid-pan, .mid-pan canvas { cursor: grabbing !important; }

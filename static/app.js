@@ -209,9 +209,49 @@ function skyFor() {
       : { 'sky-color': '#7fb4e6', 'horizon-color': '#e7eef5', 'fog-color': '#eef2f6', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.3, 'atmosphere-blend': 0.7 };
 }
 function setInteraction3D(on) {
-  // 2D: no accidental rotating. 3D: right-drag / ctrl-drag / two fingers tilt and rotate.
-  [map.dragRotate, map.touchPitch].forEach(h => (on ? h.enable() : h.disable()));
+  // Mouse: right-drag (or ctrl-drag) always tilts and turns; in 2D it switches 3D on as it starts (see below).
+  // Touch: two-finger tilt and turn only in 3D, so pinching a flat map never twists it by accident.
+  map.dragRotate.enable();
+  on ? map.touchPitch.enable() : map.touchPitch.disable();
   on ? map.touchZoomRotate.enableRotation() : map.touchZoomRotate.disableRotation();
+}
+// Right-drag on a flat map: go 3D right away, without the camera swing, so the drag itself does the tilting.
+const into3D = e => {
+  if (state.terrain || flight || !e.originalEvent || e.originalEvent.type.startsWith('touch')) return;
+  state.terrain = true;
+  localStorage.setItem('terrain', '1');
+  applyTerrain(false);
+  if (state.detail) renderFlyButton();
+};
+map.on('rotatestart', into3D);
+map.on('pitchstart', into3D);
+
+// Middle button drags the map, like the left one (MapLibre only pans with the left button). Short glide on release.
+{
+  const box = map.getCanvasContainer();
+  let last = null, vel = [0, 0], t0 = 0;
+  box.addEventListener('mousedown', e => {
+    if (e.button !== 1) return;
+    e.preventDefault();                       // no browser auto-scroll
+    map.stop();
+    last = [e.clientX, e.clientY]; vel = [0, 0]; t0 = performance.now();
+    box.classList.add('mid-pan');
+  });
+  box.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+  window.addEventListener('mousemove', e => {
+    if (!last) return;
+    const d = [e.clientX - last[0], e.clientY - last[1]], now = performance.now(), dt = Math.max(1, now - t0);
+    map.panBy([-d[0], -d[1]], { animate: false });
+    vel = [.6 * vel[0] + .4 * d[0] / dt, .6 * vel[1] + .4 * d[1] / dt];
+    last = [e.clientX, e.clientY]; t0 = now;
+  });
+  window.addEventListener('mouseup', e => {
+    if (e.button !== 1 || !last) return;
+    last = null;
+    box.classList.remove('mid-pan');
+    const speed = Math.hypot(...vel);
+    if (speed > .3 && performance.now() - t0 < 80) map.panBy([-vel[0] * 260, -vel[1] * 260], { duration: 500, easing: t => 1 - (1 - t) ** 3 });
+  });
 }
 function applyTerrain(animate = true) {
   if (!map.getSource('dem')) return;
