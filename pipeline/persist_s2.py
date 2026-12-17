@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every partly clear Sentinel-2 view of the hills in spring -> GEO_DIR/powder/persist/scenes/*.tif, the input of persist_model.py.
 
-  python pipeline/persist_s2.py                  15 March - 10 June, 2018-2026 (about 1,200 scenes, 1-2 hours, ~3 GB kept)
+  python pipeline/persist_s2.py                  15 March - 10 June, 2018-2026 (about 1,000 scenes, 1-3 hours, ~3 GB)
   python pipeline/persist_s2.py 18TXQ 18TXP      some tiles only
 
 Only the blocks with ground above MIN_ELEV are read, at 20 m (the first overview of the 10 m bands). Kept per scene, where clear:

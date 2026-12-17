@@ -82,7 +82,9 @@ def parts(f, k, wind):
              height=ramp(dem, 400, 740), crest=ramp(crest, -5, 25) * (1 - .6 * ramp(crest, 260, 520)), cool=1 - .8 * ramp(smooth(f["solar_winter"]), 1.9, 3.0),
              feed=.4 + .6 * ramp(rise, 80, 400))
     v = np.exp(sum(W[n] * np.log(np.maximum(p[n], .02)) for n in W))
-    # evidence from the weather and from space: % extra snow from drifting (4 winters' mean), days of soft snow, later melt-out
+    # evidence from the weather and from space: % extra snow from drifting (4 winters' mean), days of soft snow, later melt-out.
+    # Powder days is a regional signal: it barely helps (or slightly hurts) picking one slope over its neighbours, but it is what
+    # lifts the snowier areas up a region-wide list, which is how the list is used.
     for extra, lo, hi in (("powder_load_mean", 0, 10), ("powder_days_mean", 15, 55), ("snow_persist", -5, 15)):
         if extra in f:
             e = ramp(f[extra], lo, hi)

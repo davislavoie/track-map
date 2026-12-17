@@ -8,7 +8,7 @@
 melt     Per 20 m pixel and spring, the day the snow was gone. Each pixel is its own yardstick: snow index in late March (snow under the
          trees as far as it shows) against its index in late May (none). A pixel where the two look alike cannot be seen into.
 fit      The melt-out day expected from height, slope, sun, aspect, trees and valley position: boosted trees, one model per spring,
-         predicting only 10 km squares it was not fitted on. What is left over, less its ~5 km average (a warmer valley, a snowier
+         predicting only 10 km squares it was not fitted on. What is left over, less its ~12 km average (a warmer valley, a snowier
          range, a storm that missed), averaged over the springs, is the result.
 patches  The strongest, most consistent patches of half a hectare or more, 8-38 degrees, outside ski areas.
 check    Honest numbers: wind shelter, known drifts, spring against spring -> powder/persist/report.json
@@ -443,7 +443,6 @@ def fit(bbox, tag):
             cv[y] = {"pixels": n, "rmse_days": round((sse / n) ** .5, 2), "r2": round(1 - sse / sst, 3), "importance": {a: round(float(v), 3) for a, v in zip(FEATURES, np.mean([q[3] for q in s], 0))}}
             print(y, cv[y], flush=True)
     (DIR / f"{tag}cv.json").write_text(json.dumps(cv, indent=1))
-    own = [cv.get(y, {}).get("rmse_days", 15) for y in YEARS]
     small = new(DIR / f"{tag}resid.part", "int8", -128, len(YEARS))
     with ProcessPoolExecutor(WORKERS, initializer=_load, initargs=(tag,)) as ex:
         for u, a in ex.map(_apply, [(u, tag) for u in us]):
@@ -453,6 +452,14 @@ def fit(bbox, tag):
                 small.write(np.where(np.isfinite(res) & ok, np.clip(np.round(np.nan_to_num(res)), -127, 127), -128).astype("i1"), window=Window(c, r, w, h))
     small.close()
     (DIR / f"{tag}resid.part").replace(DIR / f"{tag}resid.tif")
+    persist(bbox, tag)
+
+
+def persist(bbox, tag):
+    """resid.tif -> snow_persist.tif and snow_persist_n.tif (rerun alone to try another SIGMA_M)."""
+    us = units(bbox)
+    cv = {int(k): v for k, v in json.loads((DIR / f"{tag}cv.json").read_text()).items()}
+    own = [cv.get(y, {}).get("rmse_days", 15) for y in YEARS]
     field = regional(us, tag)
     days, years = (create(n, dt, nd, k, folder=DIR if tag else GRID, interleave="band") for n, dt, nd, k in ((f"{tag}snow_persist", "int8", -128, 1), (f"{tag}snow_persist_n", "uint8", 255, 3)))
     rs, gs, ss = (rasterio.open(DIR / f"{tag}{n}.tif") for n in ("resid", "gap", "range"))
@@ -479,7 +486,7 @@ def fit(bbox, tag):
     finish(years, "nearest", source=src, vintage="springs 2018-2026", bands="1 springs seen (0 = cannot tell); 2 % of them later than expected; 3 NDSI contrast snow - bare x 100 (under 30 = cannot see the ground)")
 
 
-CELL, SIGMA_M = 16, 5000     # the regional field: 320 m cells, smoothed over about 5 km of ground
+CELL, SIGMA_M = 16, 12000    # the regional field: 320 m cells, smoothed over about 12 km of ground
 
 
 def smooth_field(tot, cnt, sigma):
@@ -497,7 +504,7 @@ def smooth_field(tot, cnt, sigma):
 
 def regional(us, tag):
     """What a whole hillside or range does in a spring (warmer valley, a snowier range, a storm that missed): the residual smoothed
-    over ~5 km, per spring. Taken off so a patch is compared with its own neighbourhood, and the model needs no map position."""
+    over ~12 km, per spring. Taken off so a patch is compared with its own neighbourhood, and the model needs no map position."""
     crs, t, W, H = half()
     Hc, Wc = -(-H // CELL), -(-W // CELL)
     tot, cnt = np.zeros((len(YEARS), Hc, Wc), "f4"), np.zeros((len(YEARS), Hc, Wc), "f4")
@@ -547,6 +554,9 @@ def everything(bbox, tag, names):
 def patches(bbox, tag, keep=300):
     L, r0, c0 = everything(bbox, tag, ("slope", "aspect", "dem", "forest_type", "access", "canopy", "sx_270", "sx_315"))
     crs, t, W, H = half()
+    with rasterio.open(GRID / "land_flags.tif") as f:      # how far to the nearest ski area: snowmaking and grooming spill over edges
+        fl = f.read(1, window=Window(c0 * 2, r0 * 2, L["dem"].shape[1] * 2, L["dem"].shape[0] * 2))[::2, ::2]
+    to_ski = ndimage.distance_transform_edt((fl & 3) == 0) * 20 * np.cos(np.radians(44.4))
     d = L["days"]
     ok = np.isfinite(d)
     # average over 3 x 3 pixels that could be seen; a patch must hold together in space, year after year
@@ -583,14 +593,16 @@ def patches(bbox, tag, keep=300):
             x, y = t * (col, row)
             a = np.radians(v["aspect"][v["aspect"] >= 0])
             asp = float(np.degrees(np.arctan2(np.sin(a).mean(), np.cos(a).mean())) % 360) if len(a) else None
+            nr = lambda q: None if np.isnan(q).all() else round(float(np.nanmean(q)), 1)
             mode = lambda q: int(np.bincount(np.nan_to_num(q).astype(int)).argmax())
             se = float(np.std(med, ddof=1) / len(med) ** .5)
             found.append({"lat": round(float(np.degrees(np.arctan(np.sinh(y / 6378137.0)))), 5), "lon": round(float(np.degrees(x / 6378137.0)), 5),
                           "hectares": round(float(m.sum() * px / 1e4), 2), "days_later": round(float(v["days"].mean()), 1), "days_se": round(se, 1),
                           "years_seen": len(med), "years_consistent": int((med > 0).sum()), "slope": round(float(np.nanmean(v["slope"])), 1),
                           "aspect": None if asp is None else round(asp), "elev_m": round(float(v["dem"].mean())), "forest": mode(v["forest_type"]),
-                          "canopy_pct": round(float(np.nanmean(v["canopy"]))), "access": mode(v["access"]),
-                          "shelter_w": round(float(np.nanmean(v["sx_270"])), 1), "shelter_nw": round(float(np.nanmean(v["sx_315"])), 1)})
+                          "canopy_pct": None if np.isnan(v["canopy"]).all() else round(float(np.nanmean(v["canopy"]))), "access": mode(v["access"]),
+                          "shelter_w": nr(v["sx_270"]), "shelter_nw": nr(v["sx_315"]),
+                          "ski_area_m": round(float(to_ski[box][m].min()), -1)})
     for p in found:      # the lowest the effect could plausibly be, with a nod to size
         p["score"] = round((p["days_later"] - p["days_se"]) * p["years_consistent"] / p["years_seen"] * min(1.5, p["hectares"] ** .15), 2)
     found.sort(key=lambda p: -p["score"])
@@ -685,7 +697,7 @@ def main():
     bbox, tag = tuple(map(float, a.bbox.split(","))), a.tag + "_" if a.tag else ""
     for s in a.steps or ("melt", "fit", "patches", "check"):
         print("==", s, flush=True)
-        {"melt": melt, "fit": fit, "patches": patches, "check": check}[s](bbox, tag)
+        {"melt": melt, "fit": fit, "persist": persist, "patches": patches, "check": check}[s](bbox, tag)
 
 
 if __name__ == "__main__":

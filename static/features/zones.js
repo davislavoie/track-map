@@ -2,7 +2,7 @@
 // A layer in "Find your line": lines where OpenStreetMap has them, a pin for every zone, and a card on tap.
 // The same zones are the yardstick for the spot finder's computer-picked lines (private notes, not in this repo).
 
-const KIND = { glade: 'Glade zone', trail: 'Ski trail', ravine: 'Ravine' };
+const KIND = { glade: 'Glade zone', trail: 'Ski trail', ravine: 'Ravine', tour: 'Your guidebook tour' };
 const COLOR = '#0d7d74', RAVINE = '#c2410c';
 const AVY = {
   forecast: 'Avalanche terrain. Read the Mount Washington Avalanche Center forecast the same morning, and carry beacon, shovel and probe with a partner who knows how to use them.',
@@ -54,7 +54,7 @@ export async function init(ctx) {
     markers = data.zones.map(z => {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = `zn-pin zn-${z.kind}${z.status !== 'open' ? ' zn-private' : ''}`;
+      el.className = `zn-pin zn-${z.kind}${z.status !== 'open' ? ' zn-private' : ''}${z.mine ? ' zn-mine' : ''}`;
       el.setAttribute('aria-label', `${z.name}, ${KIND[z.kind]}`);
       el.innerHTML = `<i></i><span>${esc(z.name)}</span>`;
       el.addEventListener('click', e => { e.stopPropagation(); open(z.id); });
@@ -86,7 +86,7 @@ export async function init(ctx) {
     const rows = [
       ['Getting there', esc(z.access) + (z.parking ? `<small>Park: ${esc(z.parking.name)}</small>` : '')],
       ['Rules', z.rules.length ? `<ul>${z.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''],
-      ['Season', esc(z.season || '')],
+      [z.mine ? 'Distance' : 'Season', esc(z.season || '')],
       ['Run by', esc(z.organisation)],
       ['Where', z.where === 'point' ? esc(z.location_note || 'The pin marks the zone, not a line.') : 'Lines from OpenStreetMap: check them against the signs.'],
     ].filter(r => r[1]).map(([k, v]) => `<div class="zn-row"><dt>${k}</dt><dd>${v}</dd></div>`).join('');
@@ -97,7 +97,7 @@ export async function init(ctx) {
     el.className = 'zn-card';
     el.innerHTML = `<h2>${esc(z.name)}</h2><p class="zn-sub">${esc(z.area)}</p><p class="zn-facts">${esc(facts)}</p>${avy}${steep}
       <p>${esc(z.what)}</p><dl>${rows}</dl>
-      <p class="zn-src">${link(z.source, `Official page (${host(z.source)})`)}${z.links.map(l => ` · ${link(l.url, l.label)}`).join('')}<br>Checked ${esc(z.checked)}. Conditions and rules change: the official page wins.</p>
+      <p class="zn-src">${z.mine ? `From your own notes${z.checked ? `, ${esc(z.checked)}` : ''}. Only you see this. Check conditions and land rules before you go.` : `${link(z.source, `Official page (${host(z.source)})`)}${z.links.map(l => ` · ${link(l.url, l.label)}`).join('')}<br>Checked ${esc(z.checked)}. Conditions and rules change: the official page wins.`}</p>
       <div class="zn-acts">
         <button type="button" data-act="snow" ${ctx.snowReport && z.in_region ? '' : 'disabled'}>Snow report</button>
         <button type="button" data-act="plan">Plan</button>
@@ -146,7 +146,7 @@ export async function init(ctx) {
     desc: 'Sanctioned glades, old CCC ski trails and ravines in Vermont and New Hampshire, from the official pages',
     async show() { on = true; if (await load()) { draw(); pins(); } },
     hide() { on = false; undraw(); pins(); popup?.remove(); },
-    legend: () => `<div class="zn-key"><i style="background:${COLOR}"></i>Glade or ski trail</div><div class="zn-key"><i style="background:${RAVINE}"></i>Ravine: avalanche terrain</div>
+    legend: () => `<div class="zn-key"><i style="background:${COLOR}"></i>Glade or ski trail</div><div class="zn-key"><i style="background:${RAVINE}"></i>Ravine: avalanche terrain</div>${data?.zones.some(z => z.mine) ? '<div class="zn-key"><i class="zn-key-mine"></i>Your guidebook tours (trailheads)</div>' : ''}
       <small style="color:var(--text-2)">Facts from each group's or agency's page; lines from OpenStreetMap. Not checked on the ground by us.</small>`,
   });
   window.addEventListener('trackmap:zone', e => { if (e.detail?.id) { if (!on) ctx.setLayer('zones', true); open(e.detail.id); } });
