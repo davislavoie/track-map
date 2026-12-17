@@ -377,6 +377,10 @@ $('chips').addEventListener('click', e => {
 });
 $('chips').addEventListener('mousedown', e => e.shiftKey && e.preventDefault()); // no text selection
 $('search').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); });
+$('menu-heat').addEventListener('click', e => {   // stays open: both can be on
+  const id = e.target.closest('button')?.dataset.layer;
+  if (id) setLayer(id, !ctx.isLayerOn(id));
+});
 $('menu-year').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -984,7 +988,14 @@ function setLayer(id, on) {
   localStorage.setItem('layers', JSON.stringify([...savedLayers]));
   renderLayers();
 }
-const renderLayers = () => { ui?.renderSettings(); if (pills) pills.heat.set('Heatmap', ctx.isLayerOn('heatmap'), ctx.isLayerOn('heatmap') ? () => setLayer('heatmap', false) : null); };
+const HEATS = [['heatmap', 'My activities'], ['osm-traces', 'Other people (GPS traces)']];
+const renderLayers = () => {
+  ui?.renderSettings();
+  if (!pills) return;
+  const have = HEATS.filter(([id]) => layers.some(l => l.id === id)), on = have.filter(([id]) => ctx.isLayerOn(id));
+  pills.heat.set('Heatmap', on.length > 0, on.length ? () => on.forEach(([id]) => setLayer(id, false)) : null);
+  $('menu-heat').innerHTML = have.map(([id, name]) => `<button type="button" data-layer="${id}" aria-pressed="${ctx.isLayerOn(id)}">${name}</button>`).join('');
+};
 ui = createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase, toggle3D,
   locate() {
     if (!isSecureContext) return ui.toast('Your browser only shares your location with https pages. See the README: one Tailscale command turns that on.');
@@ -1034,7 +1045,7 @@ const ctx = {
 pills = {
   sports: ui.addPill({ id: 'sports', label: 'All sports', icon: ICONS.sports, menu: $('menu-sports') }),
   year: ui.addPill({ id: 'year', label: 'Any year', icon: ICONS.year, menu: $('menu-year') }),
-  heat: ui.addPill({ id: 'heat', label: 'Heatmap', icon: ICONS.heat, onClick: () => setLayer('heatmap', !ctx.isLayerOn('heatmap')) }),
+  heat: ui.addPill({ id: 'heat', label: 'Heatmap', icon: ICONS.heat, menu: $('menu-heat') }),
 };
 
 // Parts of the base map that can be switched off.
