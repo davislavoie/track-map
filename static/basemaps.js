@@ -8,9 +8,9 @@ const FONT = ['Noto Sans Regular'], BOLD = ['Noto Sans Bold'], ITALIC = ['Noto S
 
 export const BASES = ['winter', 'satellite', 'topo'];
 const LOOK = {
-  // text, halo; road, its edge; trail, its edge; contour, its strength; water name
-  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#8a3f12', trailEdge: 'rgba(255,255,255,.55)', contour: '#1f5f8f', lines: .2, water: '#1d4f7c' },
-  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#ffffff', trailEdge: 'rgba(0,0,0,.45)', contour: '#ffffff', lines: .3, water: '#d6e9f8' },
+  // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
+  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#8a3f12', trailEdge: 'rgba(255,255,255,.55)', contour: '#c2560f', lines: .9, contourEdge: 'rgba(255,255,255,.6)', water: '#1d4f7c' },
+  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#ffffff', trailEdge: 'rgba(0,0,0,.45)', contour: '#ffffff', lines: .9, contourEdge: 'rgba(0,0,0,.45)', water: '#d6e9f8' },
   topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#8a5a34', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .75, water: '#4f7c9d' },
   dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#c79a72', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .35, water: '#8fb4d0' },
 };
@@ -25,9 +25,13 @@ const z = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
 const cls = (...k) => ['match', ['get', 'class'], k, true, false];
 
 function contours(c, feet) {
+  const e = c.contourEdge, width = e ? [1.5, .8] : [1.1, .55];       // [index line, other lines]; a little heavier on pictures
+  const w = add => ['match', ['get', 'level'], 1, width[0] + add, width[1] + add];
   return [
+    ...(e ? [{ id: 'c-edge', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11,
+      paint: { 'line-color': e, 'line-opacity': z(11, .6, 13, 1), 'line-width': w(1.4) } }] : []),
     { id: 'c-line', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11,
-      paint: { 'line-color': c.contour, 'line-opacity': z(11, c.lines * .5, 14, c.lines), 'line-width': ['match', ['get', 'level'], 1, 1.1, .55] } },
+      paint: { 'line-color': c.contour, 'line-opacity': z(11, c.lines * (e ? .8 : .5), 14, c.lines), 'line-width': w(0) } },
     { id: 'c-name', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 13, filter: ['>', ['get', 'level'], 0],
       layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['number-format', ['get', 'ele'], {}], feet ? ' ft' : ' m'], 'text-size': 10, 'text-font': FONT, 'symbol-spacing': 320 },
       paint: { 'text-color': c.contour, 'text-halo-color': c.halo, 'text-halo-width': 1.2 } },
