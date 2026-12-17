@@ -14,7 +14,9 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
   const box = map.getCanvasContainer();
   let drag = null;          // { pivot: MercatorCoordinate, x, y, moved, button }
   let vel = [0, 0];         // pixels per ms, for the glide after release
-  let lastT = 0, frame = 0, glide = 0;
+  let want = [0, 0];        // pixels of drag not yet shown (dx, dy)
+  let lastT = 0, lastF = 0, frame = 0, glide = 0, released = false;
+  const CHASE = 18;         // ms: each frame shows this share of the drag not yet shown. Spreads uneven mouse events evenly over frames.
   let suppressMenu = false, pendingMenu = null, settling = false;
   const SETTLE = 4000;      // ms after switching 3D on during which the ground may still be rising
 
@@ -35,12 +37,13 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
   // under the mouse stays where it is instead of sliding up the screen.
   function lift() {
     const pv = drag?.pivot;
-    if (!pv?.ll || !map.getTerrain()) return;
+    if (!pv?.ll || !map.getTerrain()) return false;
     const h = map.queryTerrainElevation(pv.ll);
-    if (h == null || Math.abs(h - pv.h) < .2) return;
+    if (h == null || Math.abs(h - pv.h) < .2) return false;
     const dz = h - pv.h;
     drag.pivot = Object.assign(MercatorCoordinate.fromLngLat(pv.ll, h), { ll: pv.ll, h });
     map.jumpTo({ elevation: (map.getCenterElevation?.() ?? 0) + dz });
+    return true;
   }
   // Mercator: x east, y SOUTH, z up. Work in (east, north, up) and turn back.
   const enu = (q, o) => [q.x - o.x, o.y - q.y, q.z - o.z];
@@ -104,37 +107,47 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
     map.jumpTo({ center: q.toLngLat(), elevation: q.toAltitude(), bearing: bearing + dB, pitch: pitch + dP });
   }
 
+  // One loop at the screen's rate while a drag is moving. Each frame: move the camera, then make MapLibre draw at once (redraw)
+  // rather than in the following frame, so the picture is never a frame behind and every frame gets exactly one step.
   function tick(t) {
     frame = 0;
+    const dt = Math.min(50, Math.max(1, t - lastF)); lastF = t;
     if (settling) {
-      lift();
+      if (lift()) map.redraw();
       if (performance.now() - drag.t3d > SETTLE) return done();
       frame = requestAnimationFrame(tick);
       return;
     }
-    if (glide && drag) {
-      const dt = Math.min(32, t - lastT || 16);
-      const k = Math.exp(-dt / 140);              // ~140 ms time constant: a short, soft stop
-      vel = [vel[0] * k, vel[1] * k];
-      step(vel[0] * dt, vel[1] * dt);
-      if (Math.hypot(...vel) < .01) return finish();
+    if (!drag) return;
+    let dx = 0, dy = 0;
+    if (want[0] || want[1]) {
+      const k = Math.hypot(...want) < .3 ? 1 : 1 - Math.exp(-dt / CHASE);
+      dx = want[0] * k; dy = want[1] * k;
+      want = k === 1 ? [0, 0] : [want[0] - dx, want[1] - dy];
     }
-    lastT = t;
-    if (drag && glide) frame = requestAnimationFrame(tick);
+    if (glide) {
+      const g = Math.exp(-dt / 140);               // ~140 ms time constant: a short, soft stop
+      vel = [vel[0] * g, vel[1] * g];
+      dx += vel[0] * dt; dy += vel[1] * dt;
+      if (Math.hypot(...vel) < .01) glide = 0;
+    }
+    if (dx || dy) { step(dx, dy); map.redraw(); }
+    if (released && !glide && !want[0] && !want[1]) return finish();
+    if (glide || want[0] || want[1]) frame = requestAnimationFrame(tick);
   }
-  const kick = () => { if (!frame) frame = requestAnimationFrame(tick); };
+  const kick = () => { if (!frame) { lastF = performance.now() - 16; frame = requestAnimationFrame(tick); } };
 
   // ------------------------------------------------ mouse
   function down(e) {
     const rightish = e.button === 2 || (e.button === 0 && (e.ctrlKey || e.metaKey));
     if (!rightish || busy()) return;
-    if (glide) finish();
+    if (drag && !settling) finish();               // still gliding or catching up from the last drag
     if (settling) done();
     e.preventDefault();
     const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (e.button === 0) e.stopPropagation();       // ctrl-drag: not a pan as well
     drag = { x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, sx: x, sy: y, moved: false, button: e.button, pivot: null };
-    vel = [0, 0]; lastT = performance.now();
+    vel = [0, 0]; want = [0, 0]; released = false; lastT = performance.now();
     window.addEventListener('mousemove', move, true);
     window.addEventListener('mouseup', up, true);
   }
@@ -162,10 +175,9 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
     const now = performance.now(), dt = Math.max(1, now - lastT);
     vel = [.7 * vel[0] + .3 * dx / dt, .7 * vel[1] + .3 * dy / dt];
     lastT = now;
-    // Turn right away, not in our own animation frame: MapLibre draws in the frame after a jumpTo() call, so going through
-    // requestAnimationFrame first showed every move one frame late. Browsers already send one mousemove per frame.
     drag.x = e.clientX; drag.y = e.clientY;
-    step(dx, dy);
+    want = [want[0] + dx, want[1] + dy];
+    kick();
   }
   function up(e) {
     if (!drag || (e.button !== drag.button)) return;
@@ -179,11 +191,14 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
     suppressMenu = true; setTimeout(() => (suppressMenu = false), 300);
     pendingMenu = null;
     const still = performance.now() - lastT > 60;   // held still before letting go: stop dead, CAD-style
-    if (!still && Math.hypot(...vel) > .05) { glide = 1; kick(); } else finish();
+    released = true;
+    if (!still && Math.hypot(...vel) > .05) glide = 1;
+    if (glide || want[0] || want[1]) kick(); else finish();
   }
   function finish() {
-    glide = 0;
+    glide = 0; released = false;
     if (frame) { cancelAnimationFrame(frame); frame = 0; }
+    if (want[0] || want[1]) { step(want[0], want[1]); want = [0, 0]; }
     if (!drag) return;
     if (drag.fresh && performance.now() - drag.t3d < SETTLE) { settling = true; frame = requestAnimationFrame(tick); return; }
     done();
