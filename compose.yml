@@ -12,6 +12,7 @@ services:
       IMMICH_URL: http://host.docker.internal:2283   # photos, once setup_photos.py has been run
       IMMICH_KEY_FILE: /secrets/immich-key
       PHOTO_SCOPE: ${PHOTO_SCOPE:-tracks}   # "all" also shows photos taken away from your tracks (set it in .env)
+      PHOTO_OWN_CAMERAS: ${PHOTO_OWN_CAMERAS:-iPhone 14 Pro,X70}   # their photos without a location go on the activity they were taken during
       GEO_DIR: /data/geo
       DATA_DIR: /data/userdata
       BROUTER_URL: http://brouter:17777

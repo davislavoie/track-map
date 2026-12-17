@@ -1,0 +1,111 @@
+// The three base maps. Winter: bare trees on snow (app/features/winter.py). Satellite: Esri, in summer. Topo: our own quiet style.
+// Names, roads and trails come from OpenFreeMap (OpenStreetMap data), contours are worked out in the browser from height tiles.
+import mlcontour from './vendor/maplibre-contour.mjs';
+
+const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const FONT = ['Noto Sans Regular'], BOLD = ['Noto Sans Bold'], ITALIC = ['Noto Sans Italic'];
+
+export const BASES = ['winter', 'satellite', 'topo'];
+const LOOK = {
+  // text, halo; road, its edge; trail, its edge; contour, its strength; water name
+  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#ffffff', edge: 'rgba(58,66,80,.75)', trail: '#8a3f12', trailEdge: 'rgba(255,255,255,.85)', contour: '#1f5f8f', lines: .38, water: '#1d4f7c' },
+  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: 'rgba(255,255,255,.8)', edge: 'rgba(0,0,0,.35)', trail: '#ffffff', trailEdge: 'rgba(0,0,0,.45)', contour: '#ffffff', lines: .3, water: '#d6e9f8' },
+  topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#8a5a34', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .75, water: '#4f7c9d' },
+  dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#c79a72', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .35, water: '#8fb4d0' },
+};
+
+let dem = null;
+export function setup(maplibregl) {
+  dem = new mlcontour.DemSource({ url: DEM, encoding: 'terrarium', maxzoom: 13, worker: true, cacheSize: 120, timeoutMs: 15000 });
+  dem.setupMaplibre(maplibregl);
+}
+
+const z = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
+const cls = (...k) => ['match', ['get', 'class'], k, true, false];
+
+function contours(c, feet) {
+  return [
+    { id: 'c-line', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11,
+      paint: { 'line-color': c.contour, 'line-opacity': z(11, c.lines * .5, 14, c.lines), 'line-width': ['match', ['get', 'level'], 1, 1.1, .55] } },
+    { id: 'c-name', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 13, filter: ['>', ['get', 'level'], 0],
+      layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['number-format', ['get', 'ele'], {}], feet ? ' ft' : ' m'], 'text-size': 10, 'text-font': FONT, 'symbol-spacing': 320 },
+      paint: { 'text-color': c.contour, 'text-halo-color': c.halo, 'text-halo-width': 1.2 } },
+  ];
+}
+
+/** Roads, trails, peaks and names, drawn over any picture. Ids start with "n-". */
+function names(c, feet) {
+  const road = (id, filter, from, width, extra = {}) => [
+    { id: `n-${id}-edge`, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: from, filter, layout: { 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': z(...width.map((v, i) => (i % 2 ? v + 1.6 : v))), ...extra } },
+    { id: `n-${id}`, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: from, filter, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.road, 'line-width': z(...width), ...extra } },
+  ];
+  const name = ['coalesce', ['get', 'name_en'], ['get', 'name']];
+  const label = (id, layer, filter, o) => ({
+    id: `n-${id}`, type: 'symbol', source: 'osm', 'source-layer': layer, ...(filter && { filter }), ...(o.minzoom && { minzoom: o.minzoom }), ...(o.maxzoom && { maxzoom: o.maxzoom }),
+    layout: { 'text-field': o.field || name, 'text-font': o.font || FONT, 'text-size': o.size || 12, 'text-max-width': 8, ...o.layout },
+    paint: { 'text-color': o.color || c.text, 'text-halo-color': c.halo, 'text-halo-width': o.halo || 1.5, ...o.paint },
+  });
+  return [
+    ...road('minor', cls('minor', 'service', 'track'), 12.5, [12.5, .6, 15, 2.2, 18, 8]),
+    ...road('major', cls('secondary', 'tertiary'), 9, [9, .6, 12, 1.6, 15, 4, 18, 12]),
+    ...road('main', cls('motorway', 'trunk', 'primary'), 6, [6, .7, 10, 1.8, 14, 4.5, 18, 15]),
+    { id: 'n-trail-edge', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 12.5, filter: cls('path'), paint: { 'line-color': c.trailEdge, 'line-width': z(12.5, 1.6, 16, 3.4) } },
+    { id: 'n-trail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 12.5, filter: cls('path'), paint: { 'line-color': c.trail, 'line-width': z(12.5, .8, 16, 1.8), 'line-dasharray': [3, 1.6] } },
+    { id: 'n-border', type: 'line', source: 'osm', 'source-layer': 'boundary', filter: ['<=', ['coalesce', ['get', 'admin_level'], 99], 4], paint: { 'line-color': c.text, 'line-opacity': .35, 'line-width': 1, 'line-dasharray': [4, 3] } },
+    label('trail-name', 'transportation_name', cls('path'), { minzoom: 13.5, size: 11, color: c.trail, font: ITALIC, layout: { 'symbol-placement': 'line', 'symbol-spacing': 280 } }),
+    label('road-name', 'transportation_name', ['!', cls('path')], { minzoom: 13, size: 11, layout: { 'symbol-placement': 'line', 'symbol-spacing': 350 } }),
+    label('water', 'water_name', null, { minzoom: 9, size: z(9, 11, 14, 13), color: c.water, font: ITALIC }),
+    label('stream', 'waterway', ['has', 'name'], { minzoom: 13.5, size: 11, color: c.water, font: ITALIC, layout: { 'symbol-placement': 'line' } }),
+    label('peak', 'mountain_peak', ['has', 'name'], { minzoom: 10.5, size: z(10.5, 11, 14, 13), font: BOLD, halo: 1.8,
+      field: ['format', '▲\n', { 'font-scale': .75 }, name, {}, '\n', {}, ['case', ['has', 'ele'], ['concat', ['number-format', ['coalesce', ['get', feet ? 'ele_ft' : 'ele'], 0], {}], feet ? ' ft' : ' m'], ''], { 'font-scale': .82, 'text-font': ['literal', FONT] }],
+      layout: { 'symbol-sort-key': ['get', 'rank'], 'text-padding': 6, 'text-line-height': 1.1 } }),
+    label('hamlet', 'place', cls('village', 'hamlet', 'suburb', 'neighbourhood'), { minzoom: 10, size: z(10, 11, 14, 13) }),
+    label('town', 'place', cls('town'), { minzoom: 7.5, size: z(7, 11, 12, 15), font: BOLD }),
+    label('city', 'place', cls('city'), { size: z(5, 12, 12, 19), font: BOLD }),
+    label('state', 'place', cls('state', 'country'), { maxzoom: 7, size: 13, paint: { 'text-opacity': .7 } }),
+  ];
+}
+
+/** A complete MapLibre style. o: {feet, dark, names, contours, sharp}: sharp = draw tiles at half size, for high-resolution screens. */
+export function style(base, o) {
+  const c = LOOK[base === 'topo' && o.dark ? 'dark' : base], d = o.dark;
+  const thresholds = o.feet ? { 11: [200, 1000], 13: [100, 500], 14: [40, 200], 16: [20, 100] } : { 11: [50, 250], 13: [20, 100], 15: [10, 50] };
+  const s = {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {
+      osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: `<a href="https://openfreemap.org">OpenFreeMap</a> ${OSM}` },
+      contours: { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({ multiplier: o.feet ? 3.28084 : 1, thresholds, contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level', overzoom: 1 })] },
+    },
+    layers: [],
+  };
+  if (base === 'winter') {
+    s.sources.base = { type: 'raster', tiles: [new URL('api/winter/', document.baseURI).href + '{z}/{x}/{y}.jpg'], tileSize: o.sharp ? 256 : 512, minzoom: 5, maxzoom: o.sharp ? 18 : 18, bounds: [-73.5, 43.6, -71, 45.02],
+      attribution: 'Winter: Copernicus Sentinel-2 (March 2025) · VCGI leaf-off photos 2011–2015 · NH GRANIT 2015' };
+    s.sources.beyond = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Outside VT and NH: © Esri, Maxar, Earthstar Geographics' };
+    s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
+      { id: 'beyond', type: 'raster', source: 'beyond', paint: { 'raster-saturation': -.9, 'raster-brightness-min': .35, 'raster-contrast': -.1 } },
+      { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150 } });
+  } else if (base === 'satellite') {
+    s.sources.base = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' };
+    s.layers.push({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': -.28, 'raster-brightness-max': .9 } });   // calmer, so tracks stand out
+  } else {
+    s.sources.relief = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14, tiles: [DEM], attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' };
+    const fill = (id, layer, filter, color, opacity = 1) => ({ id, type: 'fill', source: 'osm', 'source-layer': layer, ...(filter && { filter }), paint: { 'fill-color': color, 'fill-opacity': opacity } });
+    s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': d ? '#26272c' : '#f4f6f5' } },
+      fill('b-wood', 'landcover', cls('wood'), d ? '#2a302e' : '#dfe9e0'),
+      fill('b-grass', 'landcover', cls('grass', 'farmland'), d ? '#2b2c2f' : '#f1f3ea', .7),
+      fill('b-rock', 'landcover', cls('rock', 'sand'), d ? '#3a3a3d' : '#e6e4e0'),
+      fill('b-ice', 'landcover', cls('ice'), d ? '#4b5560' : '#ffffff'),
+      fill('b-town', 'landuse', cls('residential', 'commercial', 'industrial'), d ? '#2f3035' : '#eceef0', .7),
+      { id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': z(8, .55, 13, .38), 'hillshade-shadow-color': d ? '#000000' : '#5c6b78', 'hillshade-highlight-color': d ? '#6a6d75' : '#ffffff', 'hillshade-accent-color': d ? '#111214' : '#8a97a3', 'hillshade-illumination-direction': 315 } },
+      fill('b-water', 'water', null, d ? '#1b2a38' : '#bcd3e3'),
+      { id: 'b-stream', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': d ? '#2b4459' : '#9fc0d6', 'line-width': z(11, .6, 16, 2) } },
+      { ...fill('b-building', 'building', null, d ? '#3a3c42' : '#d8dde1'), minzoom: 14 });
+  }
+  const hide = on => l => (on ? l : { ...l, layout: { ...l.layout, visibility: 'none' } });
+  const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(hide(o.names))];
+  s.layers.push(...over.filter(l => l.type !== 'symbol'), ...over.filter(l => l.type === 'symbol'));   // app.js puts the tracks between the two
+  return s;
+}

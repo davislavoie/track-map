@@ -10,7 +10,7 @@
 #tab-plan input[type="text"], #tab-plan input[type="search"], #tab-plan select {
   border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 7px 10px; min-width: 0; width: 100%;
 }
-#tab-plan .rt-name { font-weight: 650; font-size: 17px; margin-top: 8px; }
+#tab-plan .rt-name { font-weight: 600; font-size: 17px; margin-top: 8px; }
 #tab-plan .chips { margin-top: 10px; }
 #tab-plan .chip { padding: 5px 11px; }
 #tab-plan .chip[aria-checked="true"] { background: var(--c-route); border-color: var(--c-route); color: #fff; font-weight: 600; }

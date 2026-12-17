@@ -3,10 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#202125" media="(prefers-color-scheme: dark)">
   <title>Track Map</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 26 C10 6 16 30 28 6' fill='none' stroke='%23257de0' stroke-width='4' stroke-linecap='round'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 26 C10 6 16 30 28 6' fill='none' stroke='%23e07b00' stroke-width='4' stroke-linecap='round'/></svg>">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Track Map">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,9 +20,9 @@
   <div id="map" aria-label="Map of all activities"></div>
 
   <div class="basemaps" role="group" aria-label="Map style">
-    <button data-base="topo" role="radio">Topo</button>
+    <button data-base="winter" role="radio" title="Bare trees on snow, from leaf-off aerial photos">Winter</button>
     <button data-base="satellite" role="radio">Satellite</button>
-    <button data-base="streets" role="radio">Streets</button>
+    <button data-base="topo" role="radio">Topo</button>
     <span class="sep" aria-hidden="true"></span>
     <button id="layers-btn" aria-expanded="false" aria-controls="layers">Layers</button>
     <button id="terrain" class="t3d" aria-pressed="false" title="3D terrain: right-drag or two fingers to tilt and rotate">3D</button>
@@ -33,7 +39,7 @@
     <section id="list-view">
       <header class="panel-head">
         <div class="title-row">
-          <h1>Track Map</h1>
+          <h1><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2.5 19 9 8l4 6.5L16 10l5.5 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 5.5h.01" stroke="#f39c12" stroke-width="4.5" stroke-linecap="round"/></svg></span>Track Map</h1>
           <button id="units" class="pill" title="Switch units">mi</button>
         </div>
         <p id="totals" class="totals">Loading activities…</p>
@@ -60,13 +66,13 @@
           <p id="d-meta" class="meta"></p>
         </div>
       </header>
+      <div id="d-photos" class="card" hidden>
+        <div class="card-head"><h3 id="d-photos-title">Photos</h3></div>
+        <div id="d-strip" class="photo-grid"></div>
+      </div>
       <dl id="d-stats" class="stats"></dl>
       <div class="actions">
         <button id="fly" class="action" aria-pressed="false">Fly through in 3D</button>
-      </div>
-      <div id="d-photos" class="card" hidden>
-        <div class="card-head"><h3 id="d-photos-title">Photos</h3></div>
-        <div id="d-strip" class="strip"></div>
       </div>
       <div id="d-profile" class="card">
         <div class="card-head">

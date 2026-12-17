@@ -2,8 +2,10 @@
 import * as T from './_spots_text.js';
 import { snow as snowText, ago } from './_snow_text.js';
 
-const PINK = '#c2187a';
+// Found lines wear a sunset: gold at the top, plum at the bottom. No track looks like that, and it shows which way is down.
+const SUNSET = ['interpolate', ['linear'], ['line-progress'], 0, '#ffc53d', .3, '#f5761a', .65, '#d4386c', 1, '#7a2b8f'];
 const MODES = [['today', 'Today'], ['storm', 'After the storm'], ['terrain', 'Best terrain']];
+const LOOKS = [['tree-gaps', 'Tree gaps'], ['terrain-slope', 'Slope angle'], ['land-parking', 'Parking']];   // layers worth a look on one spot
 const PARTS = { cover: 'Cover', fresh: 'New snow', terrain: 'Terrain', near: 'Short walk', shade: 'Shade', shelter: 'Wind shelter' };
 
 export async function init(ctx) {
@@ -37,10 +39,10 @@ export async function init(ctx) {
   // ------------------------------------------------------------ map
   const line = s => ({ type: 'Feature', properties: { id: s.id, on: s.id === open ? 1 : 0 }, geometry: { type: 'LineString', coordinates: s.line } });
   ctx.onStyle(() => {
-    if (!map.getSource('spots')) map.addSource('spots', { type: 'geojson', data: ctx.EMPTY });
+    if (!map.getSource('spots')) map.addSource('spots', { type: 'geojson', lineMetrics: true, data: ctx.EMPTY });
     const layout = { 'line-join': 'round', 'line-cap': 'round' }, w = (a, b) => ['interpolate', ['linear'], ['zoom'], 8, ['case', ['==', ['get', 'on'], 1], a + 1, a], 15, ['case', ['==', ['get', 'on'], 1], b + 3, b]];
-    if (!map.getLayer('spots-casing')) map.addLayer({ id: 'spots-casing', type: 'line', source: 'spots', layout, paint: { 'line-color': '#fff', 'line-width': w(3.5, 8), 'line-opacity': .9 } });
-    if (!map.getLayer('spots-line')) map.addLayer({ id: 'spots-line', type: 'line', source: 'spots', layout, paint: { 'line-color': PINK, 'line-width': w(1.5, 4) } });
+    if (!map.getLayer('spots-casing')) map.addLayer({ id: 'spots-casing', type: 'line', source: 'spots', layout, paint: { 'line-color': ctx.darkBase() ? '#17181b' : '#fff', 'line-width': w(4, 9) } });
+    if (!map.getLayer('spots-line')) map.addLayer({ id: 'spots-line', type: 'line', source: 'spots', layout, paint: { 'line-gradient': SUNSET, 'line-width': w(2, 5) } });
     draw();
   });
   function draw() {
@@ -103,7 +105,8 @@ export async function init(ctx) {
     const [lon, lat] = mid, p = s.parking[0];
     return `<div class="spot-body">${profile(s)}<ul>${rows.map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul>
       <div class="spot-parts" aria-label="What the score is made of">${Object.entries(PARTS).filter(([k]) => s.parts[k] != null).map(([k, t]) => `<span>${t}</span><i style="--v:${Math.round(s.parts[k] * 100)}%" title="${Math.round(s.parts[k] * 100)} of 100"></i>`).join('')}</div>
-      <div class="spot-acts"><button type="button" class="action" data-act="plan">Plan this tour</button><button type="button" class="action" data-act="snow">Full snow report</button></div>
+      <div class="spot-show">Show ${LOOKS.map(([k, t]) => `<button type="button" class="chip" data-look="${k}" aria-pressed="${ctx.isLayerOn(k)}">${t}</button>`).join('')}</div>
+      <div class="spot-acts"><button type="button" class="action" data-act="fly">Ski it in 3D</button><button type="button" class="action" data-act="plan">Plan this tour</button><button type="button" class="action" data-act="snow">Full snow report</button></div>
       <div class="spots-links"><a href="https://caltopo.com/map.html#ll=${lat},${lon}&z=15" target="_blank" rel="noopener">CalTopo</a>
         ${p ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Drive to parking</a>` : ''}
         <a href="https://www.google.com/maps/@${lat},${lon},900m/data=!3m1!1e3" target="_blank" rel="noopener">Satellite photo</a></div></div>`;
@@ -138,9 +141,11 @@ export async function init(ctx) {
   host.addEventListener('click', e => {
     const b = e.target.closest('button'), id = e.target.closest('.spot')?.dataset.id, s = data?.spots.find(x => x.id === id);
     if (!b) return;
-    if (b.dataset.mode) { want.mode = b.dataset.mode; want.limit = 12; open = null; load(true); }
+    if (b.dataset.look) { const k = b.dataset.look; ctx.setLayer(k, !ctx.isLayerOn(k)); render(); }
+    else if (b.dataset.mode) { want.mode = b.dataset.mode; want.limit = 12; open = null; load(true); }
     else if (b.matches('.spots-more')) { want.limit = Math.min(60, want.limit + 12); load(); }
     else if (b.dataset.act === 'snow') ctx.snowReport?.(s.line[s.line.length >> 1][1], s.line[s.line.length >> 1][0], (s.top + s.bottom) / 2, s.name);
+    else if (b.dataset.act === 'fly') { if (ctx.PHONE.matches) ctx.setSheet('peek'); ctx.fly({ coords: s.line, category: 'ski', bbox: box([s.line]) }); }
     else if (b.dataset.act === 'plan') dispatchEvent(new CustomEvent('trackmap:plan', { detail: { name: s.name, profile: 'ski', points: T.tour(s) } }));
     else if (b.matches('.spot-head')) select(id);
   });

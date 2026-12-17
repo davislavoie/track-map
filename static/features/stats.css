@@ -50,15 +50,15 @@
 .st-top small { font-size: 13px; color: var(--text-2); }
 .st-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0; }
 .st-tiles dt { font-size: 12px; color: var(--text-2); }
-.st-tiles dd { margin: 1px 0; font-size: 18px; font-weight: 650; }
+.st-tiles dd { margin: 1px 0; font-size: 18px; font-weight: 600; }
 .st-tiles small { font-size: 12px; color: var(--text-2); }
-.st-hero { font-size: 34px; font-weight: 680; line-height: 1.1; }
+.st-hero { font-size: 34px; font-weight: 600; line-height: 1.1; }
 
 /* ---------- segments ---------- */
 .sg-list { list-style: none; margin: 0; padding: 0; }
 .sg-list .item { --c: var(--accent); margin: 0 -10px; width: calc(100% + 20px); }
 .sg-list .item.on { background: var(--surface-2); }
-.sg-rank { font-weight: 650; }
+.sg-rank { font-weight: 600; }
 .sg-rank.best { color: var(--accent); }
 #tab-segments tr.on td { background: var(--surface-2); }
 .sg-form { display: grid; gap: 8px; font-size: 13px; }

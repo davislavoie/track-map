@@ -1,4 +1,5 @@
 import * as maplibregl from './vendor/maplibre-gl.mjs';
+import { BASES, setup as setupBases, style as baseStyle } from './basemaps.js';
 
 // ------------------------------------------------------------ constants
 const CATS = [ // fixed order = fixed color slot (validated palette, see style.css)
@@ -21,26 +22,13 @@ const typeLabel = t => TYPE_LABEL[t] || (t || 'Activity').replace(/_/g, ' ').rep
 
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 const PHONE = matchMedia('(max-width: 720px)');
-const ATTR_OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const raster = (tiles, attribution, maxzoom) => ({
-  version: 8,
-  sources: { base: { type: 'raster', tiles, tileSize: 256, attribution, maxzoom } },
-  layers: [{ id: 'base', type: 'raster', source: 'base' }],
-});
-const BASES = {
-  topo: () => raster(['a', 'b', 'c'].map(s => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`),
-    `${ATTR_OSM}, SRTM · © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`, 17),
-  satellite: () => raster(['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-    'Imagery © Esri, Maxar, Earthstar Geographics', 19),
-  streets: () => `https://tiles.openfreemap.org/styles/${DARK.matches ? 'dark' : 'positron'}`,
-};
-
 // ------------------------------------------------------------ state
 const state = {
   acts: [], byId: new Map(), tracks: null,
   cats: new Set(CATS.map(c => c.key)), year: '', q: '',
   units: localStorage.getItem('units') || 'imperial',
-  base: localStorage.getItem('base') || 'topo',
+  base: BASES.includes(localStorage.getItem('base-map')) ? localStorage.getItem('base-map') : [10, 11, 0, 1, 2, 3].includes(new Date().getMonth()) ? 'winter' : 'topo',
+  names: localStorage.getItem('map-names') !== '0', contours: localStorage.getItem('map-contours') !== '0',
   terrain: localStorage.getItem('terrain') === '1',
   selected: null, detail: null, metric: 'e',
   details: new Map(), hoverFid: null, visible: [],
@@ -92,20 +80,22 @@ const fmt = {
 };
 
 // ------------------------------------------------------------ map
+setupBases(maplibregl);
+const currentStyle = () => baseStyle(state.base, { feet: imperial(), dark: DARK.matches, names: state.names, contours: state.contours, sharp: devicePixelRatio > 1.4 });
 const map = new maplibregl.Map({
   container: 'map',
-  style: BASES[state.base](),
+  style: currentStyle(),
   center: [-72.75, 44.4], zoom: 8,
   maxPitch: 78,
   attributionControl: { compact: true },
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
 const scale = new maplibregl.ScaleControl({ unit: state.units });
-map.addControl(scale, 'bottom-left');
+map.addControl(scale, 'bottom-right');
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'top-right');
 
-const darkBase = () => state.base === 'satellite' || (state.base === 'streets' && DARK.matches);
-const casing = () => (darkBase() ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.95)');
+const darkBase = () => state.base === 'topo' && DARK.matches;      // the map itself is dark: lines get a dark edge
+const casing = () => (darkBase() ? '#17181b' : '#ffffff');
 const colorExpr = () => ['match', ['get', 'category'], ...CATS.flatMap(c => [c.key, color(c.key)]), color('other')];
 const EMPTY = { type: 'FeatureCollection', features: [] };
 const hovered = ['boolean', ['feature-state', 'hover'], false];
@@ -124,26 +114,32 @@ function addOverlay() {
     tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
     attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>',
   });
+  const under = map.getStyle().layers.find(l => l.type === 'symbol')?.id;   // names stay readable on top of the tracks
+  map.addLayer({ // a soft shadow lifts the line off any picture, white snow included
+    id: 'tracks-shadow', type: 'line', source: 'tracks',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': '#10151c', 'line-opacity': 0.4, 'line-blur': 3, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 4, 12, 9, 16, 13] },
+  }, under);
   map.addLayer({
     id: 'tracks-casing', type: 'line', source: 'tracks',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: {
       'line-color': casing(),
-      'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', hovered, 6, 3], 12, ['case', hovered, 8, 5], 16, ['case', hovered, 10, 7]],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', hovered, 6, 3], 12, ['case', hovered, 8, 5.2], 16, ['case', hovered, 11, 8]],
     },
-  });
+  }, under);
   map.addLayer({
     id: 'tracks', type: 'line', source: 'tracks',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: {
       'line-color': colorExpr(),
-      'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', hovered, 3.5, 1.5], 12, ['case', hovered, 5, 2.5], 16, ['case', hovered, 7, 4]],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', hovered, 3.5, 1.5], 12, ['case', hovered, 5, 2.8], 16, ['case', hovered, 7.5, 4.6]],
     },
-  });
+  }, under);
   map.addLayer({ // wide invisible line: easy to tap
     id: 'tracks-hit', type: 'line', source: 'tracks',
     paint: { 'line-color': '#000', 'line-opacity': 0.01, 'line-width': 18 },
-  });
+  }, under);
   map.addLayer({
     id: 'sel-casing', type: 'line', source: 'sel',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -183,16 +179,19 @@ function recolor() {
 }
 
 map.on('style.load', addOverlay);
+// flyTo({padding}) leaves its padding behind, and the next fitBounds would add its own to it
+map.on('moveend', () => { const p = map.getPadding(); if (!map.isMoving() && (p.left || p.top || p.right || p.bottom)) { const c = map.unproject([map.getContainer().clientWidth / 2, map.getContainer().clientHeight / 2]); map.jumpTo({ center: c, padding: { top: 0, right: 0, bottom: 0, left: 0 } }); } });
+map.once('idle', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));   // starts folded
 
 function setBase(base) {
   state.base = base;
-  localStorage.setItem('base', base);
+  localStorage.setItem('base-map', base);
   document.querySelectorAll('.basemaps button[data-base]').forEach(b => b.setAttribute('aria-checked', b.dataset.base === base));
-  map.setStyle(BASES[base]()); // overlay is re-added on style.load
+  map.setStyle(currentStyle(), { diff: false }); // overlay is re-added on style.load
 }
 document.querySelectorAll('.basemaps button[data-base]').forEach(b => b.addEventListener('click', () => setBase(b.dataset.base)));
 document.querySelectorAll('.basemaps button[data-base]').forEach(b => b.setAttribute('aria-checked', b.dataset.base === state.base));
-DARK.addEventListener('change', () => (state.base === 'streets' ? setBase('streets') : recolor()));
+DARK.addEventListener('change', () => (state.base === 'topo' ? setBase('topo') : recolor()));
 
 // ------------------------------------------------------------ 3D terrain
 // Real relief is barely visible from far out, so it's stronger there and close to natural up close.
@@ -202,9 +201,11 @@ map.on('zoomend', () => {
   if (t && !flight && Math.abs(t.exaggeration - want) >= 0.2) map.setTerrain({ source: 'dem', exaggeration: want });
 });
 function skyFor() {
-  return darkBase() && state.base !== 'satellite'
+  return darkBase()
     ? { 'sky-color': '#0d1726', 'horizon-color': '#24324a', 'fog-color': '#1a2333', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4, 'atmosphere-blend': 0.6 }
-    : { 'sky-color': '#7fb4e6', 'horizon-color': '#e7eef5', 'fog-color': '#eef2f6', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.3, 'atmosphere-blend': 0.7 };
+    : state.base === 'winter'
+      ? { 'sky-color': '#5f9bd8', 'horizon-color': '#f3d9c4', 'fog-color': '#e9eef4', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.55, 'atmosphere-blend': 0.8 }   // cold morning, low sun
+      : { 'sky-color': '#7fb4e6', 'horizon-color': '#e7eef5', 'fog-color': '#eef2f6', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.3, 'atmosphere-blend': 0.7 };
 }
 function setInteraction3D(on) {
   // 2D: no accidental rotating. 3D: right-drag / ctrl-drag / two fingers tilt and rotate.
@@ -235,6 +236,14 @@ setInteraction3D(state.terrain);
 
 // Fly-through: camera follows the selected track in 3D.
 let flight = null;
+function lineTrack(coords) {
+  const R = 6371000, r = Math.PI / 180, d = [0];
+  for (let i = 1; i < coords.length; i++) {
+    const [a, b] = coords[i - 1], [x, y] = coords[i];
+    d.push(d[i - 1] + Math.hypot((x - a) * r * Math.cos(b * r), (y - b) * r) * R);
+  }
+  return { lon: coords.map(c => c[0]), lat: coords.map(c => c[1]), d };
+}
 function stopFlight() {
   if (!flight) return;
   cancelAnimationFrame(flight.raf);
@@ -247,13 +256,15 @@ function bearingBetween(a, b) {
   const x = Math.cos(a[1] * toR) * Math.sin(b[1] * toR) - Math.sin(a[1] * toR) * Math.cos(b[1] * toR) * Math.cos((b[0] - a[0]) * toR);
   return (Math.atan2(y, x) / toR + 360) % 360;
 }
-function startFlight() {
-  const d = state.detail;
+/** Fly along the open activity, or along line = {coords: [[lon, lat]...], category, bbox, pace (m/s of film), zoom}. */
+function startFlight(line) {
+  const d = line ? { category: line.category, bbox: line.bbox, track: lineTrack(line.coords) } : state.detail;
   if (!d) return;
+  stopFlight();
   if (!state.terrain) { state.terrain = true; localStorage.setItem('terrain', '1'); applyTerrain(false); }
   const t = d.track, coords = t.lon.map((x, i) => [x, t.lat[i]]), dist = t.d;
   const total = dist.at(-1) || 1;
-  const seconds = Math.min(45, Math.max(14, total / 600)); // ~600 m of track per second, 14-45 s
+  const seconds = line ? Math.min(40, Math.max(12, total / 70)) : Math.min(45, Math.max(14, total / 600)); // ~600 m of track per second, 14-45 s
   let i = 0, heading = bearingBetween(coords[0], coords[Math.min(coords.length - 1, 15)]);
   const t0 = performance.now();
   flight = { raf: 0 };
@@ -266,11 +277,11 @@ function startFlight() {
     const p = [coords[i][0] + (coords[i + 1][0] - coords[i][0]) * f, coords[i][1] + (coords[i + 1][1] - coords[i][1]) * f];
     // look ahead ~250 m for a steady heading, then ease toward it
     let j = i;
-    while (j < coords.length - 1 && dist[j] - dist[i] < 250) j++;
+    while (j < coords.length - 1 && dist[j] - dist[i] < (line ? 160 : 250)) j++;
     const want = bearingBetween(p, coords[j]);
     const diff = ((want - heading + 540) % 360) - 180;
     heading = (heading + diff * 0.04 + 360) % 360;
-    map.jumpTo({ center: p, bearing: heading, pitch: 66, zoom: 14.6 });
+    map.jumpTo({ center: p, bearing: heading, pitch: line ? 70 : 66, zoom: line ? 15.6 : 14.6 });
     map.getSource('cursor')?.setData({ type: 'Feature', properties: { category: d.category }, geometry: { type: 'Point', coordinates: p } });
     if (target >= total) { stopFlight(); fitTo(d.bbox); return; }
     flight.raf = requestAnimationFrame(step);
@@ -301,10 +312,11 @@ function applyFilter() {
   state.visible = state.acts.filter(a => matches(a));
   if (map.getLayer('tracks')) {
     const f = ['in', ['get', 'id'], ['literal', state.visible.map(a => a.id)]];
-    for (const id of ['tracks-casing', 'tracks', 'tracks-hit']) map.setFilter(id, f);
+    for (const id of ['tracks-shadow', 'tracks-casing', 'tracks', 'tracks-hit']) map.setFilter(id, f);
     const dim = state.selected ? 0.3 : 1;
     map.setPaintProperty('tracks', 'line-opacity', dim);
     map.setPaintProperty('tracks-casing', 'line-opacity', dim);
+    map.setPaintProperty('tracks-shadow', 'line-opacity', dim * 0.4);
   }
   renderChips();
   renderList();
@@ -355,6 +367,7 @@ $('units').addEventListener('click', () => {
   localStorage.setItem('units', state.units);
   $('units').textContent = imperial() ? 'mi' : 'km';
   scale.setUnit(state.units);
+  setBase(state.base);   // contours and peak heights are in the map itself
   renderList();
   if (state.detail) renderDetail(state.detail);
 });
@@ -671,6 +684,12 @@ function drawChart(d) {
   });
   if (open && m === 'e') area += `L${X(xs.at(-1)).toFixed(1)},${Y(y0)}Z`;
   const c = color(d.category);
+  // a small tick on the baseline for each photo taken during the activity, where it was along the track
+  const ticks = pics.map((p, i) => {
+    if (p.at == null) return '';
+    const px = X(imperial() ? p.at / 1609.344 : p.at / 1000).toFixed(1);
+    return `<line class="ptick" data-pi="${i}" x1="${px}" x2="${px}" y1="${H - P.b}" y2="${H - P.b - 8}"/>`;
+  }).join('');
   box.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m === 'e' ? 'Elevation' : m === 'hr' ? 'Heart rate' : 'Speed'} over distance">
       ${yt.map(v => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}"/>
@@ -678,6 +697,7 @@ function drawChart(d) {
       ${xt.filter(v => v <= x1 + 1e-9).map((v, i) => `<text class="tick" x="${X(v)}" y="${H - 4}" text-anchor="${i ? 'middle' : 'start'}">${num(v, v % 1 ? 1 : 0)}${i ? '' : ` ${fmt.distUnit()}`}</text>`).join('')}
       ${m === 'e' ? `<path class="area" d="${area}" fill="${c}"/>` : ''}
       <path class="ln" d="${line}" stroke="${c}"/>
+      ${ticks}
       <line class="cross" id="cx" y1="${P.t}" y2="${H - P.b}" visibility="hidden"/>
       <circle class="dotc" id="cd" r="5" fill="${c}" visibility="hidden"/>
     </svg>
@@ -738,10 +758,12 @@ async function loadPhotos(id) {
   } catch { /* the map works without photos */ }
   if (state.selected !== id || !list.length) return;
   pics = list;
+  const n = pics.length, PLAY = '<span class="play" aria-hidden="true"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M1 0.5 9.5 5 1 9.5Z" fill="currentColor"/></svg></span>';
+  const tile = (p, i, cls) => `<button class="${cls}" data-i="${i}" aria-label="${p.type === 'video' ? 'Video' : 'Photo'} ${i + 1} of ${n}"><img loading="lazy" alt="" src="${photoUrl(p, cls === 'lead' ? 'preview' : 'thumbnail')}">${p.type === 'video' ? PLAY : ''}</button>`;
   $('d-photos').hidden = false;
-  $('d-photos-title').textContent = `${pics.length} ${pics.length === 1 ? 'photo' : 'photos'}`;
-  $('d-strip').innerHTML = pics.map((p, i) =>
-    `<button data-i="${i}" aria-label="Photo ${i + 1} of ${pics.length}"><img loading="lazy" alt="" src="${photoUrl(p, 'thumbnail')}"></button>`).join('');
+  $('d-photos-title').textContent = `Photos (${n})`;
+  $('d-strip').innerHTML = tile(pics[0], 0, 'lead') + (n > 1 ? `<div class="strip">${pics.slice(1).map((p, k) => tile(p, k + 1, '')).join('')}</div>` : '');
+  if (state.detail) drawChart(state.detail); // the profile gets its photo ticks
   placeMarkers();
 }
 
@@ -751,7 +773,7 @@ function placeMarkers() {
   markers.forEach(m => m.remove());
   const groups = [], box = map.getBounds();
   const overview = !state.selected;
-  const list = !overview ? pics : !showPhotos || tab === 'plan' ? [] : everyPic.filter(p => box.contains([p.lon, p.lat])
+  const list = !overview ? pics.filter(p => p.lat != null) : !showPhotos || tab === 'plan' ? [] : everyPic.filter(p => box.contains([p.lon, p.lat])
     && (!state.year || new Date(p.t * 1000).getFullYear() === +state.year));
   list.forEach((p, i) => {
     const at = map.project([p.lon, p.lat]);
@@ -763,7 +785,7 @@ function placeMarkers() {
     el.className = 'photo-pin';
     el.setAttribute('aria-label', items.length > 1 ? `${items.length} photos here` : 'Photo');
     el.innerHTML = `<img alt="" src="${photoUrl(p, 'thumbnail')}">${items.length > 1 ? `<span>${items.length}</span>` : ''}`;
-    el.addEventListener('click', e => { e.stopPropagation(); overview ? openPhoto(0, items.map(i => list[i]).reverse()) : openPhoto(items[0], pics); });
+    el.addEventListener('click', e => { e.stopPropagation(); overview ? openPhoto(0, items.map(i => list[i]).reverse()) : openPhoto(pics.indexOf(list[items[0]]), pics); });
     return new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
   });
 }
@@ -777,7 +799,7 @@ function openPhoto(i, list = roll) {
   $('v-cap').textContent = [
     `${shown + 1} of ${roll.length}`,
     roll === pics ? new Date(p.t * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : fmt.longDate(p.t),
-    p.d != null && `${fmt.dist(p.d)} in`, p.camera,
+    p.approx ? 'place from your track' : p.at != null && `${fmt.dist(p.at)} in`, p.camera,
   ].filter(Boolean).join(' · ');
   $('v-open').href = `http://${location.hostname}:2283/photos/${encodeURIComponent(p.id)}`;
   const act = roll !== pics && state.byId.get(p.activity);
@@ -791,6 +813,22 @@ $('d-strip').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) openPhoto(+b.dataset.i, pics);
 });
+// hovering a thumbnail: the map's cursor dot goes to its place (if it has one) and its tick lights up on the profile
+function clearHover() {
+  $('d-strip').querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+  $('d-chart').querySelectorAll('.ptick.on').forEach(x => x.classList.remove('on'));
+  map.getSource('cursor')?.setData(EMPTY);
+}
+$('d-strip').addEventListener('mouseover', e => {
+  const b = e.target.closest('[data-i]');
+  clearHover();
+  if (!b) return;
+  const p = pics[+b.dataset.i];
+  b.classList.add('on');
+  $('d-chart').querySelector(`.ptick[data-pi="${b.dataset.i}"]`)?.classList.add('on');
+  if (p.lat != null) map.getSource('cursor')?.setData({ type: 'Feature', properties: { category: state.detail?.category }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } });
+});
+$('d-strip').addEventListener('mouseleave', clearHover);
 $('v-close').addEventListener('click', () => $('viewer').close());
 $('v-prev').addEventListener('click', () => openPhoto(shown - 1));
 $('v-next').addEventListener('click', () => openPhoto(shown + 1));
@@ -928,7 +966,7 @@ function renderLayers() {
   const on = layers.filter(l => l.on && l.legend);
   $('legend').hidden = !on.length;
   $('legend').innerHTML = on.map(l => `<div><b>${esc(l.label)}</b>${typeof l.legend === 'function' ? l.legend() : l.legend}</div>`).join('');
-  $('layers-btn').classList.toggle('active', layers.some(l => l.on));
+  $('layers-btn').classList.toggle('active', layers.some(l => l.on && l.group !== 'Map' && l.id !== 'photos'));
 }
 $('layers').addEventListener('change', e => { if (e.target.dataset.layer) setLayer(e.target.dataset.layer, e.target.checked); });
 $('layers-btn').addEventListener('click', () => {
@@ -936,13 +974,15 @@ $('layers-btn').addEventListener('click', () => {
   $('layers-btn').setAttribute('aria-expanded', !$('layers').hidden);
 });
 
+window.tm = map;   // handy in the browser console
 const ctx = {
-  map, maplibregl, state, fmt, esc, $, EMPTY, PHONE, DARK, darkBase, fitTo, setSheet, niceTicks, num, color, navigate, showTab,
+  map, maplibregl, state, fmt, esc, $, EMPTY, PHONE, DARK, darkBase, fitTo, setSheet, niceTicks, num, color, navigate, showTab, fly: startFlight, stopFly: stopFlight, flying: () => !!flight,
   currentTab: () => tab,
   /** Run fn(map) now and after every base map change: add your sources and layers in it (check they don't exist). */
   onStyle(fn) { styleHooks.push(fn); if (map.getSource('tracks')) runHook(fn); },
   /** addLayer's beforeId, so overlays sit under the activity tracks. */
-  belowTracks: () => (map.getLayer('tracks-casing') ? 'tracks-casing' : undefined),
+  belowTracks: () => (map.getLayer('tracks-shadow') ? 'tracks-shadow' : undefined),
+  onPhoto: () => state.base === 'satellite',
   /** fn(e) sees map taps first (after markers); return true if you used it. */
   onMapClick(fn) { clickHandlers.push(fn); },
   /** Add a tab. Returns its <section>; fill it yourself. */
@@ -971,6 +1011,16 @@ const ctx = {
     return r.json();
   },
 };
+
+// Parts of the base map that can be switched off.
+for (const [key, prefix, label, desc] of [['names', 'n-', 'Names, roads and trails', 'From OpenStreetMap'], ['contours', 'c-', 'Contour lines', 'Every 40 ft up close (10 m in metric)']]) {
+  const show = on => {
+    state[key] = on; localStorage.setItem(`map-${key}`, on ? '1' : '0');
+    for (const l of map.getStyle()?.layers || []) if (l.id.startsWith(prefix)) map.setLayoutProperty(l.id, 'visibility', on ? 'visible' : 'none');
+  };
+  if (state[key]) savedLayers.add(`map-${key}`); else savedLayers.delete(`map-${key}`);
+  ctx.addLayerToggle({ id: `map-${key}`, group: 'Map', label, desc, show: () => show(true), hide: () => show(false) });
+}
 
 // Every photo with a location, when the server offers them. On until switched off.
 let showPhotos = false;

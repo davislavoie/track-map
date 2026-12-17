@@ -12,10 +12,13 @@ Works on phone (bottom sheet) and desktop (side panel). Private over Tailscale: 
 - Tap a track: distance, moving and elapsed time, elevation, pace or speed, heart rate, calories, training effect
 - Profile chart: drag along it and a dot follows on the map
 - Where tracks overlap, a tap shows a list to pick from
-- Base maps: Topo (OpenTopoMap), Satellite (Esri), Streets (OpenFreeMap; follows light/dark mode)
+- Base maps: **Winter** (bare trees on snow, see below), Satellite (Esri), and a quiet Topo with contours that follows light/dark mode
+- **Tree gaps** layer: room to turn between evergreens and brush, from Vermont's 35 cm lidar
+- Right-click, or press and hold on a phone: everything about that spot (slope, trees, snow, land, parking)
+- Search finds places too: peaks, trails, ski lines, parking, ponds, coordinates
 - **3D terrain** (AWS Terrain Tiles): right-drag or ctrl-drag on desktop, two fingers on a phone, to tilt and rotate
 - **Fly through in 3D**: the camera follows the track
-- **Photos** (optional, from [Immich](https://immich.app)): the ones taken along a track show on the map and in its panel
+- **Photos** (optional, from [Immich](https://immich.app)): the ones taken during an activity show at the top of its panel, on the map and on its profile
 - **Plan**: draw routes that follow trails and roads (BRouter) or go straight off-trail; climb, steepness, GPX in and out
 - **Segments, Stats, Personal heatmap**: times over the same stretch, totals and goals, how often you passed each spot
 - **Ski**: find new spots, snow depth, snowfall, forecasts, radar, wind, a snow report for any point, resorts with live reports and cams
@@ -49,6 +52,9 @@ that moment. It needs a location and a time zone, so screenshots and the like st
 **The map has no login, so anyone who can open it can see these photos.** Only matched photos are served, never the
 rest of the library, but keep the map on a private network. To turn photos off, delete `secrets/immich-key`.
 
+Photos and videos without a location still go on the activity they were taken during if they come from your own cameras
+(`PHOTO_OWN_CAMERAS`, default `iPhone 14 Pro,X70`); their place is then worked out from the track.
+
 To also show photos taken away from your tracks, put `PHOTO_SCOPE=all` in `.env`. That can include photos taken at home.
 
 ## Ski spot finder
@@ -70,11 +76,20 @@ How good is it? Lines it picks lie on mapped backcountry ski lines 1.3 times as 
 search; it doesn't prove a place. Tree openness is lidar in Vermont and a rough satellite estimate elsewhere. Deadfall, brush, small
 cliffs, creeks, plowing and posted signs are not in the data. **It is not a safety check**: the avalanche notes are slope angles only.
 
+## The Winter map
+Far out: one clear March day from Sentinel-2 (`pipeline/winter.py`). From zoom 13: leaf-off aerial photos, read live from the public files
+of Vermont (2011-2015, 50 cm, flown with snow on the mountains) and New Hampshire (2015, 30 cm), and toned so bare woods read as snow
+and evergreens stay dark. White means "no evergreens in the way", not "snow was measured here", and trees have grown or been cut since.
+Tiles are cached in `GEO_DIR/winter` (up to `WINTER_CACHE_GB`, 12); `pipeline/winter_tiles.py` fills the hills ahead of time.
+
+The look of the whole app is described in [docs/design.md](docs/design.md).
+
 ## Building the map data
 The ski, terrain and land features need about 30 GB of public data in `GEO_DIR`, made once (hours, mostly downloads):
 ```
 python pipeline/terrain.py                                          # heights, slope, wind shelter, horizon, sun
 # then pipeline/land_*.py in the order given in pipeline/land_common.py
+python pipeline/winter.py                                           # snow picture, 10 min
 python pipeline/spots.py                                            # ski lines, ~8 min, needs a C compiler
 python pipeline/routes_segments.py                                  # trail network for the planner
 ```
@@ -107,11 +122,11 @@ INFLUX_URL=http://localhost:8086 .venv/bin/uvicorn app.main:app --reload --port 
 After changing how activities are processed, bump `CACHE_VERSION` in `app/data.py` so the cache rebuilds.
 
 ## Map data
-© OpenStreetMap contributors · OpenTopoMap (CC-BY-SA) · Esri World Imagery · OpenFreeMap · AWS Terrain Tiles
-(Mapzen). MapLibre GL JS is BSD-3 (`static/vendor/MAPLIBRE-LICENSE.txt`).
+© OpenStreetMap contributors · OpenFreeMap · Esri World Imagery · AWS Terrain Tiles (Mapzen). In `static/vendor`: MapLibre GL JS and
+maplibre-contour (BSD-3), Titillium Web (OFL).
 
 Ski, terrain and land: USGS 3DEP and NRCan elevation · Vermont Center for Geographic Information and UVM Spatial Analysis Lab (lidar, land
-cover) · Meta/WRI canopy height · Hansen/UMD forest loss · USGS NLCD and PAD-US · Copernicus Sentinel-2 · Vermont ANR · NH GRANIT ·
+cover, leaf-off photos) · Meta/WRI canopy height · Hansen/UMD forest loss · USGS NLCD and PAD-US · Copernicus Sentinel-2 · Vermont ANR · NH GRANIT (land, 2015 photos) ·
 USDA Forest Service · NOAA SNODAS (NSIDC), NOHRSC, NBM, HRRR, MRMS · National Weather Service · ACIS and CoCoRaHS ·
 [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use) · Mount Washington Avalanche Center. Trails, parking and
 routing data © OpenStreetMap contributors (ODbL), routed by [BRouter](https://github.com/abrensch/brouter) (MIT).

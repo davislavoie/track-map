@@ -22,7 +22,7 @@ export function init(ctx) {
   let on = false, order = null, scale = null, key = '', error = '', timer, run = 0;
   let dim = localStorage.getItem('heat-dim') !== '0';
   let opacity = +(localStorage.getItem('heat-opacity') || 0.9);
-  const theme = () => (ctx.darkBase() ? 'dark' : 'light');
+  const theme = () => (ctx.darkBase() || ctx.onPhoto() ? 'dark' : 'light');
   const base = () => new URL('api/heatmap', document.baseURI).href;
 
   function dimTracks() { // applyFilter() in app.js resets these every time, so this runs after it

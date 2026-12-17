@@ -1,0 +1,298 @@
+"""Place search: type a name ("camels hump", "bolton") or a coordinate ("44.31, -72.88") and jump there.
+
+  GET /api/places?q=...&lat=&lon=   {"places": [{"name", "kind", "label", "lat", "lon", "ele_m"?, "bbox"?}]}, at most 8
+
+Names come from the land store (GEO_DIR/land/land.sqlite, table feat: peaks, named trails, ski runs, parking, huts, lakes,
+trailheads, resorts) and from resorts.json. Segments of one name that are near each other are one place with a bbox.
+The index is built on first use and rebuilt when the sqlite file changes. A missing file gives no places, not an error.
+"""
+from __future__ import annotations
+
+import bisect
+import heapq
+import json
+import logging
+import math
+import os
+import re
+import sqlite3
+import threading
+import unicodedata
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import shapely
+from fastapi import APIRouter, Query
+
+log = logging.getLogger("track-map")
+router = APIRouter()
+GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
+DB = GEO / "land" / "land.sqlite"
+RESORTS = json.loads(Path(__file__).with_name("resorts.json").read_text())["resorts"]
+R = 6378137.0
+MERGE_M = 2000            # same name and kind this close: one place
+LIMIT = 8
+QMAX = 80
+
+# (layer, kind) -> (kind, label). Kinds are what the front end draws an icon for.
+PEAK = {("peak", "peak"): ("peak", "Peak"), ("peak", "saddle"): ("saddle", "Saddle or gap")}
+TRAILS = {("trail", "path"): "Trail", ("trail", "footway"): "Path", ("trail", "track"): "Track", ("trail", "bridleway"): "Bridleway",
+          ("trail", "steps"): "Steps", ("route", "hiking"): "Hiking trail", ("route", "ski"): "Ski trail",
+          ("route", "snowmobile"): "Snowmobile trail", ("route", "catamount"): "Trail"}
+SKI = {"glade": "Glade", "skitour": "Backcountry ski line", "backcountry": "Backcountry ski line", "downhill": "Ski run", "nordic": "Nordic ski trail"}
+HUT = {"shelter": "Shelter", "alpine_hut": "Hut", "wilderness_hut": "Hut"}
+WATER = {"lake", "pond", "reservoir", "water", "pool", "quarry_lake", "lagoon", "cove", "basin"}
+# how much a kind matters when names tie (lower first)
+IMPORTANCE = {"peak": 0, "resort": 1, "saddle": 2, "trail": 3, "ski": 4, "parking": 5, "trailhead": 5, "hut": 6, "water": 7}
+LINE = {"trail", "ski"}   # these get a bbox
+LAYERS = ("peak", "trail", "route", "piste", "parking", "hut", "water", "resort", "trailhead")
+
+
+def _classify(layer: str, kind: str):
+    if layer == "parking":
+        return "parking", "Parking"
+    if layer == "trailhead":
+        return "trailhead", "Trailhead"
+    if layer == "resort":
+        return "resort", "Ski resort"
+    if layer == "piste" and kind in SKI:
+        return "ski", SKI[kind]
+    if layer == "hut" and kind in HUT:
+        return "hut", HUT[kind]
+    if layer == "water" and kind in WATER:
+        return "water", "Lake or pond"
+    if (layer, kind) in PEAK:
+        return PEAK[(layer, kind)]
+    if (layer, kind) in TRAILS:
+        return "trail", TRAILS[(layer, kind)]
+    return None
+
+
+# ------------------------------------------------------------ text
+def _word(w: str) -> str:
+    return {"mt": "mount", "mtn": "mount", "st": "saint"}.get(w, w)
+
+
+def _norm(s: str) -> list[str]:
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    s = re.sub(r"['’`´]", "", s)              # Camel's -> camels
+    return re.sub(r"[\W_]+", " ", s).split()
+
+
+def _alts(tok: str) -> list[str]:
+    """Words a typed token may start: "st" is saint or st, "mt"/"mtn" are mount (names are written out)."""
+    return ["saint", "st"] if tok == "st" else [_word(tok)]
+
+
+# ------------------------------------------------------------ index
+class _Index:
+    def __init__(self, entries: list[dict]):
+        self.entries = entries
+        postings: dict[str, list[int]] = defaultdict(list)
+        for i, e in enumerate(entries):
+            for w in set(e["nname"].split()):
+                postings[w].append(i)
+        self.postings = dict(postings)
+        self.vocab = sorted(self.postings)
+
+
+def _lonlat(x: float, y: float) -> tuple[float, float]:
+    return x / R * 180 / math.pi, (2 * math.atan(math.exp(y / R)) - math.pi / 2) * 180 / math.pi
+
+
+def _merge(group: list[dict]) -> list[dict]:
+    """Same name and kind within MERGE_M of each other: one place, with the bbox of all of them."""
+    if len(group) == 1:
+        return group
+    group.sort(key=lambda e: e["id"])
+    B = np.array([e["b"] for e in group], float)
+    n, parent = len(group), list(range(len(group)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(n - 1):
+        cl = math.cos(math.radians(group[i]["lat"]))
+        dx = np.maximum(0, np.maximum(B[i, 0] - B[i + 1:, 2], B[i + 1:, 0] - B[i, 2])) * 111320 * cl
+        dy = np.maximum(0, np.maximum(B[i, 1] - B[i + 1:, 3], B[i + 1:, 1] - B[i, 3])) * 110574
+        for j in np.nonzero(np.hypot(dx, dy) <= MERGE_M)[0] + i + 1:
+            parent[find(int(j))] = find(i)
+    clusters: dict[int, list[int]] = defaultdict(list)
+    for i in range(n):
+        clusters[find(i)].append(i)
+    out = []
+    for idx in clusters.values():
+        first = group[idx[0]]
+        b = [min(B[idx, 0]), min(B[idx, 1]), max(B[idx, 2]), max(B[idx, 3])]
+        ele = next((group[i]["ele"] for i in idx if group[i]["ele"] is not None), None)
+        b = [float(v) for v in b]
+        out.append({**first, "b": b, "lat": (b[1] + b[3]) / 2, "lon": (b[0] + b[2]) / 2, "ele": ele})
+    return out
+
+
+def _build(path: Path) -> _Index:
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        rows = con.execute(f"SELECT id, layer, kind, name, attrs, wkb FROM feat WHERE name IS NOT NULL AND name <> '' "
+                           f"AND layer IN ({','.join('?' * len(LAYERS))})", LAYERS).fetchall()
+    finally:
+        con.close()
+    items = []
+    for fid, layer, kind, name, attrs, wkb in rows:
+        c = _classify(layer, kind)
+        if not c:
+            continue
+        k, label = c
+        x0, y0, x1, y1 = (float(v) for v in shapely.bounds(shapely.from_wkb(wkb)))
+        lo0, la0 = _lonlat(x0, y0)
+        lo1, la1 = _lonlat(x1, y1)
+        try:
+            ele = round(float((json.loads(attrs or "{}")).get("ele")))
+        except (TypeError, ValueError):
+            ele = None
+        items.append(_item(fid, name, k, label, [lo0, la0, lo1, la1], ele))
+    for r in RESORTS:
+        items.append(_item(-1 - len(items), r["name"], "resort", f"Ski resort, {r['state']}", [r["lon"], r["lat"], r["lon"], r["lat"]], None))
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for it in items:
+        groups[(it["nname"], it["kind"])].append(it)
+    entries = []
+    for g in groups.values():
+        for e in _merge(g):
+            e["lat"], e["lon"] = round(e["lat"], 6), round(e["lon"], 6)
+            if e["kind"] not in LINE:
+                e.pop("b")
+            entries.append(e)
+    log.info("places: %d from %d rows", len(entries), len(rows))
+    return _Index(entries)
+
+
+def _item(fid, name, kind, label, b, ele) -> dict:
+    nname = " ".join(_word(w) for w in _norm(name))
+    return {"id": fid, "name": name, "nname": nname, "kind": kind, "label": label, "b": b,
+            "lat": (b[1] + b[3]) / 2, "lon": (b[0] + b[2]) / 2, "ele": ele}
+
+
+_lock = threading.Lock()
+_state: dict = {"stamp": None, "index": None}
+_EMPTY = _Index([])
+
+
+def _index() -> _Index | None:
+    try:
+        st = DB.stat()
+    except OSError:
+        return None
+    stamp = (st.st_mtime_ns, st.st_size)
+    if _state["stamp"] == stamp:
+        return _state["index"]
+    with _lock:
+        if _state["stamp"] != stamp:
+            try:
+                _state["index"] = _build(DB)
+            except Exception:
+                log.exception("places: could not read %s", DB)
+                _state["index"] = _EMPTY
+            _state["stamp"] = stamp
+        return _state["index"]
+
+
+# ------------------------------------------------------------ coordinates
+def _part(p: str) -> str:
+    return (rf"(?P<{p}sign>[-+])?\s*(?P<{p}d>\d{{1,3}}(?:\.\d+)?)\s*(?:°|º|deg\b|d\b)?\s*"
+            rf"(?:(?P<{p}m>\d{{1,2}}(?:\.\d+)?)\s*(?:'|′|’|m\b)\s*)?"
+            rf"(?:(?P<{p}s>\d{{1,2}}(?:\.\d+)?)\s*(?:\"|″|''|s\b)\s*)?"
+            rf"(?P<{p}h>[NSEW])?")
+
+
+COORD = re.compile(rf"\s*{_part('a')}\s*[,;/]?\s*{_part('b')}\s*", re.I)
+
+
+def _value(m, p: str) -> float | None:
+    v = float(m[f"{p}d"]) + (float(m[f"{p}m"]) / 60 if m[f"{p}m"] else 0) + (float(m[f"{p}s"]) / 3600 if m[f"{p}s"] else 0)
+    if m[f"{p}sign"] == "-":
+        v = -v
+    h = (m[f"{p}h"] or "").upper()
+    if h in ("S", "W"):
+        v = -abs(v)
+    return v
+
+
+def parse_coords(q: str) -> tuple[float, float] | None:
+    m = COORD.fullmatch(q)
+    if not m:
+        return None
+    lat, lon = _value(m, "a"), _value(m, "b")
+    if (m["ah"] or "").upper() in ("E", "W") or (m["bh"] or "").upper() in ("N", "S"):   # written lon first
+        lat, lon = lon, lat
+    if abs(lat) > 90 or abs(lon) > 180:
+        return None
+    return lat, lon
+
+
+# ------------------------------------------------------------ search
+def _km(a: float, b: float, c: float, d: float) -> float:
+    p1, p2 = math.radians(a), math.radians(c)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(d - b) / 2) ** 2
+    return 6371 * 2 * math.asin(min(1, math.sqrt(h)))
+
+
+def _matches(idx: _Index, toks: list[str]) -> set[int]:
+    found = None
+    for t in toks:
+        ids: set[int] = set()
+        for a in _alts(t):
+            i = bisect.bisect_left(idx.vocab, a)
+            while i < len(idx.vocab) and idx.vocab[i].startswith(a):
+                ids.update(idx.postings[idx.vocab[i]])
+                i += 1
+        found = ids if found is None else found & ids
+        if not found:
+            break
+    return found or set()
+
+
+def search(q: str, lat: float | None = None, lon: float | None = None, limit: int = LIMIT) -> list[dict]:
+    q = (q or "")[:QMAX].strip()
+    if not q:
+        return []
+    c = parse_coords(q)
+    if c:
+        la, lo = c
+        return [{"name": f"{la:.5f}, {lo:.5f}", "kind": "coordinates", "label": "Coordinates", "lat": round(la, 6), "lon": round(lo, 6)}]
+    if len(q) < 2:
+        return []
+    idx = _index()
+    if idx is None:
+        return []
+    toks = _norm(q)
+    if not toks:
+        return []
+    qn = " ".join(_word(t) for t in toks)
+    here = lat is not None and lon is not None
+    scored = []
+    for i in _matches(idx, toks):
+        e = idx.entries[i]
+        tier = 0 if e["nname"] == qn else 1 if e["nname"].startswith(qn) else 2
+        d = _km(lat, lon, e["lat"], e["lon"]) if here else 0.0
+        scored.append(((tier, IMPORTANCE.get(e["kind"], 9), d), i))
+    out = []
+    for _, i in heapq.nsmallest(limit, scored, key=lambda t: t[0]):
+        e = idx.entries[i]
+        r = {"name": e["name"], "kind": e["kind"], "label": e["label"], "lat": e["lat"], "lon": e["lon"]}
+        if e.get("ele") is not None:
+            r["ele_m"] = e["ele"]
+        if "b" in e:
+            r["bbox"] = [round(v, 6) for v in e["b"]]
+        out.append(r)
+    return out
+
+
+@router.get("/places")
+def api_places(q: str = "", lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180)):
+    return {"places": search(q, lat, lon)}
