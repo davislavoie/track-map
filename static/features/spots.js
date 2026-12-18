@@ -14,16 +14,17 @@ export async function init(ctx) {
   const host = document.getElementById('ski-spots');
   if (!host) return console.error('spots: the Ski tab is missing');
   const h = { elev: m => fmt.elev(m), dist: m => fmt.dist(m), snow: cm => snowText(cm, state.units) };
-  const want = { mode: 'today', steep: 'any', drop: 0, walk: 0, priv: false, unmapped: false, here: false, limit: 12,
+  const want = { mode: 'today', steep: 'any', drop: 0, walk: 0, priv: false, limit: 12,
     ...JSON.parse(localStorage.getItem('spots') || '{}'), limit: 12 };
   let data = null, error = null, open = null, asked = 0, markers = [], loadedAt = 0, waiting = false;
   const visible = () => ctx.currentTab() === 'ski';
 
   // ------------------------------------------------------------ data
-  async function load(show = false) {
-    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, min_drop: want.drop, max_walk: want.walk, private: want.priv, skied: true, unmapped: want.unmapped, avalanche: true,   // always shown; their cards and tags say so
+  async function load() {
+    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, min_drop: want.drop, max_walk: want.walk, private: want.priv, skied: true, avalanche: true,   // always shown; their cards and tags say so
       limit: want.limit });
-    if (want.here) { const b = map.getBounds(); q.set('bbox', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }
+    { const b = map.getBounds(); q.set('bbox',   // always the map view: zoom out to find more
+       [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }
     localStorage.setItem('spots', JSON.stringify(want));
     waiting = true; render();
     try {
@@ -34,7 +35,6 @@ export async function init(ctx) {
     waiting = false;
     if (!data?.spots.some(s => s.id === open)) open = null;
     render(); draw();
-    if (show && !want.here && data?.spots.length) ctx.fitTo(box(data.spots.map(s => s.line)));   // the best ones may be off the screen
   }
 
   // ------------------------------------------------------------ map
@@ -68,7 +68,7 @@ export async function init(ctx) {
     if (scroll) host.querySelector('.spot.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   let moved = 0;
-  map.on('moveend', () => { if (want.here && visible() && !open) { clearTimeout(moved); moved = setTimeout(() => load(), 500); } });
+  map.on('moveend', () => { if (visible() && !open) { clearTimeout(moved); moved = setTimeout(() => load(), 500); } });
 
   // ------------------------------------------------------------ page
   const sel = (k, label, opts) => `<select data-k="${k}" aria-label="${label}">${opts.map(([v, t]) => `<option value="${v}" ${String(want[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
@@ -131,10 +131,10 @@ export async function init(ctx) {
         ${sel('drop', 'Vertical', [[0, 'Any vertical'], [200, `Over ${ft(200, '650 ft')}`], [300, `Over ${ft(300, '1,000 ft')}`], [450, `Over ${ft(450, '1,500 ft')}`]])}
         ${sel('walk', 'Distance from parking to the bottom of the run', [[0, 'Any walk'], [1609, `Under ${F ? '1 mi' : '1.6 km'}`], [3219, `Under ${F ? '2 mi' : '3.2 km'}`], [4828, `Under ${F ? '3 mi' : '4.8 km'}`]])}
       </div>
-      <div class="spots-checks">${chk('here', 'Only this map view')}${chk('unmapped', 'Only lines not on any map')}${chk('priv', 'Include private land')}</div>
+      <div class="spots-checks">${chk('priv', 'Include private land')}</div>
       ${state0()}
       ${error ? `<div class="spots-note">${esc(error)}.</div>` : !data ? '<p class="sub">Looking…</p>' : data.spots.length ? `
-        <p class="sub" aria-live="polite">${waiting ? 'Looking…' : `${fmt0(data.total)} match${data.hidden_skied ? `, ${fmt0(data.hidden_skied)} near your own ski tracks left out` : ''}${data.hidden_avalanche ? `, ${fmt0(data.hidden_avalanche)} in avalanche terrain left out` : ''}. Best first${want.here ? '' : ', at most two per mountain'}.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>
+        <p class="sub" aria-live="polite">${waiting ? 'Looking…' : `${fmt0(data.total)} in this map view. Zoom out for more. Best first.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>
         ${data.spots.map(card).join('')}
         ${data.spots.length === want.limit && want.limit < 60 ? '<button type="button" class="action spots-more">Show more</button>' : ''}` : '<div class="spots-note">Nothing matches. Loosen a filter or move the map.</div>'}
       </div>`;
@@ -144,7 +144,7 @@ export async function init(ctx) {
     const b = e.target.closest('button'), id = e.target.closest('.spot')?.dataset.id, s = data?.spots.find(x => x.id === id);
     if (!b) return;
     if (b.dataset.look) { const k = b.dataset.look; ctx.setLayer(k, !ctx.isLayerOn(k)); render(); }
-    else if (b.dataset.mode) { want.mode = b.dataset.mode; want.limit = 12; open = null; load(true); }
+    else if (b.dataset.mode) { want.mode = b.dataset.mode; want.limit = 12; open = null; load(); }
     else if (b.matches('.spots-more')) { want.limit = Math.min(60, want.limit + 12); load(); }
     else if (b.dataset.act === 'snow') ctx.snowReport?.(s.line[s.line.length >> 1][1], s.line[s.line.length >> 1][0], (s.top + s.bottom) / 2, s.name);
     else if (b.dataset.act === 'fly') { ctx.fly({ coords: s.line, category: 'ski', bbox: box([s.line]) }); }
@@ -156,7 +156,7 @@ export async function init(ctx) {
     if (!k) return;
     want[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'steep' ? e.target.value : +e.target.value;
     want.limit = 12;
-    load(true);
+    load();
   });
   document.getElementById('units').addEventListener('click', render);
   // the Ski tab belongs to snow.js: follow it by its visibility
