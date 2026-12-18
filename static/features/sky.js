@@ -31,6 +31,10 @@ function midnight(day) {
   return new Date(t);
 }
 const nextDay = day => isoDay(new Date(+midnight(day) + 30 * 3600e3));
+/** Leaves on in Vermont, roughly 20 May to 10 October: then every tree blocks; otherwise you see through nearby bare hardwoods. */
+const leafOn = day => { const md = day.slice(5); return md >= '05-20' && md <= '10-10'; };
+const leaf = () => `leaf=${leafOn(sDay()) ? 'on' : 'off'}`;
+let sDay = () => isoDay(new Date());
 
 export async function init(ctx) {
   const { map, maplibregl, esc, fmt } = ctx;
@@ -43,6 +47,7 @@ export async function init(ctx) {
     curve3d: opt('sky-curve', '0'), trees: opt('sky-trees', '1'), shade: opt('sky-shade', '0'),
     day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null, spots: [] };
   let marker = null, timer = null;
+  sDay = () => s.day;
 
   // ---------------------------------------------------------- the tab
   const tab = ctx.addTab({ id: 'sky', label: 'Sun & Moon', hidden: true, onShow: () => toggle(true), onHide: () => toggle(false) });
@@ -73,11 +78,11 @@ export async function init(ctx) {
   // ---------------------------------------------------------- the skyline around the pin (api/terrain/horizon), when the terrain model covers it
   let hzFor = null;
   async function loadHorizon() {
-    const key = s.pin.join();
+    const key = `${s.pin.join()} ${leaf()}`;
     if (hzFor === key) return;
     hzFor = key; s.hz = null;
     try {
-      const [lon, lat] = s.pin, hz = await ctx.json(`api/terrain/horizon?lat=${lat}&lon=${lon}`);
+      const [lon, lat] = s.pin, hz = await ctx.json(`api/terrain/horizon?lat=${lat}&lon=${lon}&${leaf()}`);
       if (hzFor === key) { s.hz = hz; computeDay(); setTime(s.t); }
     } catch { /* outside the terrain data, or not built: flat horizon */ }
   }
@@ -106,8 +111,9 @@ export async function init(ctx) {
     s.events = [...dayAt(lat, lon, s.from, s.to), ...ridgeEvents(lat, lon)].sort((a, b) => a.t - b.t);
     const n = 144, span = s.to - s.from, body = EVENTS[s.event][2];
     s.curve = Array.from({ length: n + 1 }, (_, i) => { const t = new Date(+s.from + span * i / n), p = body(t, lat, lon); return [sun(t, lat, lon).alt, p.alt, skyline(p.az)]; });
-    note.textContent = s.hz ? `Pin times use the skyline from 10 m terrain${s.trees && s.hz.trees ? ' and leaf-off lidar tree heights' : ''}. Places are ranked by how low the skyline is that way, trees included (a ledge sees over the trees below it), and a long walk from likely parking costs a little.`
-      : 'No terrain model at the pin: its times are for a flat horizon.';
+    const season = leafOn(s.day) ? 'Leaves on: every tree blocks the view.' : 'Leaves off: you see through bare hardwoods within about 100 m; conifers and mixed woods block.';
+    note.textContent = s.hz ? `${season} Pin times use the skyline from 10 m terrain${s.trees && s.hz.trees ? ' and lidar tree heights' : ''}. Places are ranked by how low the skyline is that way, trees included (a ledge sees over the trees below it), and a long walk from likely parking costs a little.`
+      : `${season} No terrain model at the pin: its times are for a flat horizon.`;
     loadHorizon();
     range.max = Math.round(span / 60000) - 1;
     renderTimes();
@@ -205,7 +211,7 @@ export async function init(ctx) {
     info ??= await ctx.json('api/terrain/info').catch(() => null);
     const az = eventAz();
     if (!s.on || !s.shade || !info?.version || az == null) return dropView();
-    const url = `${new URL('api/terrain/view/', document.baseURI).href}${Math.round(az / 2) * 2 % 360}/{z}/{x}/{y}.png?v=${info.version}`;   // tiles are cached per 2 degrees
+    const url = `${new URL('api/terrain/view/', document.baseURI).href}${Math.round(az / 2) * 2 % 360}/{z}/{x}/{y}.png?v=${info.version}&${leaf()}`;   // tiles are cached per 2 degrees and season
     if (url === viewUrl && map.getSource('sky-view')) return;
     if (map.getSource('sky-view')) map.getSource('sky-view').setTiles([url]);
     else {
@@ -221,7 +227,7 @@ export async function init(ctx) {
     if (map.getZoom() < 9.5) { s.spots = []; spotsEl.innerHTML = '<li class="sky-msg">Zoom in to an area about 30 miles across to find places.</li>'; return drawLines(); }
     spotsEl.innerHTML = '<li class="sky-msg">Looking…</li>';
     try {
-      const r = await ctx.json(`api/terrain/viewpoints?az=${az.toFixed(1)}&w=${b.getWest()}&s=${b.getSouth()}&e=${b.getEast()}&n=${b.getNorth()}&limit=10`);
+      const r = await ctx.json(`api/terrain/viewpoints?az=${az.toFixed(1)}&w=${b.getWest()}&s=${b.getSouth()}&e=${b.getEast()}&n=${b.getNorth()}&limit=10&${leaf()}`);
       if (me !== asked) return;
       s.spots = r.spots;
       spotsEl.innerHTML = r.spots.length ? r.spots.map((p, i) => `<li><button type="button" data-spot="${i}"><b>${i + 1}</b>

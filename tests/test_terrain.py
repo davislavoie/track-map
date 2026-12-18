@@ -172,3 +172,19 @@ def test_a_ledge_in_the_trees_sees_out():
     flat = np.zeros((n, n), "float32")
     assert float(T._trees(flat + trees, eye, pad, 270, res, flat)[0, 0]) > 20   # in flat woods your own trees block
     assert float(T._trees(ground + trees, eye, pad, 270, res)[0, 0]) > 20      # without ground (old behaviour) the ledge is blocked
+
+
+def test_bare_hardwoods_are_seen_through_in_winter():
+    """20 m hardwoods 50 m to the west: they block in summer, not in winter (inside SEE_THROUGH_M). The same trees as conifers block in both,
+    and hardwoods further out than SEE_THROUGH_M block in winter too."""
+    pad, res = 220, 10.0
+    n = 2 * pad + 1
+    ground = np.zeros((n, n), "float32")
+    eye = np.full((1, 1), T.EYE, "float32")
+    def west(col_m, hardwood, leaf_on):
+        surf = ground.copy(); surf[:, pad - round(col_m / res)] = 20
+        near = surf if leaf_on or not hardwood else ground       # what _surface builds: bare hardwoods are ground leaf-off
+        return float(T._trees(surf, eye, pad, 270, res, ground, near)[0, 0])
+    assert west(50, True, True) > 15 and west(50, True, False) < 0
+    assert west(50, False, False) > 15
+    assert west(T.SEE_THROUGH_M + 50, True, False) > 5

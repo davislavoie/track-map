@@ -34,6 +34,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
+from typing import Literal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -463,6 +464,7 @@ def colour_tile(kind: str, z: int, x: int, y: int, v: str | None = None):
 
 # ---------------------------------------------------------------- where you can see the sun or moon rise and set
 EYE = 1.7                                    # metres above the ground
+SEE_THROUGH_M = 100                           # leaf-off: you see through this much bare hardwood; further out the branches add up to a wall
 LEDGE_M, LEDGE_DROP = 30, 6.0                 # ground this much lower within this far ahead: an edge you can step to, so your own trees don't block
 TREE_FAR = 1500                              # true metres; beyond that a 25 m tree is under a degree, and the horizon model has the terrain
 WALK_COST = 0.25                              # degrees of skyline a km of walk is worth when ranking viewpoints
@@ -470,9 +472,10 @@ VIEW_CLASSES = [(0.5, "#c2185b"), (1.5, "#ef5a28"), (3, "#f79c33"), (5, "#f8d64e
 VIEW_LUT = _lut([c for _, c in VIEW_CLASSES])
 
 
-def _surface(bounds, n):
+def _surface(bounds, n, leaf_on: bool = True):
     """Ground and tree tops around bounds, in cells of at least the 10 m grid and at most n across, padded by TREE_FAR.
-    (surf, eye, pad, true metres per cell, no-data-or-water mask over bounds, bare ground with the same padding)."""
+    (surf, eye, pad, true metres per cell, no-data-or-water mask over bounds, bare ground with the same padding, near) where near is
+    the surface for the first SEE_THROUGH_M: leaf-off, hardwood stands are bare ground there; leaf-on it is surf."""
     a = _ds("dem").res[0]
     m = max(a, max(bounds[2] - bounds[0], bounds[3] - bounds[1]) / n)      # EPSG:3857 metres per cell
     rows, cols = max(1, round((bounds[3] - bounds[1]) / m)), max(1, round((bounds[2] - bounds[0]) / m))
@@ -486,8 +489,9 @@ def _surface(bounds, n):
     tree = _read("canopy_height", wide, shape, how).astype("float32")
     bad = dem < -1000
     surf = np.where(bad, -9999, dem + np.where(tree > 250, 0, tree))       # no data never blocks the view
-    water = _read("forest_type", ib, (rows, cols)) == 7
-    return surf, dem[inner] + EYE, pad, res, bad[inner] | water, np.where(bad, np.nan, dem)
+    kind = _read("forest_type", wide, shape)
+    near = surf if leaf_on else np.where(bad, -9999, np.where(kind == 1, dem, surf))   # 1 = hardwood; mixed and softwood block all year
+    return surf, dem[inner] + EYE, pad, res, bad[inner] | (kind[inner] == 7), np.where(bad, np.nan, dem), near
 
 
 def _drop_ahead(ground, eye, pad, az, res):
@@ -501,12 +505,14 @@ def _drop_ahead(ground, eye, pad, az, res):
     return np.maximum(np.nan_to_num(eye - EYE - low, nan=0, posinf=0), 0)
 
 
-def _trees(surf, eye, pad, az, res, ground=None):
+def _trees(surf, eye, pad, az, res, ground=None, near=None):
     """Steepest angle up to the ground and tree tops toward compass az, within TREE_FAR, from every cell of eye. Degrees.
     With ground: your own cell's trees don't count at an edge (the ground drops LEDGE_DROP within LEDGE_M ahead), because you step to the
-    lip and look out over the trees below; trees further out that rise into the line of sight still do."""
+    lip and look out over the trees below; trees further out that rise into the line of sight still do.
+    With near: that surface is used for your own cell and the first SEE_THROUGH_M (leaf-off: bare hardwoods you see through)."""
     h, w = eye.shape
-    out = np.degrees(np.arctan2(surf[pad:pad + h, pad:pad + w] - eye, res / 2)).astype("float32")   # your own cell: standing in the trees
+    near = surf if near is None else near
+    out = np.degrees(np.arctan2(near[pad:pad + h, pad:pad + w] - eye, res / 2)).astype("float32")   # your own cell: standing in the trees
     if ground is not None:
         out[_drop_ahead(ground, eye, pad, az, res) >= LEDGE_DROP] = -90
     east, south = math.sin(math.radians(az)) / res, -math.cos(math.radians(az)) / res
@@ -516,8 +522,9 @@ def _trees(surf, eye, pad, az, res, ground=None):
         if (dr, dc) in seen or max(abs(dr), abs(dc)) > pad:
             continue
         seen.add((dr, dc))
-        rise = surf[pad + dr:pad + dr + h, pad + dc:pad + dc + w] - eye
-        np.maximum(out, np.degrees(np.arctan2(rise, math.hypot(dr, dc) * res)), out=out)
+        dist = math.hypot(dr, dc) * res
+        rise = (near if dist <= SEE_THROUGH_M else surf)[pad + dr:pad + dr + h, pad + dc:pad + dc + w] - eye
+        np.maximum(out, np.degrees(np.arctan2(rise, dist)), out=out)
     return out
 
 
@@ -528,17 +535,18 @@ def _terrain_skyline(bounds, shape, az):
     return hz[0] * (1 - u) + hz[1] * u
 
 
-def view(bounds, az: float, n: int = 256, detail: bool = False):
+def view(bounds, az: float, n: int = 256, detail: bool = False, leaf_on: bool = True):
     """How high the skyline is toward compass az from each cell of bounds, trees included: the sun or moon on that bearing is in sight
     from there once it is higher than this. Degrees, NaN on water and outside the data. About n cells across, never finer than 10 m.
-    detail: also (trees where you stand in metres, drop ahead in metres), to say whether a spot is open ground or a ledge."""
-    surf, eye, pad, res, bad, ground = _surface(bounds, n)
-    out = np.maximum(_trees(surf, eye, pad, az, res, ground), _terrain_skyline(bounds, eye.shape, az))
+    detail: also (trees where you stand in metres, drop ahead in metres), to say whether a spot is open ground or a ledge.
+    leaf_on False: winter, when you see through the first SEE_THROUGH_M of bare hardwoods."""
+    surf, eye, pad, res, bad, ground, near = _surface(bounds, n, leaf_on)
+    out = np.maximum(_trees(surf, eye, pad, az, res, ground, near), _terrain_skyline(bounds, eye.shape, az))
     out[bad] = np.nan
     if not detail:
         return out
     h, w = eye.shape
-    return out, surf[pad:pad + h, pad:pad + w] - (eye - EYE), _drop_ahead(ground, eye, pad, az, res)
+    return out, near[pad:pad + h, pad:pad + w] - (eye - EYE), _drop_ahead(ground, eye, pad, az, res)
 
 
 def view_class(deg):
@@ -549,19 +557,19 @@ def view_class(deg):
 
 
 @router.get("/terrain/view/{az}/{z}/{x}/{y}.png")
-def view_tile(az: int, z: int, x: int, y: int, v: str | None = None):
+def view_tile(az: int, z: int, x: int, y: int, v: str | None = None, leaf: Literal["on", "off"] = "on"):
     if not 0 <= az < 360:
         raise HTTPException(404, "No such bearing")
     _check(z, x, y)
     head = {"Cache-Control": _keep(v)}
     try:
-        p = TILES / _stamp() / "view" / str(az) / f"{z}-{x}-{y}.png"
+        p = TILES / _stamp() / "view" / f"{az}{'' if leaf == 'on' else '-off'}" / f"{z}-{x}-{y}.png"
         if p.exists():
             return Response(p.read_bytes(), media_type="image/png", headers=head)
         b = tile_bounds(z, x, y)
         if not _overlaps(b):
             return Response(status_code=204, headers=head)
-        cls = view_class(view(b, az))
+        cls = view_class(view(b, az, leaf_on=leaf == "on"))
     except (FileNotFoundError, ValueError) as e:
         raise _missing(e)
     i = np.arange(256) * cls.shape[0] // 256
@@ -572,14 +580,14 @@ def view_tile(az: int, z: int, x: int, y: int, v: str | None = None):
 
 @router.get("/terrain/viewpoints")
 def viewpoints(az: float = Query(ge=0, lt=360), w: float = Query(ge=-180, le=180), s: float = Query(ge=-85, le=85),
-               e: float = Query(ge=-180, le=180), n: float = Query(ge=-85, le=85), limit: int = Query(8, ge=1, le=20)):
+               e: float = Query(ge=-180, le=180), n: float = Query(ge=-85, le=85), limit: int = Query(8, ge=1, le=20), leaf: Literal["on", "off"] = "on"):
     """Where to watch a sunrise, sunset, moonrise or moonset in a box: a low skyline toward az, spread out. A long walk costs a little:
     WALK_COST degrees per km from likely parking, so a view by the road beats a slightly lower one far in."""
     (x0, x1), (y0, y1) = merc([w, e], [s, n])
     if not (x1 > x0 and y1 > y0) or max(x1 - x0, y1 - y0) > 80000:
         raise HTTPException(400, "Zoom in: look in a box under about 50 km across")
     try:
-        deg, tree, drop = view((x0, y0, x1, y1), az, 320, detail=True)
+        deg, tree, drop = view((x0, y0, x1, y1), az, 320, detail=True, leaf_on=leaf == "on")
         walk = _read("parking_distance", (x0, y0, x1, y1), deg.shape).astype("float32")
     except FileNotFoundError as e:
         raise _missing(e)
@@ -693,7 +701,7 @@ def describe(lat: float, lon: float, day: date | None = None) -> dict | None:
 
 
 @router.get("/terrain/horizon")
-def horizon(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
+def horizon(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), leaf: Literal["on", "off"] = "on"):
     """How high the skyline is from one spot, every AZ_STEP degrees of compass from AZ0: for sunrise over the ridge."""
     try:
         if math.isnan(float(sample(["dem"], [lat], [lon])["dem"][0])):
@@ -701,8 +709,8 @@ def horizon(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=18
         x, y = merc(lon, lat)
         b = (x - 5, y - 5, x + 5, y + 5)
         hz = _horizon(b, (1, 1), np.arange(AZ_N))[:, 0, 0]
-        surf, eye, pad, res, _, ground = _surface(b, 1)
-        trees = [float(_trees(surf, eye, pad, AZ0 + i * AZ_STEP, res, ground)[0, 0]) for i in range(AZ_N)]
+        surf, eye, pad, res, _, ground, near = _surface(b, 1, leaf == "on")
+        trees = [float(_trees(surf, eye, pad, AZ0 + i * AZ_STEP, res, ground, near)[0, 0]) for i in range(AZ_N)]
     except FileNotFoundError as e:
         raise _missing(e)
     return JSONResponse({"az0": AZ0, "step": AZ_STEP, "deg": [round(float(h), 2) for h in hz],
