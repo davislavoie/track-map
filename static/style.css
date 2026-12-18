@@ -327,10 +327,13 @@ body.panel-hidden #mini-search { display: inline-flex; }
     transition: height .25s cubic-bezier(.2, .8, .2, 1);
   }
   #panel.dragging { transition: none; }
+  :root:has(#panel.sheet-down) { --sheet-h: calc(28px + env(safe-area-inset-bottom)); }
+  #panel.sheet-down { overflow: hidden; }
+  #panel-top { touch-action: pan-x; }   /* vertical swipes move the sheet; the tabs still scroll sideways */
   :root:has(#panel.sheet-peek) { --sheet-h: 34vh; }
   :root:has(#panel.sheet-half) { --sheet-h: 55vh; }
   :root:has(#panel.sheet-full) { --sheet-h: calc(100vh - 64px); --sheet-h: calc(100dvh - 64px); }
-  .handle { display: flex; justify-content: center; padding: 8px 0 2px; cursor: grab; touch-action: none; flex: none; }
+  .handle { display: flex; justify-content: center; padding: 10px 0 8px; cursor: grab; touch-action: none; flex: none; }
   .handle span { width: 40px; height: 5px; border-radius: 3px; background: var(--line); }
   .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 34vh); }
   .legend { top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: auto; max-width: 46vw; max-height: 24vh; font-size: 11px; }

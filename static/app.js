@@ -882,8 +882,9 @@ addEventListener('resize', () => {
 });
 
 // ------------------------------------------------------------ phone bottom sheet
-const SHEETS = ['peek', 'half', 'full'];
-const sheetPx = s => ({ peek: 0.34 * innerHeight, half: 0.55 * innerHeight, full: innerHeight - 64 })[s];
+// down: only the grab bar shows, so the whole map is free. Drag the bar or the search row; a tap on the bar steps up.
+const SHEETS = ['down', 'peek', 'half', 'full'], DOWN = 28;
+const sheetPx = s => ({ down: DOWN, peek: 0.34 * innerHeight, half: 0.55 * innerHeight, full: innerHeight - 64 })[s];
 function setSheet(s) {
   const p = $('panel');
   SHEETS.forEach(x => p.classList.toggle(`sheet-${x}`, x === s));
@@ -891,24 +892,30 @@ function setSheet(s) {
 }
 (() => {
   const p = $('panel'), h = $('handle');
-  let startY = 0, startH = 0, moved = false;
-  h.addEventListener('pointerdown', e => {
-    startY = e.clientY; startH = p.getBoundingClientRect().height; moved = false;
-    h.setPointerCapture(e.pointerId); p.classList.add('dragging');
+  let drag = null;   // {id, y, h, moved, bar}
+  const begin = (e, bar) => { if (PHONE.matches && e.isPrimary) drag = { id: e.pointerId, y: e.clientY, h: p.getBoundingClientRect().height, moved: false, bar }; };
+  h.addEventListener('pointerdown', e => begin(e, true));
+  $('panel-top').addEventListener('pointerdown', e => { if (!e.target.closest('button, a')) begin(e, false); });
+  addEventListener('pointermove', e => {
+    if (e.pointerId !== drag?.id) return;
+    const dy = drag.y - e.clientY;
+    if (!drag.moved && Math.abs(dy) < 8) return;   // a tap on the search box still focuses it
+    if (!drag.moved) { drag.moved = true; p.classList.add('dragging'); document.activeElement?.blur?.(); }
+    document.documentElement.style.setProperty('--sheet-h', `${Math.max(DOWN, Math.min(innerHeight - 40, drag.h + dy))}px`);
   });
-  h.addEventListener('pointermove', e => {
-    if (!h.hasPointerCapture(e.pointerId)) return;
-    const dy = startY - e.clientY;
-    if (Math.abs(dy) > 4) moved = true;
-    document.documentElement.style.setProperty('--sheet-h', `${Math.max(120, Math.min(innerHeight - 40, startH + dy))}px`);
-  });
-  h.addEventListener('pointerup', e => {
+  const end = e => {
+    if (e.pointerId !== drag?.id) return;
+    const d = drag; drag = null;
     p.classList.remove('dragging');
     const cur = SHEETS.find(x => p.classList.contains(`sheet-${x}`)) || 'peek';
-    if (!moved) return setSheet(SHEETS[(SHEETS.indexOf(cur) + 1) % SHEETS.length]);
-    const hNow = p.getBoundingClientRect().height;
+    if (!d.moved) { if (d.bar) setSheet(cur === 'down' || cur === 'full' ? 'peek' : SHEETS[SHEETS.indexOf(cur) + 1]); return; }
+    const hNow = p.getBoundingClientRect().height, v = d.y - e.clientY;
+    // a quick flick down past the peek height goes all the way down
+    if (v < -60 && hNow < sheetPx('peek')) return setSheet('down');
     setSheet(SHEETS.reduce((best, x) => (Math.abs(sheetPx(x) - hNow) < Math.abs(sheetPx(best) - hNow) ? x : best), 'peek'));
-  });
+  };
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
 })();
 $('search').addEventListener('focus', () => PHONE.matches && setSheet('full'));
 
