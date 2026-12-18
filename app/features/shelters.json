@@ -1,0 +1,1584 @@
+{
+ "about": "Shelters checked by hand from club, hut, park and town pages (see each url). lat/lon null: no public location; shown in the list, and its links are added to a mapped shelter of the same name. Research 2026-12-17.",
+ "shelters": [
+  {
+   "name": "Chittenden Brook Hut",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "season": "year-round",
+   "note": "Chittenden, VT; Green Mountain NF campground, 2.2 mi from winter road gate. Sleeps 10.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/chittenden-brook-hut/"
+    }
+   ]
+  },
+  {
+   "name": "Grout Pond Hut",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Stratton, VT; Grout Pond Recreation Area, GMNF, on Catamount Trail.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/grout-pond-hut/"
+    }
+   ]
+  },
+  {
+   "name": "Spikehorn Yurt",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "season": "summer/early fall",
+   "note": "Rochester, VT; between Rochester Valley and Green Mountain trail networks.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/spikehorn-yurt/"
+    }
+   ]
+  },
+  {
+   "name": "Dark Star Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Huntington, VT; Camel's Hump Nordic trails.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/dark-star-cabin/"
+    }
+   ]
+  },
+  {
+   "name": "Crow's Nest Yurt",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Huntington, VT; Camel's Hump Nordic trails, near Catamount Trail.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/crows-nest-yurt/"
+    }
+   ]
+  },
+  {
+   "name": "Meadowlark Yurt",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Moretown, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/meadowlark-yurt/"
+    }
+   ]
+  },
+  {
+   "name": "Sunrise Hut",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Morristown, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/sunrise-hut/"
+    }
+   ]
+  },
+  {
+   "name": "Minister Brook Hut",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Worcester, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/minister-brook/"
+    }
+   ]
+  },
+  {
+   "name": "Hunger Mountain Hut",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Worcester, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/hunger-mountain-hut/"
+    }
+   ]
+  },
+  {
+   "name": "Butternut Cabin",
+   "lat": 44.342624,
+   "lon": -73.0254776,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Huntington, VT. Coordinate from OSM geocode; matches town but not verified as the VHA cabin.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/butternut-cabin/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://nominatim.openstreetmap.org (OSM feature 'Butternut Cabin (Sleepy Hollow Inn)')"
+    }
+   ]
+  },
+  {
+   "name": "Rock Point Cabins",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Burlington, VT (Rock Point).",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/rock-point-cabins/"
+    }
+   ]
+  },
+  {
+   "name": "Gale's Retreat",
+   "lat": 44.3519,
+   "lon": -73.0042,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Huntington, VT; adjacent to Catamount Trail / Camel's Hump XC trails.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/gales-retreat/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/11250776520"
+    }
+   ]
+  },
+  {
+   "name": "Nulhegan Confluence Hut",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Bloomfield, VT (Northeast Kingdom); sleeps 6.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/nulhegan-hut/"
+    }
+   ]
+  },
+  {
+   "name": "Ravenwood Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Roxbury, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/ravenwood-cabin/"
+    }
+   ]
+  },
+  {
+   "name": "Bryant Camp",
+   "lat": 44.4326,
+   "lon": -72.8418,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Bolton, VT; Bryant Trail (Catamount Trail), ~1 mi hike/ski. Operated by GMC/VHA.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/bryant-camp/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/8358928469"
+    }
+   ]
+  },
+  {
+   "name": "Bolton Lodge",
+   "lat": 44.4142,
+   "lon": -72.8696,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Bolton, VT; near Bolton Valley / Catamount Trail. Operated by GMC/VHA.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/bolton-lodge/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/8358928470"
+    }
+   ]
+  },
+  {
+   "name": "Merck Forest & Farmland Center cabins",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Rupert, VT (page lists Bolton in error?); Merck Forest rental cabins and shelters.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/merck-forest-and-farmland-center/"
+    }
+   ]
+  },
+  {
+   "name": "Jean Haigh Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Rupert/Barton area, VT; 400 sq ft, bunks for 8.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/jean-haigh-cabin/"
+    }
+   ]
+  },
+  {
+   "name": "Hadsel-Mares Camp",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Barton, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/hadsel-mares-camp/"
+    }
+   ]
+  },
+  {
+   "name": "Triple Creek Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Huntington, VT, on Catamount Trail; no individual page found on VHA index (may be renamed).",
+   "sources": [
+    {
+     "name": "Vermont Huts / Catamount Trail articles",
+     "url": "https://vermonthuts.org/huts/"
+    }
+   ]
+  },
+  {
+   "name": "Slayton Pasture Cabin",
+   "lat": 44.4846,
+   "lon": -72.7699,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Trapp Family Lodge",
+   "access": "reservation",
+   "note": "Stowe, VT; backcountry ski-in cabin.",
+   "sources": [
+    {
+     "name": "Trapp Family Lodge",
+     "url": "https://www.trappfamily.com/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/1825071859"
+    }
+   ]
+  },
+  {
+   "name": "Bolton Valley Wilderness Warming Hut",
+   "lat": 44.4229,
+   "lon": -72.8304,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Bolton Valley Resort",
+   "note": "Probably day-use warming hut; overnight not confirmed.",
+   "sources": [
+    {
+     "name": "OpenStreetMap",
+     "url": "https://www.boltonvalley.com/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/899653058"
+    }
+   ]
+  },
+  {
+   "name": "Stone Hut (Mt. Mansfield)",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Vermont State Parks / GMC",
+   "season": "winter",
+   "note": "Stowe, VT; winter overnight option, sleeps 12 per press; verify operator.",
+   "sources": [
+    {
+     "name": "Seven Days",
+     "url": "https://www.sevendaysvt.com/guides/take-a-winter-trip-to-a-cozy-vermont-cabin-in-the-woods-2511006/"
+    }
+   ]
+  },
+  {
+   "name": "Lonesome Lake Hut",
+   "lat": 44.1384,
+   "lon": -71.7032,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/lonesome-lake-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/329733691"
+    }
+   ]
+  },
+  {
+   "name": "Greenleaf Hut",
+   "lat": 44.1604,
+   "lon": -71.6604,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/greenleaf-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/328889921"
+    }
+   ]
+  },
+  {
+   "name": "Galehead Hut",
+   "lat": 44.1881,
+   "lon": -71.5689,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/galehead-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/688498080"
+    }
+   ]
+  },
+  {
+   "name": "Zealand Falls Hut",
+   "lat": 44.1958,
+   "lon": -71.4944,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/zealand-falls-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/320900401"
+    }
+   ]
+  },
+  {
+   "name": "Mizpah Spring Hut",
+   "lat": 44.2194,
+   "lon": -71.3695,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/mizpah-spring-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/314787582"
+    }
+   ]
+  },
+  {
+   "name": "Lakes of the Clouds Hut",
+   "lat": 44.2588,
+   "lon": -71.319,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/lakes-of-the-clouds-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/314789293"
+    }
+   ]
+  },
+  {
+   "name": "Madison Spring Hut",
+   "lat": 44.3278,
+   "lon": -71.2832,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/madison-spring-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/314797448"
+    }
+   ]
+  },
+  {
+   "name": "Carter Notch Hut",
+   "lat": 44.2593,
+   "lon": -71.1954,
+   "kind": "hut",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "full-service summer; self-service off-season",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/carter-notch-hut/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/419229509"
+    }
+   ]
+  },
+  {
+   "name": "Garfield Ridge Shelter",
+   "lat": 44.1908,
+   "lon": -71.6083,
+   "kind": "lean-to",
+   "walls": 3,
+   "operator": "Appalachian Mountain Club",
+   "access": "first-come",
+   "season": "year-round",
+   "note": "AMC backcountry campsite shelter (fee, caretaker).",
+   "sources": [
+    {
+     "name": "OpenStreetMap",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/419229481"
+    }
+   ]
+  },
+  {
+   "name": "AMC Highland Center at Crawford Notch",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "year-round",
+   "note": "Crawford Notch, NH; Route 302.",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/highland-center-at-crawford-notch/"
+    }
+   ]
+  },
+  {
+   "name": "AMC Joe Dodge Lodge / Pinkham Notch",
+   "lat": 44.2570828,
+   "lon": -71.2535814,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "year-round",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://nominatim.openstreetmap.org (OSM Joe Dodge Lodge)"
+    }
+   ]
+  },
+  {
+   "name": "AMC Cardigan Lodge",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "year-round",
+   "note": "Alexandria, NH.",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/lodging/lodges/cardigan/"
+    }
+   ]
+  },
+  {
+   "name": "High Cabin (Cardigan)",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Appalachian Mountain Club",
+   "access": "reservation",
+   "season": "year-round",
+   "note": "Saddle between Mt Cardigan summit and South Peak; 12 bunks; combo from Cardigan Lodge.",
+   "sources": [
+    {
+     "name": "AMC",
+     "url": "https://www.outdoors.org/destinations/new-hampshire/high-cabin/"
+    }
+   ]
+  },
+  {
+   "name": "Crag Camp",
+   "lat": 44.335,
+   "lon": -71.3023,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Randolph Mountain Club",
+   "access": "reservation",
+   "season": "year-round (caretaker summer)",
+   "note": "0.4 mi east of Gray Knob.",
+   "sources": [
+    {
+     "name": "RMC",
+     "url": "https://randolphmountainclub.org/camps/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/335390245"
+    }
+   ]
+  },
+  {
+   "name": "Gray Knob",
+   "lat": 44.3326,
+   "lon": -71.3096,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Randolph Mountain Club",
+   "access": "reservation",
+   "season": "year-round (caretaker summer)",
+   "sources": [
+    {
+     "name": "RMC",
+     "url": "https://randolphmountainclub.org/gray-knob/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/335390246"
+    }
+   ]
+  },
+  {
+   "name": "The Log Cabin (RMC)",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Randolph Mountain Club",
+   "access": "first-come",
+   "note": "0.7 mi north of Gray Knob.",
+   "sources": [
+    {
+     "name": "RMC",
+     "url": "https://randolphmountainclub.org/camps/"
+    }
+   ]
+  },
+  {
+   "name": "Doublehead Cabin",
+   "lat": 44.1677,
+   "lon": -71.13,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "USDA Forest Service",
+   "access": "reservation",
+   "note": "Jackson, NH.",
+   "sources": [
+    {
+     "name": "USFS / Recreation.gov",
+     "url": "https://www.fs.usda.gov/r09/whitemountain/recreation/doublehead-cabin"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/839517397"
+    }
+   ]
+  },
+  {
+   "name": "Black Mountain Cabin",
+   "lat": 44.197,
+   "lon": -71.1724,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "USDA Forest Service",
+   "access": "reservation",
+   "note": "Jackson, NH (a.k.a. Radford). Recreation.gov id inferred from OSM tag; verify.",
+   "sources": [
+    {
+     "name": "Recreation.gov",
+     "url": "https://www.recreation.gov/camping/campgrounds/234240"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/839517096"
+    }
+   ]
+  },
+  {
+   "name": "Radeke Cabin",
+   "lat": 43.9968,
+   "lon": -71.3666,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "USDA Forest Service",
+   "access": "reservation",
+   "note": "Kancamagus Hwy; 10 bunks in 3 rooms; $65/night.",
+   "sources": [
+    {
+     "name": "USFS",
+     "url": "https://fs.usda.gov/r09/whitemountain/recreation/radeke-cabin"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/839519641"
+    }
+   ]
+  },
+  {
+   "name": "Harvard Cabin",
+   "lat": 44.2675,
+   "lon": -71.2777,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Harvard Mountaineering Club",
+   "access": "members",
+   "note": "Huntington Ravine area; access policy unverified.",
+   "sources": [
+    {
+     "name": "OpenStreetMap / NHPR",
+     "url": "https://www.nhpr.org/arts-culture/2019-03-22/wind-footsteps-white-snow-spending-the-night-at-mount-washingtons-harvard-cabin"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/1060558233"
+    }
+   ]
+  },
+  {
+   "name": "Harvard Low Cabin",
+   "lat": 44.1826,
+   "lon": -71.2273,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Tag only; ownership/overnight use unverified.",
+   "sources": [
+    {
+     "name": "OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/12453409380"
+    }
+   ]
+  },
+  {
+   "name": "Mt. Cabot Cabin",
+   "lat": 44.5033,
+   "lon": -71.4101,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Tag only (alpine_hut); Cabot area, Berlin NH; operator unverified.",
+   "sources": [
+    {
+     "name": "OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/1865100786"
+    }
+   ]
+  },
+  {
+   "name": "Moosilauke Ravine Lodge",
+   "lat": 43.9933821,
+   "lon": -71.8159571,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth College",
+   "access": "reservation",
+   "season": "May-Nov public",
+   "sources": [
+    {
+     "name": "Dartmouth",
+     "url": "https://outdoors.dartmouth.edu/services/ravine_lodge/reservations.html"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://nominatim.openstreetmap.org (OSM feature)"
+    }
+   ]
+  },
+  {
+   "name": "Titcomb Cabin",
+   "lat": 43.6946,
+   "lon": -72.3037,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "Name matches no entry on DOC cabin list; verify.",
+   "sources": [
+    {
+     "name": "OpenStreetMap",
+     "url": "https://outdoors.dartmouth.edu/facilities/cabins/find-cabin"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/1052704230"
+    }
+   ]
+  },
+  {
+   "name": "Alder Brook Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. Second College Grant",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/alder-brook-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Armington Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. lake shore, outside Grant, $100/night",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/armington-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Baum Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/baum-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Billings Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. north foot of Mt Madison",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/billings-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Class of '66 Lodge",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ~10 min drive from Hanover",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/class-66-lodge"
+    }
+   ]
+  },
+  {
+   "name": "Great Bear Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/great-bear-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Hell Gate Hilton",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. Second College Grant, across footbridge over Dead Diamond",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/hell-gate-hilton"
+    }
+   ]
+  },
+  {
+   "name": "Hinman Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. Hanover-to-Moosilauke cabin chain",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/hinman-cabin"
+    }
+   ]
+  },
+  {
+   "name": "John Rand Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/john-rand-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Johnson Brook Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. Second College Grant",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/johnson-brook-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Lorraine's Gate Camp",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/lorraines-gate-camp"
+    }
+   ]
+  },
+  {
+   "name": "Merrill Brook Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/merrill-brook-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Nunnemacher Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/nunnemacher-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Peaks Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/peaks-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Pete Blodgett Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/pete-blodgett-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Ritchie Smith Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. Agassiz Basin, one room",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/ritchie-smith-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Sam's Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/sams-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Stoddard Cabin",
+   "lat": null,
+   "lon": null,
+   "kind": "cabin",
+   "walls": 4,
+   "operator": "Dartmouth Outing Club",
+   "access": "reservation",
+   "note": "DOC rental cabin, NH. ",
+   "sources": [
+    {
+     "name": "Dartmouth Outdoors",
+     "url": "https://outdoors.dartmouth.edu/facilities/18-cabins-throughout-new-hampshire/find-cabin/stoddard-cabin"
+    }
+   ]
+  },
+  {
+   "name": "Bamforth Ridge Shelter",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Camel's Hump State Park, Duxbury VT; 0.2 mi spur off Long Trail, ~1.3 mi beyond Duxbury Window, 2.9 mi from River Rd lot via Duxbury Window Trail",
+   "note": "Cedar log lean-to; GMC does not give walls. Probably the Duxbury-area shelter meant, but it is reached by a Long Trail spur and no 3-sided claim was confirmed.",
+   "sources": [
+    {
+     "name": "Green Mountain Club",
+     "url": "https://greenmountainclub.org/hikes/bamforth-ridge-shelter/"
+    }
+   ]
+  },
+  {
+   "name": "Bryant Camp",
+   "lat": 44.4326,
+   "lon": -72.8418,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "GMC rental cabin, Bolton VT; reservation likely. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Green Mountain Club rental (via OSM)",
+     "url": "https://www.greenmountainclub.org/about/gmc-rental"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/8358928469"
+    }
+   ]
+  },
+  {
+   "name": "Bolton Lodge",
+   "lat": 44.4142,
+   "lon": -72.8696,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "GMC rental; may be near LT; verify. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Green Mountain Club rental (via OSM)",
+     "url": "https://www.greenmountainclub.org/about/gmc-rental"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/8358928470"
+    }
+   ]
+  },
+  {
+   "name": "Gale's Retreat",
+   "lat": 44.3519,
+   "lon": -73.0042,
+   "kind": "hut",
+   "walls": 4,
+   "note": "Reservation hut. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://sectionhiker.com/vermont-huts-trails-gales-retreat-hut-trip/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/11250776520"
+    }
+   ]
+  },
+  {
+   "name": "Slayton Pasture Cabin",
+   "lat": 44.4846,
+   "lon": -72.7699,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Trapp backcountry cabin, Stowe; paid lodging. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Trapp Family Lodge (via OSM)",
+     "url": "https://www.openstreetmap.org/node/1825071859"
+    }
+   ]
+  },
+  {
+   "name": "Journey's End Camp",
+   "lat": 45.0069,
+   "lon": -72.4792,
+   "kind": "hut",
+   "walls": 4,
+   "note": "OSM basic_hut near Jay/Troy; access unverified. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "OSM",
+     "url": "https://www.openstreetmap.org/way/851786399"
+    }
+   ]
+  },
+  {
+   "name": "Mt. Cabot Cabin",
+   "lat": 44.5033,
+   "lon": -71.4101,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "USFS four-side watchman's cabin, first-come, ~8 people. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Cohos Trail Association / USFS",
+     "url": "https://www.cohostrail.org/places-to-stay"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/node/1865100786"
+    }
+   ]
+  },
+  {
+   "name": "Doublehead Cabin",
+   "lat": 44.1677,
+   "lon": -71.13,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Jackson NH; rental status unverified. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "USFS (via OSM)",
+     "url": "https://www.openstreetmap.org/way/839517397"
+    }
+   ]
+  },
+  {
+   "name": "Radeke Cabin",
+   "lat": 43.9968,
+   "lon": -71.3666,
+   "kind": "cabin",
+   "walls": 4,
+   "note": " Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "OSM",
+     "url": "https://www.openstreetmap.org/way/839519641"
+    }
+   ]
+  },
+  {
+   "name": "Black Mountain Cabin",
+   "lat": 44.197,
+   "lon": -71.1724,
+   "kind": "cabin",
+   "walls": 4,
+   "note": " Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Jackson XC (via OSM)",
+     "url": "https://www.openstreetmap.org/way/839517096"
+    }
+   ]
+  },
+  {
+   "name": "Harvard Cabin",
+   "lat": 44.2675,
+   "lon": -71.2777,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Tuckerman area; club cabin, restricted access. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Harvard Mountaineering Club (via OSM)",
+     "url": "https://www.openstreetmap.org/way/1060558233"
+    }
+   ]
+  },
+  {
+   "name": "Crag Camp",
+   "lat": 44.335,
+   "lon": -71.3023,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "RMC camp, Mt Adams. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Randolph Mountain Club (via OSM)",
+     "url": "https://www.randolphmountainclub.org/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/335390245"
+    }
+   ]
+  },
+  {
+   "name": "Gray Knob",
+   "lat": 44.3326,
+   "lon": -71.3096,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "RMC cabin, Mt Adams. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Randolph Mountain Club (via OSM)",
+     "url": "https://www.randolphmountainclub.org/"
+    },
+    {
+     "name": "Location: OpenStreetMap",
+     "url": "https://www.openstreetmap.org/way/335390246"
+    }
+   ]
+  },
+  {
+   "name": "Titcomb Cabin",
+   "lat": 43.6946,
+   "lon": -72.3037,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Likely restricted. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Dartmouth (via OSM)",
+     "url": "https://www.openstreetmap.org/way/1052704230"
+    }
+   ]
+  },
+  {
+   "name": "The Warrior's Cabin",
+   "lat": 44.0084,
+   "lon": -71.9648,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Verify rental. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Upper Valley Stewardship Center (via OSM)",
+     "url": "https://www.openstreetmap.org/way/984505428"
+    }
+   ]
+  },
+  {
+   "name": "The Shire Cabin",
+   "lat": 44.0042,
+   "lon": -71.9727,
+   "kind": "cabin",
+   "walls": 4,
+   "note": "Verify rental. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Upper Valley Stewardship Center (via OSM)",
+     "url": "https://www.openstreetmap.org/way/984505429"
+    }
+   ]
+  },
+  {
+   "name": "Dry River Shelter",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Dry River Trail, 0.5 mi north of Cohos Trail route, WMNF, NH",
+   "sources": [
+    {
+     "name": "Cohos Trail Association",
+     "url": "https://www.cohostrail.org/places-to-stay"
+    }
+   ]
+  },
+  {
+   "name": "Devil's Rest Shelter",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Bald Mountain Notch Trail, Nash Stream Forest, Stark NH (short spur)",
+   "note": "Built June 2018.",
+   "sources": [
+    {
+     "name": "Cohos Trail Association",
+     "url": "https://www.cohostrail.org/news/devils-rest-shelter/"
+    }
+   ]
+  },
+  {
+   "name": "Old Hermit Shelter",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Sugarloaf Arm / west side trail, Nash Stream Forest, NH; sleeps ~6",
+   "note": "Built 2012; sources differ on trail name.",
+   "sources": [
+    {
+     "name": "Cohos Trail Association",
+     "url": "https://www.cohostrail.org/places-to-stay"
+    }
+   ]
+  },
+  {
+   "name": "Panorama Shelter",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Sanguinary Ridge, SPNHF easements, Dixville NH",
+   "sources": [
+    {
+     "name": "Cohos Trail Association",
+     "url": "https://www.cohostrail.org/places-to-stay"
+    }
+   ]
+  },
+  {
+   "name": "Little Diamond Pond Shelter",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Coleman State Park, NH",
+   "note": "NH Parks structure.",
+   "sources": [
+    {
+     "name": "Cohos Trail Association",
+     "url": "https://www.cohostrail.org/places-to-stay"
+    }
+   ]
+  },
+  {
+   "name": "Neil Tillotson Hut at Moose Alley",
+   "lat": null,
+   "lon": null,
+   "kind": "hut",
+   "walls": 4,
+   "where": "Pittsburg NH, between Lake Francis and Deer Mountain campgrounds",
+   "sources": [
+    {
+     "name": "Cohos Trail Association",
+     "url": "https://www.cohostrail.org/places-to-stay"
+    }
+   ]
+  },
+  {
+   "name": "Kettle Pond remote lean-tos (7 sites)",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Kettle Pond State Park / Groton State Forest VT, remote shore sites",
+   "note": "Count from search snippet (page blocked); sites not individually located.",
+   "sources": [
+    {
+     "name": "VT State Parks",
+     "url": "https://vtstateparks.com/kettlepond.html"
+    }
+   ]
+  },
+  {
+   "name": "Osmore Pond remote lean-tos (4 sites)",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Osmore Pond, Groton State Forest VT",
+   "note": "4 lean-tos + 3 campsites per snippet; PDF 403.",
+   "sources": [
+    {
+     "name": "VT State Parks Groton remote camping brochure",
+     "url": "https://www.vtstateparks.com/assets/pdf/grotonremote.pdf"
+    }
+   ]
+  },
+  {
+   "name": "Remote lean-tos, Darling State Park",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Darling State Park, VT",
+   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "sources": [
+    {
+     "name": "VT primitive camping guide (2021)",
+     "url": "https://www.vtstateparks.com/sites/stateparks/files/documents/camping-primitive.pdf"
+    }
+   ]
+  },
+  {
+   "name": "Remote lean-tos, Willoughby State Forest",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Willoughby State Forest, VT",
+   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "sources": [
+    {
+     "name": "VT primitive camping guide (2021)",
+     "url": "https://www.vtstateparks.com/sites/stateparks/files/documents/camping-primitive.pdf"
+    }
+   ]
+  },
+  {
+   "name": "Remote lean-tos, Victory State Forest (East/West)",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Victory State Forest, VT",
+   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "sources": [
+    {
+     "name": "VT primitive camping guide (2021)",
+     "url": "https://www.vtstateparks.com/sites/stateparks/files/documents/camping-primitive.pdf"
+    }
+   ]
+  },
+  {
+   "name": "Remote lean-tos, Mathewson State Forest",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Mathewson State Forest, VT",
+   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "sources": [
+    {
+     "name": "VT primitive camping guide (2021)",
+     "url": "https://www.vtstateparks.com/sites/stateparks/files/documents/camping-primitive.pdf"
+    }
+   ]
+  },
+  {
+   "name": "Remote lean-tos, Groton State Forest South",
+   "lat": null,
+   "lon": null,
+   "kind": "lean-to",
+   "walls": 3,
+   "where": "Groton State Forest south, VT",
+   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "sources": [
+    {
+     "name": "VT primitive camping guide (2021)",
+     "url": "https://www.vtstateparks.com/sites/stateparks/files/documents/camping-primitive.pdf"
+    }
+   ]
+  }
+ ]
+}

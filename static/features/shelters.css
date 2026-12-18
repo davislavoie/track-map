@@ -1,0 +1,16 @@
+.sh-popup .maplibregl-popup-content { background: var(--surface); color: var(--text); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 14px; font-size: 13px; }
+.sh-popup .maplibregl-popup-close-button { color: var(--text-2); font-size: 18px; padding: 2px 8px; }
+.sh-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--surface); }
+.sh-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--surface); }
+.sh-popup h4 { margin: 0 18px 2px 0; font-size: 14px; }
+.sh-popup p { margin: 4px 0 0; }
+.sh-popup small { display: block; color: var(--text-2); margin-top: 8px; }
+.sh-popup a { color: var(--accent); }
+.sh-mute { color: var(--text-2); }
+.sh-src { margin: 2px 0 0; padding-left: 18px; }
+.sh-key { display: flex; align-items: center; gap: 7px; }
+.sh-key i { width: 14px; height: 14px; border-radius: 7px; }
+.sh-more { margin-top: 6px; font-size: 12px; }
+.sh-more summary { cursor: pointer; color: var(--accent); }
+.sh-more ul { margin: 4px 0 0; padding-left: 16px; max-height: 180px; overflow-y: auto; }
+.sh-more span { color: var(--text-2); }
