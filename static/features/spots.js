@@ -133,7 +133,7 @@ export async function init(ctx) {
       ${state0()}
       ${error ? `<div class="spots-note">${esc(error)}.</div>` : !data ? '<p class="sub">Looking…</p>' : data.spots.length ? `
         <p class="sub" aria-live="polite">${waiting ? 'Looking…' : `${fmt0(data.total)} in this map view. Zoom out for more. Best first.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>
-        ${data.spots.map(card).join('')}
+        <div class="spots-cards">${data.spots.map(card).join('')}</div>
         ${data.spots.length === want.limit && want.limit < 60 ? '<button type="button" class="action spots-more">Show more</button>' : ''}` : '<div class="spots-note">Nothing matches. Loosen a filter or move the map.</div>'}
       </div>`;
   }

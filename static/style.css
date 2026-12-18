@@ -315,7 +315,9 @@ body.panel-hidden #mini-search { display: inline-flex; }
   body.panel-wide #detail-view:has(> #d-photos[hidden]) > * { grid-column: 1 / 3; }
   body.panel-wide #d-photos .strip { flex-wrap: wrap; overflow: visible; }
   body.panel-wide .chart { height: 240px; }
-  body.panel-wide .feature-tab { max-width: 860px; width: 100%; margin: 0 auto; }
+  body.panel-wide .feature-tab { width: 100%; }   /* use the whole wide panel; lists of cards flow into columns */
+  body.panel-wide :is(.spots-cards, .rs-list, .sg-list, .sky-spots) { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 0 12px; align-items: start; }
+  body.panel-wide .spots-cards > .spot.on { grid-column: 1 / -1; }   /* an opened spot gets the full width for its details */
 }
 @media (max-width: 1180px) and (min-width: 721px) { .pill-btn { padding: 0 12px 0 10px; font-size: 13.5px; } }
 
