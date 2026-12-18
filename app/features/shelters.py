@@ -44,8 +44,8 @@ OSM_QUERY = f"""[out:json][timeout:120];
  nwr["tourism"~"^(wilderness_hut|alpine_hut)$"]({BOX[0]},{BOX[1]},{BOX[2]},{BOX[3]}););
 out center tags;"""
 SHELTERY = re.compile(r"lean.?to|shelter|\bcamp\b|\bhut\b|lodge|cabin", re.I)
-RESORT = re.compile(r"base lodge|base area|clubhouse|ski patrol|patrol|warming|restaurant|caf[eé]|\bbase$", re.I)
-STAY = re.compile(r"\bhut\b|cabin|\bcamp\b|lean.?to|shelter", re.I)
+RESORT = re.compile(r"base lodge|base area|clubhouse|restaurant|caf[eé]|\bbase$", re.I)   # ski-area lodges by the parking
+WARM = re.compile(r"warming|patrol", re.I)   # warming and patrol huts: many on ski-area summits are left unlocked
 SKIP_TYPES = {"gazebo", "picnic_shelter", "public_transport", "pavilion", "field_shelter", "tent", "pergola", "show_stage", "woodshed", "building"}
 
 
@@ -109,11 +109,13 @@ def osm_keep(tags: dict, far_from_road: bool | None) -> tuple[str, int | None] |
     if tags.get("access") in ("private", "no") or tags.get("disused") == "yes":
         return None
     tour, st, name = tags.get("tourism"), tags.get("shelter_type"), tags.get("name", "")
-    if RESORT.search(name):                   # ski-area lodges and patrol huts: no overnight stays
+    if RESORT.search(name):
         return None
-    if tour == "alpine_hut":   # used loosely (camps, sugar houses, resort lodges): by a road only if its name says it's for staying
-        if far_from_road is False and not STAY.search(name):
-            return None
+    if WARM.search(name) or (st == "weather_shelter" and far_from_road):   # by a road, a "weather shelter" is a market roof or a bus stop
+        return "warming", None
+    if st == "weather_shelter":
+        return None
+    if tour == "alpine_hut":   # used loosely in Vermont (camps, sugar houses, summit huts): a staffed hut only when it says so
         return ("hut" if re.search(r"\bhut\b", name, re.I) else "cabin"), 4
     if tour == "wilderness_hut" or st == "basic_hut":
         return "cabin", 4
@@ -257,6 +259,9 @@ def build() -> dict:
             log.warning("shelters: %s: %s", name, e)
             failed.append(name)
     shelters = sorted(merge(groups), key=lambda s: (s["lat"], s["lon"]))
+    for s in shelters:
+        if WARM.search(s["name"]):
+            s["kind"] = "warming"
     unlocated = place_unlocated(shelters)
     for i, s in enumerate(shelters):   # the page looks shelters up by id, as an index into this list
         s["id"] = i

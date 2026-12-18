@@ -18,7 +18,10 @@ def test_osm_keeps_lean_tos_and_huts_not_bus_stops():
     assert S.osm_keep({"amenity": "shelter"}, True) == ("shelter", None)           # untyped, deep in the woods
     assert S.osm_keep({"amenity": "shelter", "name": "Bryant Camp"}, False) == ("shelter", None)
     assert S.osm_keep({"tourism": "alpine_hut", "name": "Main Base Lodge"}, True) is None         # a ski area's
-    assert S.osm_keep({"tourism": "alpine_hut", "name": "Sun Bowl Lodge"}, False) is None         # by a road, not for staying
+    assert S.osm_keep({"tourism": "alpine_hut", "name": "Octagon"}, False) == ("cabin", 4)          # a summit hut: often unlocked
+    assert S.osm_keep({"amenity": "shelter", "name": "Sunnyside Warming Hut"}, False) == ("warming", None)
+    assert S.osm_keep({"amenity": "shelter", "shelter_type": "weather_shelter"}, True) == ("warming", None)
+    assert S.osm_keep({"amenity": "shelter", "shelter_type": "weather_shelter", "name": "Saturday Farmer's Market"}, False) is None
     assert S.osm_keep({"tourism": "alpine_hut", "name": "Taft Lodge"}, True) == ("cabin", 4)
 
 

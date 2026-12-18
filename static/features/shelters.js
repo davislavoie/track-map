@@ -5,6 +5,7 @@ const KINDS = {   // kind: [label, colour, icon]
   'lean-to': ['Lean-to (3 walls)', '#d9731f', 'lean'],
   cabin: ['Cabin, camp or lodge (4 walls)', '#7a4a2a', 'house'],
   hut: ['Staffed or reservable hut', '#1f6fb2', 'house'],
+  warming: ['Warming or emergency hut (often unlocked)', '#0e8a7e', 'house'],
   shelter: ['Shelter, type not recorded', '#6b7280', 'lean'],
 };
 

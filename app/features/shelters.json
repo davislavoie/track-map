@@ -1,5 +1,5 @@
 {
- "about": "Shelters checked by hand from club, hut, park and town pages (see each url). lat/lon null: no public location; shown in the list, and its links are added to a mapped shelter of the same name. Research 2026-12-17.",
+ "about": "Shelters checked by hand from club, hut, park and town pages (see each url). lat/lon null: no public location; shown in the list, and its links are added to a mapped shelter of the same name. Warming huts are kept: many on ski-area summits are left unlocked. Research 2026-12-17.",
  "shelters": [
   {
    "name": "Chittenden Brook Hut",
@@ -148,6 +148,21 @@
    ]
   },
   {
+   "name": "Winter Barn",
+   "lat": null,
+   "lon": null,
+   "kind": "shelter",
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Worcester, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/winter-barn/"
+    }
+   ]
+  },
+  {
    "name": "Butternut Cabin",
    "lat": 44.342624,
    "lon": -73.0254776,
@@ -232,6 +247,21 @@
     {
      "name": "Vermont Huts Association",
      "url": "https://vermonthuts.org/huts/ravenwood-cabin/"
+    }
+   ]
+  },
+  {
+   "name": "Drift Farmstead",
+   "lat": null,
+   "lon": null,
+   "kind": "shelter",
+   "operator": "Vermont Huts Association",
+   "access": "reservation",
+   "note": "Roxbury, VT.",
+   "sources": [
+    {
+     "name": "Vermont Huts Association",
+     "url": "https://vermonthuts.org/huts/drift-farmstead/"
     }
    ]
   },
@@ -363,8 +393,7 @@
    "name": "Bolton Valley Wilderness Warming Hut",
    "lat": 44.4229,
    "lon": -72.8304,
-   "kind": "hut",
-   "walls": 4,
+   "kind": "warming",
    "operator": "Bolton Valley Resort",
    "note": "Probably day-use warming hut; overnight not confirmed.",
    "sources": [
@@ -647,6 +676,22 @@
    ]
   },
   {
+   "name": "Hermit Lake Shelters",
+   "lat": null,
+   "lon": null,
+   "kind": "shelter",
+   "operator": "USFS / AMC caretaker",
+   "access": "first-come",
+   "season": "year-round",
+   "note": "2.4 mi up Tuckerman Ravine Trail. 5 three-sided + 3 four-sided shelters + 3 tent platforms; permit at Pinkham Notch; rehab project may remove one shelter.",
+   "sources": [
+    {
+     "name": "USFS WMNF",
+     "url": "https://www.fs.usda.gov/r09/whitemountain/recreation/hermit-lake-shelters"
+    }
+   ]
+  },
+  {
    "name": "Crag Camp",
    "lat": 44.335,
    "lon": -71.3023,
@@ -684,6 +729,21 @@
     {
      "name": "Location: OpenStreetMap",
      "url": "https://www.openstreetmap.org/way/335390246"
+    }
+   ]
+  },
+  {
+   "name": "The Perch",
+   "lat": null,
+   "lon": null,
+   "kind": "shelter",
+   "operator": "Randolph Mountain Club",
+   "access": "first-come",
+   "note": "0.7 mi west of Gray Knob via Gray Knob Trail and Perch Path; elev ~4313 ft (Trailforks). Lean-to/shelter.",
+   "sources": [
+    {
+     "name": "RMC",
+     "url": "https://randolphmountainclub.org/camps/"
     }
    ]
   },
@@ -1223,6 +1283,45 @@
    ]
   },
   {
+   "name": "Nebraska Knoll Sugar House",
+   "lat": 44.4574,
+   "lon": -72.7662,
+   "kind": "shelter",
+   "note": "Overnight use unverified. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "OSM",
+     "url": "https://www.openstreetmap.org/node/4980809663"
+    }
+   ]
+  },
+  {
+   "name": "Sunnyside Warming Hut",
+   "lat": 44.2014,
+   "lon": -72.9348,
+   "kind": "warming",
+   "note": "OSM weather_shelter; overnight unverified. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "OSM",
+     "url": "https://www.openstreetmap.org/way/995963776"
+    }
+   ]
+  },
+  {
+   "name": "Atlas Shelter",
+   "lat": 44.9127,
+   "lon": -72.5046,
+   "kind": "warming",
+   "note": "OSM weather_shelter, Jay/Troy area. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "OSM",
+     "url": "https://www.openstreetmap.org/node/12734548349"
+    }
+   ]
+  },
+  {
    "name": "Journey's End Camp",
    "lat": 45.0069,
    "lon": -72.4792,
@@ -1385,6 +1484,32 @@
     {
      "name": "Upper Valley Stewardship Center (via OSM)",
      "url": "https://www.openstreetmap.org/way/984505429"
+    }
+   ]
+  },
+  {
+   "name": "Mudgetts Warming Hut",
+   "lat": 43.7706,
+   "lon": -71.9857,
+   "kind": "warming",
+   "note": "Likely day-use. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Green Woodlands Foundation (via OSM)",
+     "url": "https://www.openstreetmap.org/way/830166315"
+    }
+   ]
+  },
+  {
+   "name": "Nansen Ski Club Warming Hut",
+   "lat": 44.5756,
+   "lon": -71.2242,
+   "kind": "warming",
+   "note": "Berlin NH. Coords from OSM, rounded to 4 decimals.",
+   "sources": [
+    {
+     "name": "Nansen Ski Club (via OSM)",
+     "url": "https://www.openstreetmap.org/way/1300567194"
     }
    ]
   },
@@ -1577,6 +1702,32 @@
     {
      "name": "VT primitive camping guide (2021)",
      "url": "https://www.vtstateparks.com/sites/stateparks/files/documents/camping-primitive.pdf"
+    }
+   ]
+  },
+  {
+   "name": "Stark's Nest Summit Warming Shelter",
+   "lat": 44.19166077580984,
+   "lon": -72.93103019636982,
+   "kind": "warming",
+   "note": "Camping may be allowed; water from rain barrel is unreliable",
+   "sources": [
+    {
+     "name": "Vermont trail POI GPX (GMC-derived trail points)",
+     "url": "https://files.aptuitivcdn.com/voZlvmzLpe-884/docs/kml/gpx/TrailPoints1309.1744996344.gpx"
+    }
+   ]
+  },
+  {
+   "name": "Bromley Ski Patrol Warming Hut",
+   "lat": 43.2276864402729,
+   "lon": -72.93941567455965,
+   "kind": "warming",
+   "note": "100 feet east of LT; camping at hut may be allowed; no water",
+   "sources": [
+    {
+     "name": "Vermont trail POI GPX (GMC-derived trail points)",
+     "url": "https://files.aptuitivcdn.com/voZlvmzLpe-884/docs/kml/gpx/TrailPoints1309.1744996344.gpx"
     }
    ]
   }
