@@ -317,7 +317,7 @@ function matches(a, { ignoreCats = false } = {}) {
 function applyFilter() {
   state.visible = state.acts.filter(a => matches(a));
   if (map.getLayer('tracks')) {
-    const f = ['in', ['get', 'id'], ['literal', state.visible.map(a => a.id)]];
+    const f = ['in', ['get', 'id'], ['literal', state.showTracks ? state.visible.map(a => a.id) : []]];   // "My tracks" off: none (an opened one still shows)
     for (const id of ['tracks-shadow', 'tracks-casing', 'tracks', 'tracks-hit']) map.setFilter(id, f);
     const dim = state.selected ? 0.3 : 1;
     map.setPaintProperty('tracks', 'line-opacity', dim);
@@ -1085,6 +1085,12 @@ for (const [key, mine, label, desc] of [['names', l => l.startsWith('n-') && l !
   if (state[key]) savedLayers.add(`map-${key}`); else savedLayers.delete(`map-${key}`);
   ctx.addLayerToggle({ id: `map-${key}`, group: 'Map', label, desc, show: () => show(true), hide: () => show(false) });
 }
+
+// Your tracks on the map: on until switched off. The list stays; an activity you open still shows its line.
+if (localStorage.getItem('tracks-seen') == null) { savedLayers.add('my-tracks'); localStorage.setItem('tracks-seen', '1'); }
+state.showTracks = savedLayers.has('my-tracks');
+ctx.addLayerToggle({ id: 'my-tracks', group: 'Your activities', label: 'My tracks', desc: 'Every activity that matches the filters',
+  show() { state.showTracks = true; applyFilter(); }, hide() { state.showTracks = false; applyFilter(); } });
 
 // Every photo with a location, when the server offers them. On until switched off.
 let showPhotos = false;
