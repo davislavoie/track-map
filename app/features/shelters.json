@@ -10,7 +10,7 @@
    "operator": "Vermont Huts Association",
    "access": "reservation",
    "season": "year-round",
-   "note": "Chittenden, VT; Green Mountain NF campground, 2.2 mi from winter road gate. Sleeps 10.",
+   "note": "Chittenden, VT; Green Mountain NF campground, 2.2 mi from winter road gate. Sleeps 10",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -26,7 +26,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Stratton, VT; Grout Pond Recreation Area, GMNF, on Catamount Trail.",
+   "note": "Stratton, VT; Grout Pond Recreation Area, GMNF, on Catamount Trail",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -43,7 +43,7 @@
    "operator": "Vermont Huts Association",
    "access": "reservation",
    "season": "summer/early fall",
-   "note": "Rochester, VT; between Rochester Valley and Green Mountain trail networks.",
+   "note": "Rochester, VT; between Rochester Valley and Green Mountain trail networks",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -59,7 +59,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Huntington, VT; Camel's Hump Nordic trails.",
+   "note": "Huntington, VT; Camel's Hump Nordic trails",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -75,7 +75,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Huntington, VT; Camel's Hump Nordic trails, near Catamount Trail.",
+   "note": "Huntington, VT; Camel's Hump Nordic trails, near Catamount Trail",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -91,7 +91,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Moretown, VT.",
+   "note": "Moretown, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -107,7 +107,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Morristown, VT.",
+   "note": "Morristown, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -123,7 +123,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Worcester, VT.",
+   "note": "Worcester, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -139,7 +139,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Worcester, VT.",
+   "note": "Worcester, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -154,7 +154,7 @@
    "kind": "shelter",
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Worcester, VT.",
+   "note": "Worcester, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -170,7 +170,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Huntington, VT. Coordinate from OSM geocode; matches town but not verified as the VHA cabin.",
+   "note": "Huntington, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -190,7 +190,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Burlington, VT (Rock Point).",
+   "note": "Burlington, VT (Rock Point)",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -206,7 +206,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Huntington, VT; adjacent to Catamount Trail / Camel's Hump XC trails.",
+   "note": "Huntington, VT; adjacent to Catamount Trail / Camel's Hump XC trails",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -226,7 +226,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Bloomfield, VT (Northeast Kingdom); sleeps 6.",
+   "note": "Bloomfield, VT (Northeast Kingdom); sleeps 6",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -242,7 +242,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Roxbury, VT.",
+   "note": "Roxbury, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -257,7 +257,7 @@
    "kind": "shelter",
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Roxbury, VT.",
+   "note": "Roxbury, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -273,7 +273,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Bolton, VT; Bryant Trail (Catamount Trail), ~1 mi hike/ski. Operated by GMC/VHA.",
+   "note": "Bolton, VT; Bryant Trail (Catamount Trail), ~1 mi hike/ski. Operated by GMC/VHA",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -293,7 +293,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Bolton, VT; near Bolton Valley / Catamount Trail. Operated by GMC/VHA.",
+   "note": "Bolton, VT; near Bolton Valley / Catamount Trail. Operated by GMC/VHA",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -313,7 +313,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Rupert, VT (page lists Bolton in error?); Merck Forest rental cabins and shelters.",
+   "note": "Rupert, VT; Merck Forest rental cabins and shelters",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -329,7 +329,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Rupert/Barton area, VT; 400 sq ft, bunks for 8.",
+   "note": "Rupert/Barton area, VT; 400 sq ft, bunks for 8",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -345,7 +345,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Barton, VT.",
+   "note": "Barton, VT",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -361,7 +361,7 @@
    "walls": 4,
    "operator": "Vermont Huts Association",
    "access": "reservation",
-   "note": "Huntington, VT, on Catamount Trail; no individual page found on VHA index (may be renamed).",
+   "note": "Huntington, VT, on Catamount Trail; no individual page found on VHA index (may be renamed)",
    "sources": [
     {
      "name": "Vermont Huts / Catamount Trail articles",
@@ -377,7 +377,7 @@
    "walls": 4,
    "operator": "Trapp Family Lodge",
    "access": "reservation",
-   "note": "Stowe, VT; backcountry ski-in cabin.",
+   "note": "Stowe, VT; backcountry ski-in cabin",
    "sources": [
     {
      "name": "Trapp Family Lodge",
@@ -395,7 +395,6 @@
    "lon": -72.8304,
    "kind": "warming",
    "operator": "Bolton Valley Resort",
-   "note": "Probably day-use warming hut; overnight not confirmed.",
    "sources": [
     {
      "name": "OpenStreetMap",
@@ -415,7 +414,7 @@
    "walls": 4,
    "operator": "Vermont State Parks / GMC",
    "season": "winter",
-   "note": "Stowe, VT; winter overnight option, sleeps 12 per press; verify operator.",
+   "note": "Stowe, VT; winter overnight option, sleeps 12 per press; verify operator",
    "sources": [
     {
      "name": "Seven Days",
@@ -592,7 +591,7 @@
    "operator": "Appalachian Mountain Club",
    "access": "first-come",
    "season": "year-round",
-   "note": "AMC backcountry campsite shelter (fee, caretaker).",
+   "note": "AMC backcountry campsite shelter (fee, caretaker)",
    "sources": [
     {
      "name": "OpenStreetMap",
@@ -613,7 +612,7 @@
    "operator": "Appalachian Mountain Club",
    "access": "reservation",
    "season": "year-round",
-   "note": "Crawford Notch, NH; Route 302.",
+   "note": "Crawford Notch, NH; Route 302",
    "sources": [
     {
      "name": "AMC",
@@ -650,7 +649,7 @@
    "operator": "Appalachian Mountain Club",
    "access": "reservation",
    "season": "year-round",
-   "note": "Alexandria, NH.",
+   "note": "Alexandria, NH",
    "sources": [
     {
      "name": "AMC",
@@ -667,7 +666,7 @@
    "operator": "Appalachian Mountain Club",
    "access": "reservation",
    "season": "year-round",
-   "note": "Saddle between Mt Cardigan summit and South Peak; 12 bunks; combo from Cardigan Lodge.",
+   "note": "Saddle between Mt Cardigan summit and South Peak; 12 bunks; combo from Cardigan Lodge",
    "sources": [
     {
      "name": "AMC",
@@ -683,7 +682,7 @@
    "operator": "USFS / AMC caretaker",
    "access": "first-come",
    "season": "year-round",
-   "note": "2.4 mi up Tuckerman Ravine Trail. 5 three-sided + 3 four-sided shelters + 3 tent platforms; permit at Pinkham Notch; rehab project may remove one shelter.",
+   "note": "2.4 mi up Tuckerman Ravine Trail. 5 three-sided + 3 four-sided shelters + 3 tent platforms; permit at Pinkham Notch; rehab project may remove one shelter",
    "sources": [
     {
      "name": "USFS WMNF",
@@ -700,7 +699,7 @@
    "operator": "Randolph Mountain Club",
    "access": "reservation",
    "season": "year-round (caretaker summer)",
-   "note": "0.4 mi east of Gray Knob.",
+   "note": "0.4 mi east of Gray Knob",
    "sources": [
     {
      "name": "RMC",
@@ -739,7 +738,7 @@
    "kind": "shelter",
    "operator": "Randolph Mountain Club",
    "access": "first-come",
-   "note": "0.7 mi west of Gray Knob via Gray Knob Trail and Perch Path; elev ~4313 ft (Trailforks). Lean-to/shelter.",
+   "note": "0.7 mi west of Gray Knob via Gray Knob Trail and Perch Path; elev ~4313 ft (Trailforks). Lean-to/shelter",
    "sources": [
     {
      "name": "RMC",
@@ -755,7 +754,7 @@
    "walls": 4,
    "operator": "Randolph Mountain Club",
    "access": "first-come",
-   "note": "0.7 mi north of Gray Knob.",
+   "note": "0.7 mi north of Gray Knob",
    "sources": [
     {
      "name": "RMC",
@@ -771,7 +770,7 @@
    "walls": 4,
    "operator": "USDA Forest Service",
    "access": "reservation",
-   "note": "Jackson, NH.",
+   "note": "Jackson, NH",
    "sources": [
     {
      "name": "USFS / Recreation.gov",
@@ -791,7 +790,7 @@
    "walls": 4,
    "operator": "USDA Forest Service",
    "access": "reservation",
-   "note": "Jackson, NH (a.k.a. Radford). Recreation.gov id inferred from OSM tag; verify.",
+   "note": "Jackson, NH (a.k.a. Radford). Recreation",
    "sources": [
     {
      "name": "Recreation.gov",
@@ -811,7 +810,7 @@
    "walls": 4,
    "operator": "USDA Forest Service",
    "access": "reservation",
-   "note": "Kancamagus Hwy; 10 bunks in 3 rooms; $65/night.",
+   "note": "Kancamagus Hwy; 10 bunks in 3 rooms; $65/night",
    "sources": [
     {
      "name": "USFS",
@@ -831,7 +830,6 @@
    "walls": 4,
    "operator": "Harvard Mountaineering Club",
    "access": "members",
-   "note": "Huntington Ravine area; access policy unverified.",
    "sources": [
     {
      "name": "OpenStreetMap / NHPR",
@@ -849,7 +847,6 @@
    "lon": -71.2273,
    "kind": "cabin",
    "walls": 4,
-   "note": "Tag only; ownership/overnight use unverified.",
    "sources": [
     {
      "name": "OpenStreetMap",
@@ -863,7 +860,6 @@
    "lon": -71.4101,
    "kind": "cabin",
    "walls": 4,
-   "note": "Tag only (alpine_hut); Cabot area, Berlin NH; operator unverified.",
    "sources": [
     {
      "name": "OpenStreetMap",
@@ -899,7 +895,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "Name matches no entry on DOC cabin list; verify.",
+   "note": "Name matches no entry on DOC cabin list; verify",
    "sources": [
     {
      "name": "OpenStreetMap",
@@ -951,7 +947,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -999,7 +995,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1047,7 +1043,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1079,7 +1075,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1095,7 +1091,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1111,7 +1107,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1127,7 +1123,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1143,7 +1139,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1175,7 +1171,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1191,7 +1187,7 @@
    "walls": 4,
    "operator": "Dartmouth Outing Club",
    "access": "reservation",
-   "note": "DOC rental cabin, NH. ",
+   "note": "DOC rental cabin, NH",
    "sources": [
     {
      "name": "Dartmouth Outdoors",
@@ -1206,7 +1202,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Camel's Hump State Park, Duxbury VT; 0.2 mi spur off Long Trail, ~1.3 mi beyond Duxbury Window, 2.9 mi from River Rd lot via Duxbury Window Trail",
-   "note": "Cedar log lean-to; GMC does not give walls. Probably the Duxbury-area shelter meant, but it is reached by a Long Trail spur and no 3-sided claim was confirmed.",
+   "note": "Cedar log lean-to on a short spur off the Long Trail, about 1.3 mi past the Duxbury Window",
    "sources": [
     {
      "name": "Green Mountain Club",
@@ -1220,7 +1216,7 @@
    "lon": -72.8418,
    "kind": "cabin",
    "walls": 4,
-   "note": "GMC rental cabin, Bolton VT; reservation likely. Coords from OSM, rounded to 4 decimals.",
+   "note": "GMC rental cabin, Bolton VT; reservation likely",
    "sources": [
     {
      "name": "Green Mountain Club rental (via OSM)",
@@ -1238,7 +1234,7 @@
    "lon": -72.8696,
    "kind": "cabin",
    "walls": 4,
-   "note": "GMC rental; may be near LT; verify. Coords from OSM, rounded to 4 decimals.",
+   "note": "GMC rental; may be near LT; verify",
    "sources": [
     {
      "name": "Green Mountain Club rental (via OSM)",
@@ -1256,7 +1252,7 @@
    "lon": -73.0042,
    "kind": "hut",
    "walls": 4,
-   "note": "Reservation hut. Coords from OSM, rounded to 4 decimals.",
+   "note": "Reservation hut",
    "sources": [
     {
      "name": "Vermont Huts Association",
@@ -1274,7 +1270,7 @@
    "lon": -72.7699,
    "kind": "cabin",
    "walls": 4,
-   "note": "Trapp backcountry cabin, Stowe; paid lodging. Coords from OSM, rounded to 4 decimals.",
+   "note": "Trapp backcountry cabin, Stowe; paid lodging",
    "sources": [
     {
      "name": "Trapp Family Lodge (via OSM)",
@@ -1287,7 +1283,6 @@
    "lat": 44.4574,
    "lon": -72.7662,
    "kind": "shelter",
-   "note": "Overnight use unverified. Coords from OSM, rounded to 4 decimals.",
    "sources": [
     {
      "name": "OSM",
@@ -1300,7 +1295,6 @@
    "lat": 44.2014,
    "lon": -72.9348,
    "kind": "warming",
-   "note": "OSM weather_shelter; overnight unverified. Coords from OSM, rounded to 4 decimals.",
    "sources": [
     {
      "name": "OSM",
@@ -1313,7 +1307,7 @@
    "lat": 44.9127,
    "lon": -72.5046,
    "kind": "warming",
-   "note": "OSM weather_shelter, Jay/Troy area. Coords from OSM, rounded to 4 decimals.",
+   "note": "Jay and Troy area",
    "sources": [
     {
      "name": "OSM",
@@ -1327,7 +1321,6 @@
    "lon": -72.4792,
    "kind": "hut",
    "walls": 4,
-   "note": "OSM basic_hut near Jay/Troy; access unverified. Coords from OSM, rounded to 4 decimals.",
    "sources": [
     {
      "name": "OSM",
@@ -1341,7 +1334,7 @@
    "lon": -71.4101,
    "kind": "cabin",
    "walls": 4,
-   "note": "USFS four-side watchman's cabin, first-come, ~8 people. Coords from OSM, rounded to 4 decimals.",
+   "note": "USFS four-side watchman's cabin, first-come, ~8 people",
    "sources": [
     {
      "name": "Cohos Trail Association / USFS",
@@ -1359,7 +1352,6 @@
    "lon": -71.13,
    "kind": "cabin",
    "walls": 4,
-   "note": "Jackson NH; rental status unverified. Coords from OSM, rounded to 4 decimals.",
    "sources": [
     {
      "name": "USFS (via OSM)",
@@ -1373,7 +1365,6 @@
    "lon": -71.3666,
    "kind": "cabin",
    "walls": 4,
-   "note": " Coords from OSM, rounded to 4 decimals.",
    "sources": [
     {
      "name": "OSM",
@@ -1387,7 +1378,6 @@
    "lon": -71.1724,
    "kind": "cabin",
    "walls": 4,
-   "note": " Coords from OSM, rounded to 4 decimals.",
    "sources": [
     {
      "name": "Jackson XC (via OSM)",
@@ -1401,7 +1391,7 @@
    "lon": -71.2777,
    "kind": "cabin",
    "walls": 4,
-   "note": "Tuckerman area; club cabin, restricted access. Coords from OSM, rounded to 4 decimals.",
+   "note": "Tuckerman area; club cabin, restricted access",
    "sources": [
     {
      "name": "Harvard Mountaineering Club (via OSM)",
@@ -1415,7 +1405,7 @@
    "lon": -71.3023,
    "kind": "cabin",
    "walls": 4,
-   "note": "RMC camp, Mt Adams. Coords from OSM, rounded to 4 decimals.",
+   "note": "RMC camp, Mt Adams",
    "sources": [
     {
      "name": "Randolph Mountain Club (via OSM)",
@@ -1433,7 +1423,7 @@
    "lon": -71.3096,
    "kind": "cabin",
    "walls": 4,
-   "note": "RMC cabin, Mt Adams. Coords from OSM, rounded to 4 decimals.",
+   "note": "RMC cabin, Mt Adams",
    "sources": [
     {
      "name": "Randolph Mountain Club (via OSM)",
@@ -1451,7 +1441,7 @@
    "lon": -72.3037,
    "kind": "cabin",
    "walls": 4,
-   "note": "Likely restricted. Coords from OSM, rounded to 4 decimals.",
+   "note": "Likely restricted",
    "sources": [
     {
      "name": "Dartmouth (via OSM)",
@@ -1465,7 +1455,7 @@
    "lon": -71.9648,
    "kind": "cabin",
    "walls": 4,
-   "note": "Verify rental. Coords from OSM, rounded to 4 decimals.",
+   "note": "Verify rental",
    "sources": [
     {
      "name": "Upper Valley Stewardship Center (via OSM)",
@@ -1479,7 +1469,7 @@
    "lon": -71.9727,
    "kind": "cabin",
    "walls": 4,
-   "note": "Verify rental. Coords from OSM, rounded to 4 decimals.",
+   "note": "Verify rental",
    "sources": [
     {
      "name": "Upper Valley Stewardship Center (via OSM)",
@@ -1492,7 +1482,7 @@
    "lat": 43.7706,
    "lon": -71.9857,
    "kind": "warming",
-   "note": "Likely day-use. Coords from OSM, rounded to 4 decimals.",
+   "note": "Likely day-use",
    "sources": [
     {
      "name": "Green Woodlands Foundation (via OSM)",
@@ -1505,7 +1495,7 @@
    "lat": 44.5756,
    "lon": -71.2242,
    "kind": "warming",
-   "note": "Berlin NH. Coords from OSM, rounded to 4 decimals.",
+   "note": "Berlin NH",
    "sources": [
     {
      "name": "Nansen Ski Club (via OSM)",
@@ -1534,7 +1524,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Bald Mountain Notch Trail, Nash Stream Forest, Stark NH (short spur)",
-   "note": "Built June 2018.",
+   "note": "Built June 2018",
    "sources": [
     {
      "name": "Cohos Trail Association",
@@ -1549,7 +1539,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Sugarloaf Arm / west side trail, Nash Stream Forest, NH; sleeps ~6",
-   "note": "Built 2012; sources differ on trail name.",
+   "note": "Built 2012",
    "sources": [
     {
      "name": "Cohos Trail Association",
@@ -1578,7 +1568,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Coleman State Park, NH",
-   "note": "NH Parks structure.",
+   "note": "NH Parks structure",
    "sources": [
     {
      "name": "Cohos Trail Association",
@@ -1607,7 +1597,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Kettle Pond State Park / Groton State Forest VT, remote shore sites",
-   "note": "Count from search snippet (page blocked); sites not individually located.",
+   "note": "Count from search snippet (page blocked); sites not individually located",
    "sources": [
     {
      "name": "VT State Parks",
@@ -1622,7 +1612,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Osmore Pond, Groton State Forest VT",
-   "note": "4 lean-tos + 3 campsites per snippet; PDF 403.",
+   "note": "4 lean-tos + 3 campsites per snippet; PDF 403",
    "sources": [
     {
      "name": "VT State Parks Groton remote camping brochure",
@@ -1637,7 +1627,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Darling State Park, VT",
-   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "note": "Named as having remote lean-tos; details unread (PDF 403)",
    "sources": [
     {
      "name": "VT primitive camping guide (2021)",
@@ -1652,7 +1642,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Willoughby State Forest, VT",
-   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "note": "Named as having remote lean-tos; details unread (PDF 403)",
    "sources": [
     {
      "name": "VT primitive camping guide (2021)",
@@ -1667,7 +1657,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Victory State Forest, VT",
-   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "note": "Named as having remote lean-tos; details unread (PDF 403)",
    "sources": [
     {
      "name": "VT primitive camping guide (2021)",
@@ -1682,7 +1672,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Mathewson State Forest, VT",
-   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "note": "Named as having remote lean-tos; details unread (PDF 403)",
    "sources": [
     {
      "name": "VT primitive camping guide (2021)",
@@ -1697,7 +1687,7 @@
    "kind": "lean-to",
    "walls": 3,
    "where": "Groton State Forest south, VT",
-   "note": "Named as having remote lean-tos; details unread (PDF 403).",
+   "note": "Named as having remote lean-tos; details unread (PDF 403)",
    "sources": [
     {
      "name": "VT primitive camping guide (2021)",

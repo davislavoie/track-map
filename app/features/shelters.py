@@ -74,7 +74,7 @@ def from_gmc() -> list[dict]:
         use, mgr = str(a.get("SHtype_Use") or ""), str(a.get("SHtype_Mgr") or "")
         walls = 3 if "3" in use else 4 if "4" in use else None
         kind = "lean-to" if walls == 3 or "lean" in mgr.lower() else "cabin" if walls == 4 or t[:2] in ("CA", "LO") else "shelter"
-        out.append(_rec(a.get("Name"), a["_lat"], a["_lon"], kind, walls, "Green Mountain Club", _feature_url(GMC, a.get("OBJECTID") or a.get("FID")),
+        out.append(_rec(a.get("Name"), a["_lat"], a["_lon"], kind, walls, "Green Mountain Club (shelter data)", _feature_url(GMC, a.get("OBJECTID") or a.get("FID")),
                         capacity=a.get("SH_cap") or None, built=a.get("Year_built") or None, operator="Green Mountain Club",
                         note="Caretaker in season" if str(a.get("Caretaker") or "").lower() in ("yes", "y", "1", "true") else None))
     return out

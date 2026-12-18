@@ -57,7 +57,7 @@ export async function init(ctx) {
     <label class="sky-opt"><input type="checkbox" data-curve> Follow Earth's curve <small>(lines bend on the flat map; matters over long distances)</small></label>
     <label class="sky-opt"><input type="checkbox" data-trees> Count trees <small>(lidar tree heights; ridge times then mean over the trees)</small></label>
     <div class="sky-view" hidden>
-      <div class="sky-row"><b data-vtitle></b><span data-vaz></span><button type="button" data-find>Find the best spots here</button><button type="button" class="sky-x" data-voff aria-label="Hide views">✕</button></div>
+      <div class="sky-row"><b data-vtitle></b><span data-vaz></span><button type="button" data-find>Find the best spots</button><button type="button" class="sky-x" data-voff aria-label="Hide views">✕</button></div>
       <div class="sky-key"><b>Skyline that way</b>${VIEW_KEY.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>
       <ol class="sky-spots"></ol>
       <p>From 10 m terrain and leaf-off lidar tree heights: you may see through bare hardwoods, and gaps under about 10 m may not show. Tap a spot for its times.</p>
@@ -115,12 +115,13 @@ export async function init(ctx) {
     const item = (label, e, cls = '', none = '—') => `<span class="${cls}"><b>${esc(label)}</b>${e ? clock(e.t) : none}</span>`;
     const sunUp = s.curve?.some(c => c[0] + .27 > c[2]), never = sunUp ? '—' : 'no direct sun';
     timesEl.innerHTML = [
-      item('First light', at('Astronomical dawn')), item('Blue hour', at('Civil dawn'), 'blue'), item('Sunrise', at('Sunrise'), 'rise'), ...(s.hz ? [item('Over the ridge', at('Sun over ridge'), 'rise', never)] : []),
+      item('First light', at('Astronomical dawn'), 'x'), item('Blue hour', at('Civil dawn'), 'blue x'), item('Sunrise', at('Sunrise'), 'rise'), ...(s.hz ? [item('Over the ridge', at('Sun over ridge'), 'rise', never)] : []),
       item('Golden until', at('Golden hour ends'), 'gold'), item('Golden from', at('Golden hour begins'), 'gold'), ...(s.hz ? [item('Behind the ridge', last('Sun behind ridge'), 'set', never)] : []), item('Sunset', at('Sunset'), 'set'),
-      item('Blue until', at('Civil dusk'), 'blue'), item('Dark', at('Astronomical dusk')),
-      item('Moonrise', at('Moonrise'), 'mrise'), ...(s.hz ? [item('Moon over ridge', at('Moon over ridge'), 'mrise')] : []),
-      item('Moonset', at('Moonset'), 'mset'), ...(s.hz ? [item('Moon behind ridge', last('Moon behind ridge'), 'mset')] : []),
+      item('Blue until', at('Civil dusk'), 'blue x'), item('Dark', at('Astronomical dusk'), 'x'),
+      item('Moonrise', at('Moonrise'), 'mrise'), ...(s.hz ? [item('Moon over ridge', at('Moon over ridge'), 'mrise x')] : []),
+      item('Moonset', at('Moonset'), 'mset'), ...(s.hz ? [item('Moon behind ridge', last('Moon behind ridge'), 'mset x')] : []),
       `<span class="moon"><b>${esc(p.name)}</b>${Math.round(p.lit * 100)}% lit</span>`,
+      `<button type="button" class="sky-more">${bar.classList.contains('all') ? 'Fewer' : 'More'} times</button>`,   // phones show the main times only
     ].join('');
   }
 
@@ -235,7 +236,7 @@ export async function init(ctx) {
     // over and behind the ridge: thin, in the same colours, labels a little further out so they don't sit on the flat ones
     for (const [name, kind, body, pick] of [['Sun over ridge', 'sunrise', sun, at], ['Sun behind ridge', 'sunset', sun, last], ['Moon over ridge', 'moonrise', moon, at], ['Moon behind ridge', 'moonset', moon, last]]) {
       const e = pick(name);
-      if (e) ray(kind, body(e.t, lat, lon).az, `${name} ${clock(e.t)}`, false, false, .68);
+      if (e) ray(kind, body(e.t, lat, lon).az, PHONE.matches ? '' : `${name} ${clock(e.t)}`, false, false, .68);   // phones: the line only, the time is in the bar
     }
     const sn = sun(s.t, lat, lon), mn = moon(s.t, lat, lon);
     ray('sun', sn.az, `Sun ${Math.round(sn.alt)}°`, false, sn.alt < RISE, 1.08);
@@ -290,6 +291,7 @@ export async function init(ctx) {
   treesEl.checked = s.trees;
   treesEl.addEventListener('change', () => { s.trees = treesEl.checked; localStorage.setItem('sky-trees', s.trees ? '1' : '0'); computeDay(); setTime(s.t); });
   bar.querySelector('[data-find]').addEventListener('click', findSpots);
+  timesEl.addEventListener('click', e => { if (e.target.closest('.sky-more')) { bar.classList.toggle('all'); renderTimes(); } });
   bar.querySelector('[data-voff]').addEventListener('click', () => setView(null));
   spotsEl.addEventListener('click', e => {
     const p = s.spots[e.target.closest('[data-spot]')?.dataset.spot];
@@ -313,6 +315,7 @@ export async function init(ctx) {
       marker = new maplibregl.Marker({ color: '#e0533d', draggable: true }).setLngLat(s.pin).addTo(map);
       marker.on('dragend', () => movePin(marker.getLngLat()));
       ctx.setDock(bar);
+      if (PHONE.matches) ctx.setSheet?.('down');   // the bar needs the room; the panel comes back on close
       const now = new Date();
       s.day = isoDay(now); dateEl.value = s.day; computeDay(); setTime(now);
       style();
@@ -323,6 +326,7 @@ export async function init(ctx) {
     } else {
       marker?.remove(); marker = null;
       ctx.setDock(null);
+      if (PHONE.matches) ctx.setSheet?.('peek');
       s.view = null; s.spots = []; spotsEl.innerHTML = ''; dropView();
       for (const id of ['sky-labels', 'sky-ends', 'sky-lines', 'sky-casing']) if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource('sky')) map.removeSource('sky');

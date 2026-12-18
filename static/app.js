@@ -91,6 +91,7 @@ const map = new maplibregl.Map({
   center: [-72.75, 44.4], zoom: 8,
   maxPitch: 87,                 // near ground level; orbit.js also keeps the camera above the point it turns around
   maxTileCacheZoomLevels: 10,   // keeps the tiles of a flight around
+  clickTolerance: PHONE.matches ? 10 : 3,   // a fingertip wobbles more than 3 px, and then MapLibre drops the tap
   attributionControl: { compact: true },
 });
 const scale = new maplibregl.ScaleControl({ unit: state.units });
@@ -459,14 +460,28 @@ map.on('mouseleave', 'tracks-hit', () => {
   popup.remove();
 });
 
-map.on('click', e => {
+// Touch: a finger drifts a few pixels during a tap and the browser then sends no click at all, so a short touch that stays
+// within 16 px is a tap here. It runs after the other touchend listeners (routes, long press) have had their say, and the
+// browser's own click, when one follows, is ignored.
+let tap = null, tappedAt = -1e9;
+map.on('touchstart', e => { tap = e.points?.length === 1 ? { x: e.point.x, y: e.point.y, t: performance.now() } : null; });
+map.on('touchmove', e => { if (tap && (e.points?.length !== 1 || Math.hypot(e.point.x - tap.x, e.point.y - tap.y) > 16)) tap = null; });
+map.on('touchend', e => {
+  const t = tap; tap = null;
+  if (!t || performance.now() - t.t > 450) return;      // longer is a press (here.js) or a slow drag
+  tappedAt = performance.now();
+  const point = new maplibregl.Point(t.x, t.y);
+  setTimeout(() => onTap({ point, lngLat: map.unproject(point), originalEvent: e.originalEvent, preventDefault() {} }));
+});
+map.on('click', e => { if (performance.now() - tappedAt > 700) onTap(e); });
+function onTap(e) {
   hidePicker();
   if (clickHandlers.some(fn => fn(e))) return; // a feature used this tap
   if (!map.getLayer('tracks-hit')) return;
   const ids = idsAt(e.point, PHONE.matches ? 12 : 8).filter(id => state.byId.has(id));
   if (ids.length === 1) navigate(ids[0]);
   else if (ids.length > 1) showPicker(ids, e.point);
-});
+}
 
 const clickHandlers = [];
 

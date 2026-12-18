@@ -42,10 +42,13 @@ export async function init(ctx) {
     if (map.getSource('zones')) map.removeSource('zones');
   }
   ctx.onStyle(draw);
-  map.on('click', 'zones-hit', e => { if (on && e.features?.length) { e.preventDefault?.(); open(e.features[0].properties.id); } });
   map.on('mouseenter', 'zones-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'zones-hit', () => { map.getCanvas().style.cursor = ''; });
-  ctx.onMapClick(e => on && !!map.getLayer('zones-hit') && map.queryRenderedFeatures(e.point, { layers: ['zones-hit'] }).length > 0);
+  ctx.onMapClick(e => {   // taps come here, touch ones too (app.js)
+    const f = on && map.getLayer('zones-hit') && map.queryRenderedFeatures(e.point, { layers: ['zones-hit'] })[0];
+    if (f) open(f.properties.id);
+    return !!f;
+  });
 
   function pins() {
     markers.forEach(m => m.remove());

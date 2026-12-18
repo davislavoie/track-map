@@ -10,7 +10,7 @@ const KINDS = {   // kind: [label, colour, icon]
 };
 
 export async function init(ctx) {
-  const { map, maplibregl, esc, fmt } = ctx;
+  const { map, maplibregl, esc, $ } = ctx;
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'features/shelters.css' }));
   let data = null, on = false, popup = null;
 
@@ -59,7 +59,13 @@ export async function init(ctx) {
     const s = data?.shelters[hits.reduce((a, b) => (near(a) <= near(b) ? a : b)).properties.id];
     if (!s) return false;
     popup?.remove();
-    popup = new maplibregl.Popup({ maxWidth: '320px', className: 'sh-popup' }).setLngLat([s.lon, s.lat]).setHTML(card(s)).addTo(map);
+    const phone = ctx.PHONE.matches;
+    if (phone) {   // the card opens above the shelter, so move the shelter low in the map you can see, above the bottom panel
+      const c = map.getContainer(), free = c.clientHeight - $('panel').getBoundingClientRect().height;
+      map.easeTo({ center: [s.lon, s.lat], offset: [0, Math.max(0, free * 0.85 - c.clientHeight / 2)], duration: 300 });
+    }
+    popup = new maplibregl.Popup({ maxWidth: phone ? 'calc(100vw - 24px)' : '320px', className: 'sh-popup', anchor: phone ? 'bottom' : undefined })
+      .setLngLat([s.lon, s.lat]).setHTML(card(s)).addTo(map);
     return true;
   }, true);   // before the land and terrain "about this spot" cards, which take any tap
   map.on('mouseenter', 'shelters', () => { map.getCanvas().style.cursor = 'pointer'; });
