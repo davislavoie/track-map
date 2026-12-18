@@ -528,6 +528,7 @@ async function route() {
   clearPhotos();
   state.selected = id;
   showTab('activities');
+  reveal();
   applyFilter();
   let d = state.details.get(id);
   if (!d) {
@@ -976,6 +977,8 @@ function renderTabs() {
   $('panel-top').hidden = !!tabs.find(t => t.id === tab)?.hidden;
   $('tabs').innerHTML = tabs.filter(t => !t.hidden).map(t => `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${esc(t.label)}</button>`).join('');
 }
+/** Something opened in the panel: bring it back if it was hidden (F or the edge tab). */
+function reveal() { if (ui?.panelSize() === 'hidden') ui.setPanel('normal'); }
 function showTab(id) {
   if (id === tab) return;
   const from = tabs.find(t => t.id === tab), to = tabs.find(t => t.id === id);
@@ -995,7 +998,7 @@ $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.tab === tab && state.selected) navigate(null); else showTab(b.dataset.tab);
-  if (ui.panelSize() === 'hidden') ui.setPanel('normal');
+  reveal();
 });
 
 const layers = []; // {id, group, label, desc, legend, show(), hide(), controls, on}
@@ -1061,7 +1064,7 @@ const ctx = {
   },
   setLayer, refreshLegend: renderLayers,
   /** Pills along the top, a floating bar instead of them, a bar along the bottom, a short message, the panel's size. See ui.js. */
-  addPill: o => ui.addPill(o), closeMenu: () => ui.closeMenu(), setToolbar: el => ui.setToolbar(el), setDock: el => ui.setDock(el), toast: t => ui.toast(t), setPanel: v => ui.setPanel(v), panelSize: () => ui.panelSize(), ICONS,
+  addPill: o => ui.addPill(o), closeMenu: () => ui.closeMenu(), setToolbar: el => ui.setToolbar(el), setDock: el => ui.setDock(el), toast: t => ui.toast(t), setPanel: v => ui.setPanel(v), panelSize: () => ui.panelSize(), reveal, ICONS,
   isLayerOn: id => !!layers.find(l => l.id === id)?.on,
   async json(url, opts) {
     const r = await fetch(url, opts);

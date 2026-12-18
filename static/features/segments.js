@@ -156,6 +156,7 @@ export function init(ctx) {
     try { open = await ctx.json(`api/segments/${id}`); } catch (e) { message = e.message; return render(); }
     idea = kind = null;
     ctx.showTab('segments');
+    ctx.reveal?.();
     render();
     el.scrollTop = 0;
     draw(open.coords);

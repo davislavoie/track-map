@@ -53,7 +53,7 @@ export async function init(ctx) {
     markers = list.map((s, i) => {
       const el = document.createElement('button');
       el.type = 'button'; el.className = 'spot-n spot-marker'; el.textContent = i + 1; el.title = s.name;
-      el.addEventListener('click', e => { e.stopPropagation(); select(s.id, { scroll: true }); });
+      el.addEventListener('click', e => { e.stopPropagation(); ctx.reveal?.(); select(s.id, { scroll: true }); });
       return new maplibregl.Marker({ element: el }).setLngLat(s.line[0]).addTo(map);
     });
   }

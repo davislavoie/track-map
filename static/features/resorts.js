@@ -79,6 +79,7 @@ export function init(ctx) {
   async function open(id) {
     const mine = ++request;
     if (ctx.currentTab() !== 'resorts') ctx.showTab('resorts');
+    ctx.reveal?.();
     if (!detailEl.hidden || !listEl.hidden) stopCams();
     if (detailEl.hidden) scrollAt = tabEl.scrollTop;
     listEl.hidden = true; detailEl.hidden = false;
