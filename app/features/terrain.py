@@ -464,6 +464,11 @@ def colour_tile(kind: str, z: int, x: int, y: int, v: str | None = None):
 
 # ---------------------------------------------------------------- where you can see the sun or moon rise and set
 EYE = 1.7                                    # metres above the ground
+# Leaf-on, Vermont's leaf-off lidar heights are too low for hardwoods. Against NASA CMS 1 m leaf-on canopy height (zenodo 17049009, lidar
+# 2013-17 with leaf-on imagery), Lamoille county, same 10 m cells, tallest return: fitted around Mansfield (720k cells: hardwoods 14.0 -> 17.6 m,
+# mixed 13.0 -> 13.9, softwoods equal), checked on the rest of the county (1.9M cells, medians off from NASA after scaling: hardwood -0.7 m,
+# mixed -0.9 m with 1.07, softwood -0.5 m). NH and NY heights already come from leaf-on imagery (Meta/WRI): only lidar cells (openness_src = 1).
+SUMMER_HEIGHT = {1: 1.25, 2: 1.10}            # forest_type: factor
 SEE_THROUGH_M = 100                           # leaf-off: you see through this much bare hardwood; further out the branches add up to a wall
 LEDGE_M, LEDGE_DROP = 30, 6.0                 # ground this much lower within this far ahead: an edge you can step to, so your own trees don't block
 TREE_FAR = 1500                              # true metres; beyond that a 25 m tree is under a degree, and the horizon model has the terrain
@@ -488,8 +493,13 @@ def _surface(bounds, n, leaf_on: bool = True):
     dem = _read("dem", wide, shape, how).astype("float32")
     tree = _read("canopy_height", wide, shape, how).astype("float32")
     bad = dem < -1000
-    surf = np.where(bad, -9999, dem + np.where(tree > 250, 0, tree))       # no data never blocks the view
     kind = _read("forest_type", wide, shape)
+    tree = np.where(tree > 250, 0, tree)
+    if leaf_on:   # hardwoods in leaf are taller than the leaf-off lidar saw them (see SUMMER_HEIGHT)
+        lidar = _read("openness_src", wide, shape) == 1
+        for k, f in SUMMER_HEIGHT.items():
+            tree = np.where(lidar & (kind == k), tree * f, tree)
+    surf = np.where(bad, -9999, dem + tree)       # no data never blocks the view
     near = surf if leaf_on else np.where(bad, -9999, np.where(kind == 1, dem, surf))   # 1 = hardwood; mixed and softwood block all year
     return surf, dem[inner] + EYE, pad, res, bad[inner] | (kind[inner] == 7), np.where(bad, np.nan, dem), near
 
