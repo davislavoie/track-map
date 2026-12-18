@@ -1024,8 +1024,8 @@ const ctx = {
   /** addLayer's beforeId, so overlays sit under the activity tracks. */
   belowTracks: () => (map.getLayer('tracks-shadow') ? 'tracks-shadow' : undefined),
   onPhoto: () => state.base === 'satellite',
-  /** fn(e) sees map taps first (after markers); return true if you used it. */
-  onMapClick(fn) { clickHandlers.push(fn); },
+  /** fn(e) sees map taps first (after markers); return true if you used it. first: before the others, for taps on your own icons. */
+  onMapClick(fn, first = false) { if (first) clickHandlers.unshift(fn); else clickHandlers.push(fn); },
   /** Add a page to the panel. Returns its <section>; fill it yourself. hidden: no tab button, opened with showTab(id). */
   addTab({ id, label, onShow, onHide, hidden = false }) {
     const el = document.createElement('section');

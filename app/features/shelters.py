@@ -44,6 +44,8 @@ OSM_QUERY = f"""[out:json][timeout:120];
  nwr["tourism"~"^(wilderness_hut|alpine_hut)$"]({BOX[0]},{BOX[1]},{BOX[2]},{BOX[3]}););
 out center tags;"""
 SHELTERY = re.compile(r"lean.?to|shelter|\bcamp\b|\bhut\b|lodge|cabin", re.I)
+RESORT = re.compile(r"base lodge|base area|clubhouse|ski patrol|patrol|warming|restaurant|caf[eé]|\bbase$", re.I)
+STAY = re.compile(r"\bhut\b|cabin|\bcamp\b|lean.?to|shelter", re.I)
 SKIP_TYPES = {"gazebo", "picnic_shelter", "public_transport", "pavilion", "field_shelter", "tent", "pergola", "show_stage", "woodshed", "building"}
 
 
@@ -106,9 +108,13 @@ def osm_keep(tags: dict, far_from_road: bool | None) -> tuple[str, int | None] |
     """(kind, walls) for an OpenStreetMap feature worth showing, or None."""
     if tags.get("access") in ("private", "no") or tags.get("disused") == "yes":
         return None
-    tour, st = tags.get("tourism"), tags.get("shelter_type")
-    if tour == "alpine_hut":   # used loosely in Vermont (camps, sugar houses): a hut only when it says so
-        return ("hut" if re.search(r"\bhut\b", tags.get("name", ""), re.I) else "cabin"), 4
+    tour, st, name = tags.get("tourism"), tags.get("shelter_type"), tags.get("name", "")
+    if RESORT.search(name):                   # ski-area lodges and patrol huts: no overnight stays
+        return None
+    if tour == "alpine_hut":   # used loosely (camps, sugar houses, resort lodges): by a road only if its name says it's for staying
+        if far_from_road is False and not STAY.search(name):
+            return None
+        return ("hut" if re.search(r"\bhut\b", name, re.I) else "cabin"), 4
     if tour == "wilderness_hut" or st == "basic_hut":
         return "cabin", 4
     if st == "lean_to":
@@ -250,9 +256,9 @@ def build() -> dict:
         except Exception as e:
             log.warning("shelters: %s: %s", name, e)
             failed.append(name)
-    shelters = merge(groups)
+    shelters = sorted(merge(groups), key=lambda s: (s["lat"], s["lon"]))
     unlocated = place_unlocated(shelters)
-    for i, s in enumerate(sorted(shelters, key=lambda s: (s["lat"], s["lon"]))):
+    for i, s in enumerate(shelters):   # the page looks shelters up by id, as an index into this list
         s["id"] = i
     return {"shelters": shelters, "unlocated": unlocated, "missing_sources": failed, "built": int(time.time())}
 

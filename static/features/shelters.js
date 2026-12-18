@@ -48,15 +48,21 @@ export async function init(ctx) {
       <small>${s.lat.toFixed(5)}, ${s.lon.toFixed(5)} · <a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}" target="_blank" rel="noopener">Directions</a>.
       Check with the owner before you count on it: some are first come, some need a reservation, and some are gone.</small>`;
   }
-  map.on('click', 'shelters', e => {
-    const s = data?.shelters[e.features?.[0]?.properties.id];
-    if (!s) return;
+  // a finger is wider than the icon: take the nearest shelter within a few pixels of the tap
+  ctx.onMapClick(e => {
+    if (!on || !map.getLayer('shelters')) return false;
+    const r = ctx.PHONE.matches ? 18 : 8, { x, y } = e.point;
+    const hits = map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: ['shelters'] });
+    if (!hits.length) return false;
+    const near = f => { const q = map.project(f.geometry.coordinates); return (q.x - x) ** 2 + (q.y - y) ** 2; };
+    const s = data?.shelters[hits.reduce((a, b) => (near(a) <= near(b) ? a : b)).properties.id];
+    if (!s) return false;
     popup?.remove();
     popup = new maplibregl.Popup({ maxWidth: '320px', className: 'sh-popup' }).setLngLat([s.lon, s.lat]).setHTML(card(s)).addTo(map);
-  });
+    return true;
+  }, true);   // before the land and terrain "about this spot" cards, which take any tap
   map.on('mouseenter', 'shelters', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'shelters', () => { map.getCanvas().style.cursor = ''; });
-  ctx.onMapClick(e => on && !!map.getLayer('shelters') && map.queryRenderedFeatures(e.point, { layers: ['shelters'] }).length > 0);
 
   const sw = ([c, t]) => `<div class="sh-key"><i style="background:${c}"></i>${t}</div>`;
   ctx.addLayerToggle({
