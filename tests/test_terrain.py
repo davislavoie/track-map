@@ -153,4 +153,22 @@ def test_view_from_a_summit_and_the_woods():
     hz = json.loads(T.horizon(lat=44.5439, lon=-72.8143).body)
     assert len(hz["trees"]) == T.AZ_N and all(t >= d for t, d in zip(hz["trees"], hz["deg"]))
     spots = T.viewpoints(az=sunset, w=-72.90, s=44.48, e=-72.75, n=44.58, limit=5)["spots"]
-    assert spots and spots[0]["skyline_deg"] <= min(s["skyline_deg"] for s in spots) and spots[0]["elevation_m"] > 900
+    rank = lambda s: s["skyline_deg"] + T.WALK_COST * min((s["parking_m"] if s["parking_m"] is not None else 8000) / 1000, 8)
+    assert spots and all(s["skyline_deg"] <= T.VIEW_CLASSES[-1][0] and s["kind"] in ("open", "ledge") for s in spots)
+    assert rank(spots[0]) <= min(rank(s) for s in spots) + .1                     # best first, a long walk costing a little
+
+
+def test_a_ledge_in_the_trees_sees_out():
+    """Standing in 20 m trees at the lip of a 40 m drop to the west: the trees below are under your eyes, so the view west is open.
+    The same trees on flat ground block it."""
+    pad, res = 220, 10.0
+    n = 2 * pad + 1
+    ground = np.zeros((n, n), "float32")
+    ground[:, :pad] = -40                                    # everything west of you is 40 m lower: a cliff
+    trees = np.full((n, n), 20, "float32")
+    eye = np.full((1, 1), T.EYE, "float32")
+    west = float(T._trees(ground + trees, eye, pad, 270, res, ground)[0, 0])
+    assert west < 0                                          # the treetops below the cliff are under the line of sight
+    flat = np.zeros((n, n), "float32")
+    assert float(T._trees(flat + trees, eye, pad, 270, res, flat)[0, 0]) > 20   # in flat woods your own trees block
+    assert float(T._trees(ground + trees, eye, pad, 270, res)[0, 0]) > 20      # without ground (old behaviour) the ledge is blocked

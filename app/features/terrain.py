@@ -463,14 +463,16 @@ def colour_tile(kind: str, z: int, x: int, y: int, v: str | None = None):
 
 # ---------------------------------------------------------------- where you can see the sun or moon rise and set
 EYE = 1.7                                    # metres above the ground
+LEDGE_M, LEDGE_DROP = 30, 6.0                 # ground this much lower within this far ahead: an edge you can step to, so your own trees don't block
 TREE_FAR = 1500                              # true metres; beyond that a 25 m tree is under a degree, and the horizon model has the terrain
+WALK_COST = 0.25                              # degrees of skyline a km of walk is worth when ranking viewpoints
 VIEW_CLASSES = [(0.5, "#c2185b"), (1.5, "#ef5a28"), (3, "#f79c33"), (5, "#f8d64e")]   # skyline at or below this many degrees
 VIEW_LUT = _lut([c for _, c in VIEW_CLASSES])
 
 
 def _surface(bounds, n):
     """Ground and tree tops around bounds, in cells of at least the 10 m grid and at most n across, padded by TREE_FAR.
-    (surf, eye, pad, true metres per cell, no-data-or-water mask over bounds)."""
+    (surf, eye, pad, true metres per cell, no-data-or-water mask over bounds, bare ground with the same padding)."""
     a = _ds("dem").res[0]
     m = max(a, max(bounds[2] - bounds[0], bounds[3] - bounds[1]) / n)      # EPSG:3857 metres per cell
     rows, cols = max(1, round((bounds[3] - bounds[1]) / m)), max(1, round((bounds[2] - bounds[0]) / m))
@@ -485,13 +487,28 @@ def _surface(bounds, n):
     bad = dem < -1000
     surf = np.where(bad, -9999, dem + np.where(tree > 250, 0, tree))       # no data never blocks the view
     water = _read("forest_type", ib, (rows, cols)) == 7
-    return surf, dem[inner] + EYE, pad, res, bad[inner] | water
+    return surf, dem[inner] + EYE, pad, res, bad[inner] | water, np.where(bad, np.nan, dem)
 
 
-def _trees(surf, eye, pad, az, res):
-    """Steepest angle up to the ground and tree tops toward compass az, within TREE_FAR, from every cell of eye. Degrees."""
+def _drop_ahead(ground, eye, pad, az, res):
+    """How far the ground falls within LEDGE_M toward compass az, from every cell of eye. Metres (0 or more)."""
+    h, w = eye.shape
+    east, south = math.sin(math.radians(az)), -math.cos(math.radians(az))
+    low = np.full(eye.shape, np.inf, "float32")
+    for k in range(1, max(1, round(LEDGE_M / res)) + 1):
+        dr, dc = round(south * k), round(east * k)
+        np.fmin(low, ground[pad + dr:pad + dr + h, pad + dc:pad + dc + w], out=low)
+    return np.maximum(np.nan_to_num(eye - EYE - low, nan=0, posinf=0), 0)
+
+
+def _trees(surf, eye, pad, az, res, ground=None):
+    """Steepest angle up to the ground and tree tops toward compass az, within TREE_FAR, from every cell of eye. Degrees.
+    With ground: your own cell's trees don't count at an edge (the ground drops LEDGE_DROP within LEDGE_M ahead), because you step to the
+    lip and look out over the trees below; trees further out that rise into the line of sight still do."""
     h, w = eye.shape
     out = np.degrees(np.arctan2(surf[pad:pad + h, pad:pad + w] - eye, res / 2)).astype("float32")   # your own cell: standing in the trees
+    if ground is not None:
+        out[_drop_ahead(ground, eye, pad, az, res) >= LEDGE_DROP] = -90
     east, south = math.sin(math.radians(az)) / res, -math.cos(math.radians(az)) / res
     seen = {(0, 0)}
     for d in np.r_[np.arange(1, 41), np.geomspace(40, pad, 24)] * res:   # every cell for the first 40, so a line of trees is not skipped
@@ -511,13 +528,17 @@ def _terrain_skyline(bounds, shape, az):
     return hz[0] * (1 - u) + hz[1] * u
 
 
-def view(bounds, az: float, n: int = 256) -> np.ndarray:
+def view(bounds, az: float, n: int = 256, detail: bool = False):
     """How high the skyline is toward compass az from each cell of bounds, trees included: the sun or moon on that bearing is in sight
-    from there once it is higher than this. Degrees, NaN on water and outside the data. About n cells across, never finer than 10 m."""
-    surf, eye, pad, res, bad = _surface(bounds, n)
-    out = np.maximum(_trees(surf, eye, pad, az, res), _terrain_skyline(bounds, eye.shape, az))
+    from there once it is higher than this. Degrees, NaN on water and outside the data. About n cells across, never finer than 10 m.
+    detail: also (trees where you stand in metres, drop ahead in metres), to say whether a spot is open ground or a ledge."""
+    surf, eye, pad, res, bad, ground = _surface(bounds, n)
+    out = np.maximum(_trees(surf, eye, pad, az, res, ground), _terrain_skyline(bounds, eye.shape, az))
     out[bad] = np.nan
-    return out
+    if not detail:
+        return out
+    h, w = eye.shape
+    return out, surf[pad:pad + h, pad:pad + w] - (eye - EYE), _drop_ahead(ground, eye, pad, az, res)
 
 
 def view_class(deg):
@@ -552,18 +573,22 @@ def view_tile(az: int, z: int, x: int, y: int, v: str | None = None):
 @router.get("/terrain/viewpoints")
 def viewpoints(az: float = Query(ge=0, lt=360), w: float = Query(ge=-180, le=180), s: float = Query(ge=-85, le=85),
                e: float = Query(ge=-180, le=180), n: float = Query(ge=-85, le=85), limit: int = Query(8, ge=1, le=20)):
-    """The places in a box with the lowest skyline toward az, spread out: where to watch a sunrise, sunset, moonrise or moonset."""
+    """Where to watch a sunrise, sunset, moonrise or moonset in a box: a low skyline toward az, spread out. A long walk costs a little:
+    WALK_COST degrees per km from likely parking, so a view by the road beats a slightly lower one far in."""
     (x0, x1), (y0, y1) = merc([w, e], [s, n])
     if not (x1 > x0 and y1 > y0) or max(x1 - x0, y1 - y0) > 80000:
         raise HTTPException(400, "Zoom in: look in a box under about 50 km across")
     try:
-        deg = view((x0, y0, x1, y1), az, 320)
+        deg, tree, drop = view((x0, y0, x1, y1), az, 320, detail=True)
+        walk = _read("parking_distance", (x0, y0, x1, y1), deg.shape).astype("float32")
     except FileNotFoundError as e:
         raise _missing(e)
+    walk = np.where((walk >= 0) & (walk < 1e6), walk, np.nan)
+    rank = deg + WALK_COST * np.where(np.isnan(walk), 8, np.minimum(walk / 1000, 8))
     good = np.flatnonzero(np.nan_to_num(deg, nan=99).ravel() <= VIEW_CLASSES[-1][0])
     sep2 = (max(deg.shape) / 10) ** 2
     picks = []
-    for i in good[np.argsort(deg.ravel()[good], kind="stable")]:
+    for i in good[np.argsort(rank.ravel()[good], kind="stable")]:
         r, c = divmod(int(i), deg.shape[1])
         if all((r - a) ** 2 + (c - b) ** 2 >= sep2 for a, b in picks):
             picks.append((r, c))
@@ -575,8 +600,10 @@ def viewpoints(az: float = Query(ge=0, lt=360), w: float = Query(ge=-180, le=180
     from . import land   # land imports this module
     near = land.sample_points(lats, lons, ["parking_distance"])["parking_distance"] if pts else []
     elev = sample(["dem"], lats, lons)["dem"] if pts else []
+    kind = lambda r, c: "ledge" if tree[r, c] > 3 and drop[r, c] >= LEDGE_DROP else "trees" if tree[r, c] > 3 else "open"
     spots = [{"lat": round(la, 5), "lon": round(lo, 5), "skyline_deg": round(float(deg[r, c]), 1), "elevation_m": round(float(z)),
-              "parking_m": None if math.isnan(p) else round(float(p), -1)} for (r, c), la, lo, z, p in zip(picks, lats, lons, elev, near)]
+              "parking_m": None if math.isnan(p) else round(float(p), -1), "kind": kind(r, c), "drop_m": round(float(drop[r, c]))}
+             for (r, c), la, lo, z, p in zip(picks, lats, lons, elev, near)]
     return {"az": az, "spots": spots}
 
 
@@ -674,8 +701,8 @@ def horizon(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=18
         x, y = merc(lon, lat)
         b = (x - 5, y - 5, x + 5, y + 5)
         hz = _horizon(b, (1, 1), np.arange(AZ_N))[:, 0, 0]
-        surf, eye, pad, res, _ = _surface(b, 1)
-        trees = [float(_trees(surf, eye, pad, AZ0 + i * AZ_STEP, res)[0, 0]) for i in range(AZ_N)]
+        surf, eye, pad, res, _, ground = _surface(b, 1)
+        trees = [float(_trees(surf, eye, pad, AZ0 + i * AZ_STEP, res, ground)[0, 0]) for i in range(AZ_N)]
     except FileNotFoundError as e:
         raise _missing(e)
     return JSONResponse({"az0": AZ0, "step": AZ_STEP, "deg": [round(float(h), 2) for h in hz],
