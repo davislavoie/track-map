@@ -505,7 +505,13 @@ $('picker').addEventListener('click', e => {
   if (b) { hidePicker(); navigate(b.dataset.id); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || $('viewer').open) return; // Escape closes the photo viewer by itself
+  const v = $('viewer');
+  if (v.open && v.classList.contains('docked') && !e.target.closest?.('input, select, textarea')) {   // beside the panel: no focus trap, so keys come here
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); openPhoto(shown + (e.key === 'ArrowRight' ? 1 : -1)); }
+    if (e.key === 'Escape') v.close();
+    return;
+  }
+  if (e.key !== 'Escape' || v.open) return; // Escape closes the full-screen viewer by itself
   if (!$('picker').hidden) hidePicker();
   else if (state.selected) navigate(null);
 });
@@ -573,7 +579,8 @@ function panelPadding() {
     const h = $('panel').getBoundingClientRect().height;
     return { top: 70, left: 30, right: 30, bottom: Math.min(h, innerHeight * 0.55) + 24 };
   }
-  return { top: 80, right: 60, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ui?.panelSize() === 'hidden' ? 90 : $('panel').getBoundingClientRect().right + 80 };
+  const beside = $('viewer').open && $('viewer').classList.contains('docked') ? innerWidth - $('viewer').getBoundingClientRect().left : 0;   // the photo beside the panel
+  return { top: 80, right: 60 + beside, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ui?.panelSize() === 'hidden' ? 90 : $('panel').getBoundingClientRect().right + 80 };
 }
 function fitTo(b, animate = true) {
   const bounds = [[b[0], b[1]], [b[2], b[3]]];
@@ -783,6 +790,7 @@ function drawChart(d) {
 const photoUrl = (p, size) => `api/photos/${encodeURIComponent(p.id)}/${size}`;
 let pics = [], markers = [], shown = 0;
 let everyPic = [], roll = []; // all photos on the map; the ones the viewer is stepping through
+let wantPhoto = null;         // a photo pin was clicked: open this one once its activity's photos are in
 
 function clearPhotos() {
   pics = [];
@@ -810,6 +818,7 @@ async function loadPhotos(id) {
   if (lead) setTimeout(() => { const im = new Image(); im.onload = () => { lead.src = im.src; }; im.src = lead.dataset.sharp; }, 400);
   if (state.detail) drawChart(state.detail); // the profile gets its photo ticks
   placeMarkers();
+  if (wantPhoto) openWanted();
 }
 
 // One marker per spot: photos closer than 46 px on screen share one, with a count.
@@ -830,13 +839,26 @@ function placeMarkers() {
     el.className = 'photo-pin';
     el.setAttribute('aria-label', items.length > 1 ? `${items.length} photos here` : 'Photo');
     el.innerHTML = `<img alt="" src="${photoUrl(p, 'thumbnail')}">${items.length > 1 ? `<span>${items.length}</span>` : ''}`;
-    el.addEventListener('click', e => { e.stopPropagation(); overview ? openPhoto(0, items.map(i => list[i]).reverse()) : openPhoto(pics.indexOf(list[items[0]]), pics); });
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!overview) return openPhoto(pics.indexOf(list[items[0]]), pics);
+      if (p.activity && state.byId.has(p.activity)) {   // its activity on the left, the photo beside it, then step through that day's photos
+        wantPhoto = p.id;
+        return state.selected === p.activity && pics.length ? openWanted() : navigate(p.activity);
+      }
+      openPhoto(0, items.map(i => list[i]).reverse());
+    });
     return new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map);
   });
 }
 map.on('moveend', () => { if ((pics.length || (!state.selected && everyPic.length)) && !flight) placeMarkers(); });
 
+function openWanted() { const i = pics.findIndex(p => p.id === wantPhoto); wantPhoto = null; if (i >= 0) openPhoto(i, pics); }
+/** An activity's photos open beside the panel on a big screen, so the activity stays in view; anything else (and phones) full screen. */
 function openPhoto(i, list = roll) {
+  const beside = list === pics && !PHONE.matches, v = $('viewer');
+  if (v.open && v.classList.contains('docked') !== beside) v.close();
+  v.classList.toggle('docked', beside);
   roll = list;
   shown = (i + roll.length) % roll.length;
   const p = roll[shown];
@@ -851,9 +873,35 @@ function openPhoto(i, list = roll) {
   $('v-act').hidden = !act;
   if (act) { $('v-act').textContent = act.name; $('v-act').onclick = () => { $('viewer').close(); navigate(act.id); }; }
   $('v-prev').hidden = $('v-next').hidden = roll.length < 2;
-  if (!$('viewer').open) $('viewer').showModal();
+  if (!v.open) {
+    beside ? v.show() : v.showModal();
+    if (beside) { const a = state.byId.get(state.selected); if (a?.bbox) fitTo(a.bbox); }   // the track, in the map left beside the photo
+  }
+  if (beside) markPhoto(shown);
   [1, -1].forEach(k => { new Image().src = photoUrl(roll[(shown + k + roll.length) % roll.length], 'preview'); });
 }
+/** The photo on show: its thumbnail lit and scrolled to, its tick on the profile, a dot where it was taken. */
+function markPhoto(i) {
+  clearHover();
+  const b = $('d-strip').querySelector(`[data-i="${i}"]`), p = pics[i];
+  b?.classList.add('on'); b?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  $('d-chart').querySelector(`.ptick[data-pi="${i}"]`)?.classList.add('on');
+  if (p?.lat != null) map.getSource('cursor')?.setData({ type: 'Feature', properties: { category: state.detail?.category }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } });
+  if (p?.lat != null && $('viewer').open && $('viewer').classList.contains('docked')) keepInView([p.lon, p.lat]);
+}
+/** Glide the map so a spot sits in the strip between the panel and the photo, only if it is outside it. */
+function keepInView(ll) {
+  const box = map.getContainer().getBoundingClientRect(), pad = panelPadding();
+  const x0 = pad.left - 60, x1 = box.width - pad.right + 30, y0 = pad.top, y1 = box.height - pad.bottom;   // the visible strip, in map pixels
+  const at = map.project(ll);
+  if (at.x > x0 && at.x < x1 && at.y > y0 && at.y < y1) return;
+  map.easeTo({ center: ll, offset: [(x0 + x1 - box.width) / 2, (y0 + y1 - box.height) / 2], duration: 500 });
+}
+$('viewer').addEventListener('close', () => {
+  if (!$('viewer').classList.contains('docked')) return;
+  $('viewer').classList.remove('docked'); clearHover();
+  const a = state.byId.get(state.selected); if (a?.bbox) fitTo(a.bbox);   // the whole map again
+});
 $('d-strip').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) openPhoto(+b.dataset.i, pics);
@@ -867,13 +915,9 @@ function clearHover() {
 $('d-strip').addEventListener('mouseover', e => {
   const b = e.target.closest('[data-i]');
   clearHover();
-  if (!b) return;
-  const p = pics[+b.dataset.i];
-  b.classList.add('on');
-  $('d-chart').querySelector(`.ptick[data-pi="${b.dataset.i}"]`)?.classList.add('on');
-  if (p.lat != null) map.getSource('cursor')?.setData({ type: 'Feature', properties: { category: state.detail?.category }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } });
+  if (b) markPhoto(+b.dataset.i);
 });
-$('d-strip').addEventListener('mouseleave', clearHover);
+$('d-strip').addEventListener('mouseleave', () => { clearHover(); if ($('viewer').open && roll === pics) markPhoto(shown); });
 $('v-close').addEventListener('click', () => $('viewer').close());
 $('v-prev').addEventListener('click', () => openPhoto(shown - 1));
 $('v-next').addEventListener('click', () => openPhoto(shown + 1));
