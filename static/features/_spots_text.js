@@ -55,11 +55,22 @@ export function accessText(s) {
   return `${pub > .1 ? `Only ${Math.round(pub * 100)}% is` : 'None of it is'} public land on record. Look for posted signs and ask the owner.`;
 }
 
-export function walkText(s, h) {
-  const p = s.parking[0];
-  if (!p) return 'No likely winter parking found within 5 miles of the bottom.';
-  return `${p.name || 'Unnamed lot'}: ${h.dist(p.distance_m)} from the bottom in a straight line. Nobody has confirmed it is plowed, or that there is a way through.`;
+/** The shorter way in: parking near the bottom, or near the top (skin up the front, ski this side, skin back up). {p, top} or null. */
+export function access(s) {
+  const b = s.parking[0], t = s.parking_top?.[0];
+  if (t && (!b || t.distance_m < b.distance_m)) return { p: t, top: true };
+  return b ? { p: b, top: false } : null;
 }
+
+export function walkText(s, h) {
+  const a = access(s);
+  if (!a) return 'No likely winter parking found within 5 miles of the top or the bottom.';
+  const where = a.top ? 'the top, so skin up from there, ski this side and skin back up' : 'the bottom';
+  return `${a.p.name || 'Unnamed lot'}: ${h.dist(a.p.distance_m)} from ${where}, in a straight line. Nobody has confirmed it is plowed, or that there is a way through.`;
+}
+
+/** Mostly private land: less than 90% of it is public or open-access, as far as the land records say. */
+export const isPrivate = s => ((s.access?.['1'] || 0) + (s.access?.['2'] || 0)) < .9;
 
 export function knownText(s, h) {
   if (s.known && s.ski_line) return `On or beside a mapped ski line${s.ski_line.name ? `, ${s.ski_line.name}` : ''}.`;
@@ -67,11 +78,13 @@ export function knownText(s, h) {
   return s.ski_line ? `No ski line mapped on it; ${s.ski_line.name || 'an unnamed one'} is ${h.elev(s.ski_line.distance_m)} away.` : 'No ski line mapped here.';
 }
 
-/** Points for the planner: parking, the top, then down the line and back to the car. */
+/** Points for the planner: parking, the top, then down the line and back to the car (from the top lot: back up the line first). */
 export function tour(s, down = 14) {
-  const p = s.parking[0], at = ([lon, lat], straight) => ({ lat, lon, straight }), step = Math.max(1, Math.ceil((s.line.length - 1) / down));
+  const a = access(s), p = a?.p, at = ([lon, lat], straight) => ({ lat, lon, straight }), step = Math.max(1, Math.ceil((s.line.length - 1) / down));
   const line = s.line.filter((_, i) => i && (i % step === 0 || i === s.line.length - 1)).map(q => at(q, true));
   const offTrail = !s.trail_top || s.trail_top.distance_m > 150;
   const top = at(s.line[0], offTrail);
-  return p ? [{ lat: p.lat, lon: p.lon, straight: false }, top, ...line, { lat: p.lat, lon: p.lon, straight: true }] : [{ ...top, straight: false }, ...line];
+  if (!p) return [{ ...top, straight: false }, ...line];
+  const car = { lat: p.lat, lon: p.lon, straight: false };
+  return a.top ? [car, top, ...line, at(s.line[0], true), { ...car, straight: offTrail }] : [car, top, ...line, { ...car, straight: true }];
 }

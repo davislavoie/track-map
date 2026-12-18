@@ -2,6 +2,7 @@
 """Every plausible descent in REGION, from terrain and forest alone -> GEO_DIR/spots/spots.json.gz (read by app/features/spots.py).
 
   python pipeline/spots.py [west south east north]     needs grid/* from terrain.py and land_*.py; a C compiler; ~10 min on 8 cores
+  python pipeline/spots.py tops                         only add parking_top (nearest lot to each line's top) to the existing file
 
 1. quality 0-1 of each 10 m cell = open enough trees x skiable slope x height. Closed land, ski areas, deer wintering areas, water,
    mapped cliffs, buildings, ploughed roads and ground over 43 degrees can never be entered.
@@ -159,6 +160,23 @@ def merge(found):
 WAY = "north northeast east southeast south southwest west northwest".split()
 
 
+def top_parking(lat, lon):
+    """The nearest winter lot to the top: for lines you reach over the ridge (skin up the front, ski this side, skin back up)."""
+    return [{k: p.get(k) for k in ("name", "kind", "lat", "lon", "distance_m")} for p in land.nearest_parking(lat, lon, limit=1, radius=8000)]
+
+
+def add_top_parking():
+    """python pipeline/spots.py tops: add parking_top to an existing spots.json.gz without finding the lines again (~30 s)."""
+    f = OUT / "spots.json.gz"
+    d = json.loads(gzip.decompress(f.read_bytes()))
+    for s in d["spots"]:
+        s["parking_top"] = top_parking(s["line"][0][1], s["line"][0][0])
+    tmp = f.with_suffix(".part")
+    tmp.write_bytes(gzip.compress(json.dumps(d, separators=(",", ":")).encode()))
+    tmp.replace(f)
+    print(f"{len(d['spots'])} spots: parking at the top added")
+
+
 def places(s):
     """Name, land, parking and neighbours, from the vector store. Distances are straight lines."""
     lon, lat = np.degrees(s["x"] / terrain.R), np.degrees(np.arctan(np.sinh(s["y"] / terrain.R)))
@@ -178,6 +196,7 @@ def places(s):
     for p in s["parking"]:
         p["elev"] = float(terrain.sample("dem", p["lat"], p["lon"])["dem"][0])
         p["to_top_m"] = float(np.hypot((p["lat"] - lat[0]) * 111200, (p["lon"] - lon[0]) * 111200 * np.cos(np.radians(lat[0]))))
+    s["parking_top"] = top_parking(lat[0], lon[0])
     near = land.nearest("piste", lat[mid], lon[mid], kinds=("skitour", "backcountry", "glade"), radius=600)
     s["ski_line"] = next(({"name": n["name"], "distance_m": n["distance_m"]} for n in near), None)
     tr = land.nearest(("trail", "route"), lat[0], lon[0], kinds=("path", "track", "bridleway", "hiking", "ski", "catamount"), radius=1500, keep=lambda k, a: a.get("access") not in ("no", "private"))
@@ -222,4 +241,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    add_top_parking() if sys.argv[1:2] == ["tops"] else main()

@@ -14,14 +14,14 @@ export async function init(ctx) {
   const host = document.getElementById('ski-spots');
   if (!host) return console.error('spots: the Ski tab is missing');
   const h = { elev: m => fmt.elev(m), dist: m => fmt.dist(m), snow: cm => snowText(cm, state.units) };
-  const want = { mode: 'today', steep: 'any', drop: 0, walk: 0, priv: false, limit: 12,
+  const want = { mode: 'today', steep: 'any', drop: 0, walk: 0,  limit: 12,
     ...JSON.parse(localStorage.getItem('spots') || '{}'), limit: 12 };
   let data = null, error = null, open = null, asked = 0, markers = [], loadedAt = 0, waiting = false;
   const visible = () => ctx.currentTab() === 'ski';
 
   // ------------------------------------------------------------ data
   async function load() {
-    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, min_drop: want.drop, max_walk: want.walk, private: want.priv, skied: true, avalanche: true,   // always shown; their cards and tags say so
+    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, min_drop: want.drop, max_walk: want.walk, private: true, skied: true, avalanche: true,   // always shown; their cards and tags say so
       limit: want.limit });
     { const b = map.getBounds(); q.set('bbox',   // always the map view: zoom out to find more
        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }
@@ -72,7 +72,6 @@ export async function init(ctx) {
 
   // ------------------------------------------------------------ page
   const sel = (k, label, opts) => `<select data-k="${k}" aria-label="${label}">${opts.map(([v, t]) => `<option value="${v}" ${String(want[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  const chk = (k, t) => `<label><input type="checkbox" data-k="${k}" ${want[k] ? 'checked' : ''}> ${t}</label>`;
 
   function state0() { // what the snow allows, before any list of places
     const r = data?.readiness;
@@ -104,7 +103,7 @@ export async function init(ctx) {
       ['Parking', esc(T.walkText(s, h))],
       ['Known?', esc(T.knownText(s, h)) + (s.skied >= .3 ? ' You have skied here.' : s.been >= .3 ? ' One of your other tracks (not logged as skiing) passes along it.' : '')],
     ].filter(Boolean);
-    const [lon, lat] = mid, p = s.parking[0];
+    const [lon, lat] = mid, p = T.access(s)?.p;
     return `<div class="spot-body">${profile(s)}<ul>${rows.map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul>
       <div class="spot-parts" aria-label="What the score is made of">${Object.entries(PARTS).filter(([k]) => s.parts[k] != null).map(([k, t]) => `<span>${t}</span><i style="--v:${Math.round(s.parts[k] * 100)}%" title="${Math.round(s.parts[k] * 100)} of 100"></i>`).join('')}</div>
       <div class="spot-show">Show ${LOOKS.map(([k, t]) => `<button type="button" class="chip" data-look="${k}" aria-pressed="${ctx.isLayerOn(k)}">${t}</button>`).join('')}</div>
@@ -115,9 +114,9 @@ export async function init(ctx) {
   }
 
   function card(s, i) {
-    const on = s.id === open, p = s.parking[0];
+    const on = s.id === open, a = T.access(s), p = a?.p;
     return `<div class="spot ${on ? 'on' : ''}" data-id="${esc(s.id)}"><button type="button" class="spot-head" aria-expanded="${on}"><span class="spot-n">${i + 1}</span>
-      <span><b>${esc(s.name)}</b>${T.avalancheText(s).level === 2 ? '<em class="spot-tag">Avalanche terrain</em>' : ''}<small>${h.elev(s.drop)} down over ${h.dist(s.length)} · ${Math.round(s.slope[1])}° · faces ${esc(T.facing(s.aspect) || 'mixed')}${p ? ` · ${h.dist(p.distance_m)} from parking` : ''}</small></span>
+      <span><b>${esc(s.name)}</b>${T.avalancheText(s).level === 2 ? '<em class="spot-tag">Avalanche terrain</em>' : ''}${T.isPrivate(s) ? '<em class="spot-tag private">Private land</em>' : ''}<small>${h.elev(s.drop)} down over ${h.dist(s.length)} · ${Math.round(s.slope[1])}° · faces ${esc(T.facing(s.aspect) || 'mixed')}${p ? ` · ${h.dist(p.distance_m)} from parking${a.top ? ' to the top' : ''}` : ''}</small></span>
       <span class="spot-score">${s.score}<small>of 100</small></span></button>${on ? body(s) : ''}</div>`;
   }
 
@@ -131,7 +130,6 @@ export async function init(ctx) {
         ${sel('drop', 'Vertical', [[0, 'Any vertical'], [200, `Over ${ft(200, '650 ft')}`], [300, `Over ${ft(300, '1,000 ft')}`], [450, `Over ${ft(450, '1,500 ft')}`]])}
         ${sel('walk', 'Distance from parking to the bottom of the run', [[0, 'Any walk'], [1609, `Under ${F ? '1 mi' : '1.6 km'}`], [3219, `Under ${F ? '2 mi' : '3.2 km'}`], [4828, `Under ${F ? '3 mi' : '4.8 km'}`]])}
       </div>
-      <div class="spots-checks">${chk('priv', 'Include private land')}</div>
       ${state0()}
       ${error ? `<div class="spots-note">${esc(error)}.</div>` : !data ? '<p class="sub">Looking…</p>' : data.spots.length ? `
         <p class="sub" aria-live="polite">${waiting ? 'Looking…' : `${fmt0(data.total)} in this map view. Zoom out for more. Best first.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>
