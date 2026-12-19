@@ -54,8 +54,7 @@ export async function init(ctx) {
   const tab = ctx.addTab({ id: 'sky', label: 'Sun & Moon', hidden: true, onShow: () => toggle(true), onHide: () => toggle(false) });
   tab.classList.add('sky-tab');
   tab.innerHTML = `<h2>Sun &amp; Moon</h2>
-    <p class="sub">Sun and moon at the pin. Tap the map or drag the pin to move it; drag the graph at the bottom to change the time.</p>
-    <dl class="sky-key-times"></dl>
+    <p class="sub">Sun and moon at the pin. Tap the map or drag the pin to move it; drag the graph at the bottom to change the time, ⌃ makes it bigger.</p>
     <h3>Best places to watch the <select data-watch aria-label="Watch what">${Object.entries(EVENTS).map(([k, v]) => `<option value="${k}">${v[0].toLowerCase()}</option>`).join('')}</select></h3>
     <ol class="sky-spots"></ol>
     <details class="sky-opts"><summary>Options</summary>
@@ -70,9 +69,9 @@ export async function init(ctx) {
   const dock = Object.assign(document.createElement('div'), { className: 'sky-dock' });
   dock.innerHTML = `<div class="sky-row"><input type="date" aria-label="Date" min="1900-01-01" max="2100-12-31"><button type="button" data-now>Now</button>
       <button type="button" data-play aria-label="Play the day">▶</button><output aria-live="polite"></output>
-      <button type="button" class="sky-more" data-more aria-label="Times and best places" aria-expanded="false">⌃</button></div>
+      <button type="button" class="sky-more" data-more aria-label="Bigger graph" aria-expanded="false">⌃</button></div>
     <canvas tabindex="0" aria-label="Time of day: drag left or right, or use the arrow keys"></canvas>`;
-  const dateEl = dock.querySelector('input[type=date]'), out = dock.querySelector('output'), canvas = dock.querySelector('canvas'), timesEl = $t('.sky-key-times');
+  const dateEl = dock.querySelector('input[type=date]'), out = dock.querySelector('output'), canvas = dock.querySelector('canvas');
   const playBtn = dock.querySelector('[data-play]'), spotsEl = $t('.sky-spots'), note = $t('[data-note]'), watchEl = $t('[data-watch]');
   for (const el of tab.querySelectorAll('[data-o]')) el.checked = s[el.dataset.o];
 
@@ -114,25 +113,10 @@ export async function init(ctx) {
     note.textContent = s.hz ? `${season} Pin times use the skyline from 10 m terrain${s.trees && s.hz.trees ? ' and lidar tree heights' : ''}. Places are ranked by how low the skyline is that way, trees included (a ledge sees over the trees below it), and a long walk from likely parking costs a little.`
       : `${season} No terrain model at the pin: its times are for a flat horizon.`;
     loadHorizon();
-    renderTimes();
   }
   const at = name => s.events.find(e => e.name === name), last = name => s.events.findLast(e => e.name === name);
   const main = () => at(EVENTS[s.event][1]);
   const ridge = () => (EVENTS[s.event][4] === 'first' ? at : last)(EVENTS[s.event][3]);
-  /** Every time of the day at the pin, in one list. */
-  function renderTimes() {
-    const p = phase(new Date(+s.from + 12 * 3600e3)), [lon, lat] = s.pin;
-    const row = (label, ev, body, cls = '') => `<div class="${cls}"><dt>${esc(label)}</dt><dd>${ev ? clock(ev.t) : '<small>none</small>'}${ev && body ? ` <small>${dir(body(ev.t, lat, lon).az)} ${Math.round(body(ev.t, lat, lon).az)}°</small>` : ''}</dd></div>`;
-    const ridge = (label, name, first) => (s.hz ? row(label, (first ? at : last)(name), null, 'ridge') : '');
-    timesEl.innerHTML = row('Sunrise', at('Sunrise'), sun, 'rise') + row('Sunset', at('Sunset'), sun, 'set')
-      + row('Moonrise', at('Moonrise'), moon, 'mrise') + row('Moonset', at('Moonset'), moon, 'mset')
-      + row('Golden hour until', at('Golden hour ends')) + row('Golden hour from', at('Golden hour begins'))
-      + row('Blue hour from', at('Civil dawn')) + row('Blue hour until', at('Civil dusk'))
-      + ridge('Sun over the ridge', 'Sun over ridge', true) + ridge('Sun behind the ridge', 'Sun behind ridge', false)
-      + ridge('Moon over the ridge', 'Moon over ridge', true) + ridge('Moon behind the ridge', 'Moon behind ridge', false)
-      + `<div><dt>Moon</dt><dd>${Math.round(p.lit * 100)}% lit <small>${esc(p.name.toLowerCase())}</small></dd></div>`;
-  }
-
   // ---------------------------------------------------------- the graph: 24 hours around the chosen time, which stays in the middle
   const SPAN = 24 * 3600e3, SUN = '#f6c445', MOON = '#8fd3ff';
   function drawGraph() {
@@ -160,6 +144,28 @@ export async function init(ctx) {
       if (+hour24.format(t) % 3) continue;
       g.fillRect(x(t), base - 3, 1, 3);
       g.fillText(new Date(t).toLocaleTimeString([], { timeZone: TZ, hour: 'numeric' }).replace(' ', '').toLowerCase(), x(t), base + 8);
+    }
+    const big = dock.classList.contains('big');
+    if (big) {   // altitude marks
+      g.textAlign = 'left'; g.font = '600 10px system-ui, sans-serif';
+      for (const a of [45, -45]) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, y(a), w, .5); g.fillStyle = '#fff'; g.fillText(`${a}°`, 4, y(a) - 6); }
+    }
+    // where each comes up and goes down in this window: a dot on the horizon; on the big graph its time, sun above, moon below
+    const placed = [];
+    for (const [b, c, name] of [[sun, SUN, 'Sun'], [moon, MOON, 'Moon']]) {
+      for (const k of crossings(t => b(t, lat, lon, true).alt, RISE, t0, t0 + SPAN)) {
+        const px = x(+k.t), py = y(0);
+        g.fillStyle = c; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, big ? 5 : 3.5, 0, 7); g.fill(); g.stroke();
+        if (big) {
+          g.font = '700 11px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,14,22,.8)';
+          const label = `${name}${k.up ? 'rise' : 'set'} ${clock(k.t)}`, tw = g.measureText(label).width, up = b === sun;
+          const lx = Math.min(Math.max(px, tw / 2 + 4), w - tw / 2 - 4);
+          let ly = py + (up ? -14 : 18);
+          while (placed.some(q => Math.abs(q.x - lx) < (q.w + tw) / 2 + 6 && Math.abs(q.y - ly) < 14)) ly += up ? -15 : 15;   // step away from a neighbour
+          placed.push({ x: lx, y: ly, w: tw });
+          g.strokeText(label, lx, ly); g.fillStyle = '#fff'; g.fillText(label, lx, ly);
+        }
+      }
     }
     const mid = w / 2;
     g.fillStyle = '#ffffff'; g.fillRect(mid - 1, 0, 2, base);
@@ -302,10 +308,9 @@ export async function init(ctx) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (step) { e.preventDefault(); play(false); setTime(+s.t + step * (e.shiftKey ? 3600e3 : 600e3)); }
   });
-  dock.querySelector('[data-more]').addEventListener('click', e => {   // phones: the times and the best places, in the panel
-    const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
-    e.currentTarget.setAttribute('aria-expanded', `${open}`);
-    ctx.setSheet?.(open ? 'half' : 'down');
+  dock.querySelector('[data-more]').addEventListener('click', e => {   // a taller graph: altitude marks and the rise and set times on it
+    e.currentTarget.setAttribute('aria-expanded', `${dock.classList.toggle('big')}`);
+    requestAnimationFrame(drawGraph);
   });
   dateEl.addEventListener('change', () => dateEl.value && dateEl.checkValidity() && setDay(dateEl.value));
   dock.querySelector('[data-now]').addEventListener('click', () => { play(false); s.day = isoDay(new Date()); dateEl.value = s.day; refresh(new Date()); });
@@ -332,7 +337,7 @@ export async function init(ctx) {
   function dockGraph(on) {   // phones: the panel goes down so the map and the strip have the room; the ⌃ button brings the details up
     ctx.setDock(on ? dock : null);
     if (on) { requestAnimationFrame(drawGraph); if (ctx.PHONE.matches) ctx.setSheet?.('down'); }
-    dock.querySelector('[data-more]').setAttribute('aria-expanded', 'false');
+    dock.querySelector('[data-more]').setAttribute('aria-expanded', `${dock.classList.contains('big')}`);
   }
   function toggle(on) {
     if (on === s.on) return;
