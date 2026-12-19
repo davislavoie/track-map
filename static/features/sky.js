@@ -38,7 +38,7 @@ const leaf = () => `leaf=${leafOn(sDay()) ? 'on' : 'off'}`;
 let sDay = () => isoDay(new Date());
 
 export async function init(ctx) {
-  const { map, maplibregl, esc, fmt } = ctx;
+  const { map, maplibregl, esc, fmt, $ } = ctx;
   const link = document.createElement('link');
   link.rel = 'stylesheet'; link.href = 'features/sky.css';
   document.head.append(link);
@@ -334,9 +334,16 @@ export async function init(ctx) {
   ctx.onMapClick(e => { if (!s.on) return false; movePin(e.lngLat); return true; });
 
   // ---------------------------------------------------------- on while the tab is open
-  function dockGraph(on) {   // phones: the panel goes down so the map and the strip have the room; the ⌃ button brings the details up
-    ctx.setDock(on ? dock : null);
-    if (on) { requestAnimationFrame(drawGraph); if (ctx.PHONE.matches) ctx.setSheet?.('down'); }
+  // Computer: the strip along the bottom of the map. Phone: the top of the bottom panel, under its grab bar, so the two are one card;
+  // the panel's down height follows the strip, and pulling it up shows the best places.
+  const root = document.documentElement, fit = new ResizeObserver(() => root.style.setProperty('--down-h', `${$('handle').offsetHeight + dock.offsetHeight}px`));
+  function dockGraph(on) {
+    const phone = ctx.PHONE.matches;
+    ctx.setDock(on && !phone ? dock : null);
+    document.body.classList.toggle('sky-card', on && phone);
+    if (on && phone) { $('handle').after(dock); fit.observe(dock); ctx.setSheet?.('down'); }
+    else { fit.disconnect(); root.style.removeProperty('--down-h'); if (dock.parentNode === $('panel')) { dock.remove(); ctx.setSheet?.('peek'); } }
+    if (on) requestAnimationFrame(drawGraph);
     dock.querySelector('[data-more]').setAttribute('aria-expanded', `${dock.classList.contains('big')}`);
   }
   function toggle(on) {

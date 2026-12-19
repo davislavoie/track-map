@@ -41,3 +41,4 @@
   .sky-dock canvas { height: 84px; }
   .sky-dock.big canvas { height: min(42dvh, 300px); }
 }
+#panel > .sky-dock { padding: 0 12px 10px; flex: none; }   /* phone: the card's top, under the grab bar */

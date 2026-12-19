@@ -926,8 +926,9 @@ addEventListener('resize', () => {
 
 // ------------------------------------------------------------ phone bottom sheet
 // down: the grab bar and the search row show, so the whole map is free. Drag the bar or the search row; a tap on the bar steps up.
-const SHEETS = ['down', 'peek', 'half', 'full'], DOWN = 76;   // = the --sheet-h of sheet-down in style.css
-const sheetPx = s => ({ down: DOWN, peek: 0.34 * innerHeight, half: 0.55 * innerHeight, full: innerHeight - 64 })[s];
+const SHEETS = ['down', 'peek', 'half', 'full'];
+const DOWN = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--down-h')) || 76;   // --sheet-h of sheet-down in style.css
+const sheetPx = s => ({ down: DOWN(), peek: 0.34 * innerHeight, half: 0.55 * innerHeight, full: innerHeight - 64 })[s];
 function setSheet(s) {
   const p = $('panel');
   SHEETS.forEach(x => p.classList.toggle(`sheet-${x}`, x === s));
@@ -944,7 +945,7 @@ function setSheet(s) {
     const dy = drag.y - e.clientY;
     if (!drag.moved && Math.abs(dy) < 8) return;   // a tap on the search box still focuses it
     if (!drag.moved) { drag.moved = true; p.classList.add('dragging'); document.activeElement?.blur?.(); }
-    document.documentElement.style.setProperty('--sheet-h', `${Math.max(DOWN, Math.min(innerHeight - 40, drag.h + dy))}px`);
+    document.documentElement.style.setProperty('--sheet-h', `${Math.max(DOWN(), Math.min(innerHeight - 40, drag.h + dy))}px`);
   });
   const end = e => {
     if (e.pointerId !== drag?.id) return;

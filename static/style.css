@@ -333,7 +333,8 @@ body.panel-hidden #mini-search { display: inline-flex; }
     transition: height .25s cubic-bezier(.2, .8, .2, 1);
   }
   #panel.dragging { transition: none; }
-  :root:has(#panel.sheet-down) { --sheet-h: calc(76px + env(safe-area-inset-bottom)); }   /* grab bar + search row */
+  :root:has(#panel.sheet-down) { --sheet-h: calc(var(--down-h, 76px) + env(safe-area-inset-bottom)); }   /* grab bar + search row, or what a feature puts there */
+  body.sky-card #panel-top { display: none; }   /* Sun & Moon: the grab bar sits on the graph */
   #panel.sheet-down { overflow: hidden; }
   #panel.sheet-down > section, #panel.sheet-down #tabs { display: none; }
   #panel-top { touch-action: pan-x; }   /* vertical swipes move the sheet; the tabs still scroll sideways */
