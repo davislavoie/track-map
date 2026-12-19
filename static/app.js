@@ -28,11 +28,11 @@ const PHONE = matchMedia('(max-width: 720px)');
 // ------------------------------------------------------------ state
 const state = {
   acts: [], byId: new Map(), tracks: null,
-  cats: new Set(CATS.map(c => c.key)), year: '', q: '',
+  cats: new Set(CATS.map(c => c.key)), q: '',
   units: localStorage.getItem('units') || 'imperial',
   photo: localStorage.getItem('winter-photo') ?? '2023',   // Vermont's leaf-off photos on the Winter map: a year, or '' for none
   base: BASES.includes(localStorage.getItem('base-map')) ? localStorage.getItem('base-map') : [10, 11, 0, 1, 2, 3].includes(new Date().getMonth()) ? 'winter' : 'topo',
-  names: localStorage.getItem('map-names') !== '0', roads: localStorage.getItem('map-roads') !== '0', contours: localStorage.getItem('map-contours') !== '0',
+  names: localStorage.getItem('map-names') !== '0', roads: localStorage.getItem('map-roads') !== '0', contours: localStorage.getItem('map-contours') === '1',
   terrain: localStorage.getItem('terrain') === '1',
   selected: null, detail: null, metric: 'e',
   details: new Map(), hoverFid: null, visible: [],
@@ -302,7 +302,6 @@ document.getElementById('fly').addEventListener('click', () => (flight ? stopFli
 // ------------------------------------------------------------ filters
 function matches(a, { ignoreCats = false } = {}) {
   if (!ignoreCats && !state.cats.has(a.category)) return false;
-  if (state.year && new Date(a.start * 1000).getFullYear() !== +state.year) return false;
   if (state.q) {
     const hay = `${a.name} ${a.location || ''} ${typeLabel(a.type)}`.toLowerCase();
     if (!state.q.split(/\s+/).every(w => hay.includes(w))) return false;
@@ -347,8 +346,6 @@ function renderPills() {
   if (!pills) return;
   const on = CATS.filter(c => state.cats.has(c.key)), all = on.length === CATS.length;
   pills.sports.set(all ? 'All sports' : on.length === 1 ? on[0].label : `${on.length} sports`, !all, all ? null : () => { state.cats = new Set(CATS.map(c => c.key)); applyFilter(); });
-  pills.year.set(state.year || 'Any year', !!state.year, state.year ? () => { state.year = ''; applyFilter(); if (!state.selected) placeMarkers(); } : null);
-  $('menu-year').innerHTML = ['', ...(state.years || [])].map(y => `<button type="button" data-year="${y}" aria-pressed="${String(y) === String(state.year)}">${y || 'Any year'}</button>`).join('');
 }
 let pills = null;
 
@@ -374,15 +371,6 @@ $('chips').addEventListener('click', e => {
 });
 $('chips').addEventListener('mousedown', e => e.shiftKey && e.preventDefault()); // no text selection
 $('search').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); });
-$('menu-heat').addEventListener('click', e => {   // stays open: both can be on
-  const id = e.target.closest('button')?.dataset.layer;
-  if (id) setLayer(id, !ctx.isLayerOn(id));
-});
-$('menu-year').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  state.year = b.dataset.year; applyFilter(); ui.closeMenu(); if (!state.selected) placeMarkers();
-});
 $('units').addEventListener('click', () => {
   state.units = imperial() ? 'metric' : 'imperial';
   localStorage.setItem('units', state.units);
@@ -823,8 +811,7 @@ function placeMarkers() {
   markers.forEach(m => m.remove());
   const groups = [], box = map.getBounds();
   const overview = !state.selected;
-  const list = !overview ? pics.filter(p => p.lat != null) : !showPhotos || tab === 'plan' ? [] : everyPic.filter(p => box.contains([p.lon, p.lat])
-    && (!state.year || new Date(p.t * 1000).getFullYear() === +state.year));
+  const list = !overview ? pics.filter(p => p.lat != null) : !showPhotos || tab === 'plan' ? [] : everyPic.filter(p => box.contains([p.lon, p.lat]));
   list.forEach((p, i) => {
     const at = map.project([p.lon, p.lat]);
     const g = groups.find(x => Math.hypot(x.at.x - at.x, x.at.y - at.y) < 46);
@@ -989,8 +976,6 @@ async function load(first = false) {
   state.byId = new Map(state.acts.map(a => [a.id, a]));
   state.tracks = data.tracks;
   state.fidOf = new Map(data.tracks.features.map(f => [f.properties.id, f.id]));
-  const years = [...new Set(state.acts.map(a => new Date(a.start * 1000).getFullYear()))].sort((a, b) => b - a);
-  state.years = years;
   const apply = () => {
     map.getSource('tracks')?.setData(state.tracks);
     applyFilter();
@@ -1055,14 +1040,7 @@ function setLayer(id, on) {
   localStorage.setItem('layers', JSON.stringify([...savedLayers]));
   renderLayers();
 }
-const HEATS = [['heatmap', 'My activities'], ['osm-traces', 'Other people (GPS traces)']];
-const renderLayers = () => {
-  ui?.renderSettings();
-  if (!pills) return;
-  const have = HEATS.filter(([id]) => layers.some(l => l.id === id)), on = have.filter(([id]) => ctx.isLayerOn(id));
-  pills.heat.set('Heatmap', on.length > 0, on.length ? () => on.forEach(([id]) => setLayer(id, false)) : null);
-  $('menu-heat').innerHTML = have.map(([id, name]) => `<button type="button" data-layer="${id}" aria-pressed="${ctx.isLayerOn(id)}">${name}</button>`).join('');
-};
+const renderLayers = () => ui?.renderSettings();
 ui = createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase, toggle3D,
   locate() {
     if (!isSecureContext) return ui.toast('Your browser only shares your location with https pages. See the README: one Tailscale command turns that on.');
@@ -1117,8 +1095,6 @@ const ctx = {
 
 pills = {
   sports: ui.addPill({ id: 'sports', label: 'All sports', icon: ICONS.sports, menu: $('menu-sports') }),
-  year: ui.addPill({ id: 'year', label: 'Any year', icon: ICONS.year, menu: $('menu-year') }),
-  heat: ui.addPill({ id: 'heat', label: 'Heatmap', icon: ICONS.heat, menu: $('menu-heat') }),
 };
 
 // Parts of the base map that can be switched off.

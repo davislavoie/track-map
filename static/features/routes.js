@@ -1028,9 +1028,8 @@ export async function init(ctx) {
   $('rt-file').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
 
   // ------------------------------------------------------------ the way in
-  ctx.addPill?.({ id: 'create-route', label: 'Create route', icon: ICON.create, primary: true, side: 'right', onClick: create });
-  ctx.addPill?.({ id: 'my-routes', label: 'My routes', icon: ICON.saved, side: 'right', onClick: () => (onPage() && view === 'list' ? ctx.showTab('activities') : myRoutes()) })
-    ?.insertAdjacentHTML('beforeend', ICON.next);
+  ctx.addPill?.({ id: 'create-route', label: 'Create route', icon: ICON.create, primary: true, side: 'corner', onClick: create });
+  ctx.addPill?.({ id: 'my-routes', label: 'My routes', icon: ICON.saved, side: 'float', onClick: () => (onPage() && view === 'list' ? ctx.showTab('activities') : myRoutes()) });
 
   // "Plan from this" on an activity
   const from = document.createElement('button');

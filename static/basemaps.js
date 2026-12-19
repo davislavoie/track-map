@@ -12,10 +12,10 @@ const VCGI = 'https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services';
 export const PHOTOS = { 2024: ['2024, 30 cm', 19], 2023: ['2023, 15 cm', 20], 2022: ['2022, 30 cm', 19] };
 const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
-  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#c2560f', lines: .9, contourEdge: 'rgba(255,255,255,.6)', water: '#1d4f7c' },
-  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .9, contourEdge: 'rgba(0,0,0,.45)', water: '#d6e9f8' },
-  topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#7b7f86', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .75, water: '#4f7c9d' },
-  dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#a9adb4', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .35, water: '#8fb4d0' },
+  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c' },
+  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .5, contourEdge: 'rgba(0,0,0,.25)', water: '#d6e9f8' },
+  topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#7b7f86', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .5, water: '#4f7c9d' },
+  dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#a9adb4', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .25, water: '#8fb4d0' },
 };
 
 let dem = null;

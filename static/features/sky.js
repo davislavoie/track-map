@@ -18,6 +18,7 @@ const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', '
 const dir = az => COMPASS[Math.round(az / 22.5) % 16];
 
 const fields = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+const hour24 = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' });
 const clock = t => t.toLocaleTimeString([], { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 const isoDay = t => { const p = Object.fromEntries(fields.formatToParts(t).map(x => [x.type, x.value])); return `${p.year}-${p.month.padStart(2, '0')}-${p.day.padStart(2, '0')}`; };
 /** Midnight in Vermont at the start of `day` (YYYY-MM-DD), as a Date. Daylight saving moves it, so ask the time zone. */
@@ -53,15 +54,9 @@ export async function init(ctx) {
   const tab = ctx.addTab({ id: 'sky', label: 'Sun & Moon', hidden: true, onShow: () => toggle(true), onHide: () => toggle(false) });
   tab.classList.add('sky-tab');
   tab.innerHTML = `<h2>Sun &amp; Moon</h2>
-    <p class="sub">Pick what you want to watch. Tap the map or drag the pin to check a place; the best places in this map view are listed below.</p>
-    <div class="sky-events">${Object.entries(EVENTS).map(([k, v]) => `<button type="button" data-event="${k}">${v[0]}</button>`).join('')}</div>
-    <div class="sky-row"><input type="date" aria-label="Date" min="1900-01-01" max="2100-12-31"><button type="button" data-now>Today</button>
-      <button type="button" data-play aria-label="Play the day">▶</button></div>
+    <p class="sub">Sun and moon at the pin. Tap the map or drag the pin to move it; drag the graph at the bottom to change the time.</p>
     <dl class="sky-key-times"></dl>
-    <div class="sky-graph"><canvas aria-hidden="true"></canvas>
-      <input type="range" min="0" max="1439" step="1" aria-label="Time of day">
-      <output aria-live="polite"></output></div>
-    <h3>Best places to watch it</h3>
+    <h3>Best places to watch the <select data-watch aria-label="Watch what">${Object.entries(EVENTS).map(([k, v]) => `<option value="${k}">${v[0].toLowerCase()}</option>`).join('')}</select></h3>
     <ol class="sky-spots"></ol>
     <details class="sky-opts"><summary>Options</summary>
       <label><input type="checkbox" data-o="shade"> Shade the map where it is in view</label>
@@ -71,8 +66,14 @@ export async function init(ctx) {
       <p data-note></p>
     </details>`;
   const $t = q => tab.querySelector(q);
-  const dateEl = $t('input[type=date]'), range = $t('input[type=range]'), out = $t('output'), canvas = $t('canvas'), timesEl = $t('.sky-key-times');
-  const playBtn = $t('[data-play]'), spotsEl = $t('.sky-spots'), note = $t('[data-note]');
+  // the strip along the bottom of the map: the day, the time, and a graph you drag under a fixed line (like a photo planner)
+  const dock = Object.assign(document.createElement('div'), { className: 'sky-dock' });
+  dock.innerHTML = `<div class="sky-row"><input type="date" aria-label="Date" min="1900-01-01" max="2100-12-31"><button type="button" data-now>Now</button>
+      <button type="button" data-play aria-label="Play the day">▶</button><output aria-live="polite"></output>
+      <button type="button" class="sky-more" data-more aria-label="Times and best places" aria-expanded="false">⌃</button></div>
+    <canvas tabindex="0" aria-label="Time of day: drag left or right, or use the arrow keys"></canvas>`;
+  const dateEl = dock.querySelector('input[type=date]'), out = dock.querySelector('output'), canvas = dock.querySelector('canvas'), timesEl = $t('.sky-key-times');
+  const playBtn = dock.querySelector('[data-play]'), spotsEl = $t('.sky-spots'), note = $t('[data-note]'), watchEl = $t('[data-watch]');
   for (const el of tab.querySelectorAll('[data-o]')) el.checked = s[el.dataset.o];
 
   // ---------------------------------------------------------- the skyline around the pin (api/terrain/horizon), when the terrain model covers it
@@ -109,50 +110,61 @@ export async function init(ctx) {
     const [lon, lat] = s.pin;
     s.from = midnight(s.day); s.to = midnight(nextDay(s.day));
     s.events = [...dayAt(lat, lon, s.from, s.to), ...ridgeEvents(lat, lon)].sort((a, b) => a.t - b.t);
-    const n = 144, span = s.to - s.from, body = EVENTS[s.event][2];
-    s.curve = Array.from({ length: n + 1 }, (_, i) => { const t = new Date(+s.from + span * i / n), p = body(t, lat, lon); return [sun(t, lat, lon).alt, p.alt, skyline(p.az)]; });
     const season = leafOn(s.day) ? 'Leaves on: every tree blocks the view.' : 'Leaves off: you see through bare hardwoods within about 100 m; conifers and mixed woods block.';
     note.textContent = s.hz ? `${season} Pin times use the skyline from 10 m terrain${s.trees && s.hz.trees ? ' and lidar tree heights' : ''}. Places are ranked by how low the skyline is that way, trees included (a ledge sees over the trees below it), and a long walk from likely parking costs a little.`
       : `${season} No terrain model at the pin: its times are for a flat horizon.`;
     loadHorizon();
-    range.max = Math.round(span / 60000) - 1;
     renderTimes();
   }
   const at = name => s.events.find(e => e.name === name), last = name => s.events.findLast(e => e.name === name);
   const main = () => at(EVENTS[s.event][1]);
   const ridge = () => (EVENTS[s.event][4] === 'first' ? at : last)(EVENTS[s.event][3]);
-  /** Only what matters for the chosen event. */
+  /** Every time of the day at the pin, in one list. */
   function renderTimes() {
-    const p = phase(new Date(+s.from + 12 * 3600e3)), [lon, lat] = s.pin, e = main(), body = EVENTS[s.event][2];
-    const row = (label, ev, why = '') => ev ? `<div><dt>${esc(label)}</dt><dd>${clock(ev.t)}${why ? ` <small>${esc(why)}</small>` : ''}</dd></div>` : '';
-    const ridgeRow = label => s.hz ? (ridge() ? row(label, ridge(), 'from the pin') : `<div><dt>${esc(label)}</dt><dd><small>${s.event.startsWith('sun') ? 'no direct sun at the pin' : 'not in sight from the pin'}</small></dd></div>`) : '';
-    const way = e ? `<div><dt>Toward</dt><dd>${Math.round(body(e.t, lat, lon).az)}° ${dir(body(e.t, lat, lon).az)}</dd></div>` : '';
-    const moonRow = `<div><dt>Moon</dt><dd>${Math.round(p.lit * 100)}% lit <small>${esc(p.name.toLowerCase())}</small></dd></div>`;
-    timesEl.innerHTML = {
-      sunrise: () => row('Blue hour from', at('Civil dawn')) + row('Sunrise', e) + ridgeRow('Over the ridge') + row('Golden hour until', at('Golden hour ends')) + way,
-      sunset: () => row('Golden hour from', at('Golden hour begins')) + ridgeRow('Behind the ridge') + row('Sunset', e) + row('Blue hour until', at('Civil dusk')) + way,
-      moonrise: () => (e ? row('Moonrise', e) : '<div><dt>Moonrise</dt><dd><small>none this day</small></dd></div>') + ridgeRow('Over the ridge') + moonRow + way,
-      moonset: () => (e ? row('Moonset', e) : '<div><dt>Moonset</dt><dd><small>none this day</small></dd></div>') + ridgeRow('Behind the ridge') + moonRow + way,
-    }[s.event]();
+    const p = phase(new Date(+s.from + 12 * 3600e3)), [lon, lat] = s.pin;
+    const row = (label, ev, body, cls = '') => `<div class="${cls}"><dt>${esc(label)}</dt><dd>${ev ? clock(ev.t) : '<small>none</small>'}${ev && body ? ` <small>${dir(body(ev.t, lat, lon).az)} ${Math.round(body(ev.t, lat, lon).az)}°</small>` : ''}</dd></div>`;
+    const ridge = (label, name, first) => (s.hz ? row(label, (first ? at : last)(name), null, 'ridge') : '');
+    timesEl.innerHTML = row('Sunrise', at('Sunrise'), sun, 'rise') + row('Sunset', at('Sunset'), sun, 'set')
+      + row('Moonrise', at('Moonrise'), moon, 'mrise') + row('Moonset', at('Moonset'), moon, 'mset')
+      + row('Golden hour until', at('Golden hour ends')) + row('Golden hour from', at('Golden hour begins'))
+      + row('Blue hour from', at('Civil dawn')) + row('Blue hour until', at('Civil dusk'))
+      + ridge('Sun over the ridge', 'Sun over ridge', true) + ridge('Sun behind the ridge', 'Sun behind ridge', false)
+      + ridge('Moon over the ridge', 'Moon over ridge', true) + ridge('Moon behind the ridge', 'Moon behind ridge', false)
+      + `<div><dt>Moon</dt><dd>${Math.round(p.lit * 100)}% lit <small>${esc(p.name.toLowerCase())}</small></dd></div>`;
   }
 
-  // ---------------------------------------------------------- the graph: sky colour by time of day, the chosen body's height, the skyline that way
+  // ---------------------------------------------------------- the graph: 24 hours around the chosen time, which stays in the middle
+  const SPAN = 24 * 3600e3, SUN = '#f6c445', MOON = '#8fd3ff';
   function drawGraph() {
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio || 1;
-    if (!w || !s.curve) return;
+    if (!w || !s.pin) return;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-    const g = canvas.getContext('2d'), n = s.curve.length - 1, x = i => i / n * w, y = a => h / 2 - a / 90 * (h / 2 - 4);
+    const [lon, lat] = s.pin, t0 = +s.t - SPAN / 2, n = 192, g = canvas.getContext('2d');
+    const x = t => (t - t0) / SPAN * w, top = 4, base = h - 16, y = a => top + (base - top) * (1 - (Math.max(-60, Math.min(60, a)) + 60) / 120);
+    const pts = Array.from({ length: n + 1 }, (_, i) => { const t = t0 + SPAN * i / n, sp = sun(t, lat, lon); return [t, sp.alt, moon(t, lat, lon).alt, sp.az]; });
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const sky = a => a >= 6 ? '#cfe3f5' : a >= RISE ? '#f8d58a' : a >= -4 ? '#f3b17a' : a >= -6 ? '#6f8fd0' : a >= -12 ? '#38508c' : a >= -18 ? '#22325e' : '#141c33';
-    s.curve.forEach(([a], i) => { g.fillStyle = sky(a); g.fillRect(x(i), 0, w / n + 1, h); });
-    if (s.hz) {
-      g.fillStyle = 'rgba(28,34,42,.6)'; g.beginPath(); g.moveTo(0, h);
-      s.curve.forEach((c, i) => g.lineTo(x(i), y(Math.max(c[2], 0)))); g.lineTo(w, h); g.closePath(); g.fill();
+    const sky = a => a >= 6 ? '#bfe3f7' : a >= RISE ? '#f8d58a' : a >= -4 ? '#f08a4b' : a >= -6 ? '#4f73d6' : a >= -12 ? '#2c47a6' : a >= -18 ? '#1d2f78' : '#141c4a';
+    pts.forEach(([t, a]) => { g.fillStyle = sky(a); g.fillRect(x(t), 0, w / n + 1, base); });
+    if (s.hz) {   // the skyline toward the sun
+      g.fillStyle = 'rgba(20,26,34,.45)'; g.beginPath(); g.moveTo(0, base);
+      pts.forEach(([t, , , az]) => g.lineTo(x(t), y(Math.max(skyline(az), 0)))); g.lineTo(w, base); g.closePath(); g.fill();
     }
-    g.strokeStyle = EVENTS[s.event][5]; g.lineWidth = 2.5; g.beginPath();
-    s.curve.forEach((c, i) => (i ? g.lineTo : g.moveTo).call(g, x(i), y(c[1]))); g.stroke();
-    const tx = (s.t - s.from) / (s.to - s.from) * w;
-    g.fillStyle = '#ffffff'; g.fillRect(tx - 1, 0, 2, h);
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(w, y(0)); g.stroke();   // horizon
+    for (const [k, c] of [[2, MOON], [1, SUN]]) {
+      g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4.5; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo : g.moveTo).call(g, x(p[0]), y(p[k]))); g.stroke();
+      g.strokeStyle = c; g.lineWidth = 2.5; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo : g.moveTo).call(g, x(p[0]), y(p[k]))); g.stroke();
+    }
+    g.fillStyle = 'rgba(10,14,22,.82)'; g.fillRect(0, base, w, h - base);   // the hour scale
+    g.fillStyle = '#e8edf5'; g.font = '600 10px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let t = Math.ceil(t0 / 3600e3) * 3600e3; t < t0 + SPAN; t += 3600e3) {   // every 3 hours of Vermont's clock
+      if (+hour24.format(t) % 3) continue;
+      g.fillRect(x(t), base - 3, 1, 3);
+      g.fillText(new Date(t).toLocaleTimeString([], { timeZone: TZ, hour: 'numeric' }).replace(' ', '').toLowerCase(), x(t), base + 8);
+    }
+    const mid = w / 2;
+    g.fillStyle = '#ffffff'; g.fillRect(mid - 1, 0, 2, base);
+    const sNow = sun(s.t, lat, lon).alt, mNow = moon(s.t, lat, lon).alt;
+    for (const [a, c] of [[mNow, MOON], [sNow, SUN]]) { g.fillStyle = c; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(mid, y(a), 6, 0, 7); g.fill(); g.stroke(); }
   }
 
   // ---------------------------------------------------------- the map: the pin's line toward the event, the body now, the best places
@@ -177,26 +189,26 @@ export async function init(ctx) {
   function drawLines() {
     const src = map.getSource('sky');
     if (!src || !s.pin) return;
-    const [lon, lat] = s.pin, c = map.getContainer(), [, , body, , , color] = EVENTS[s.event];   // body, colour: the chosen event's
+    const [lon, lat] = s.pin, c = map.getContainer();
     const metresPerPx = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
     const len = metresPerPx * .3 * Math.min(c.clientWidth, c.clientHeight);
     const features = [];
-    const ray = (az, label, thick, below = false, k = 1, color = EVENTS[s.event][5]) => {
+    const ray = (az, label, thick, below, k, color) => {
       // runs off the screen; the label stays in view. Curved: the great circle that starts at this bearing
       const end = destination(lon, lat, az, len * k), n = s.curve3d ? 64 : 1;
       const line = [s.pin, ...Array.from({ length: n }, (_, i) => destination(lon, lat, az, len * 12 * (i + 1) / n))];
       features.push({ type: 'Feature', properties: { color, thick, below }, geometry: { type: 'LineString', coordinates: line } },
         { type: 'Feature', properties: { color, thick, below, label }, geometry: { type: 'Point', coordinates: end } });
     };
-    const e = main(), r = ridge();
-    // all four on the pin, the chosen one thicker; labels at different lengths so they don't sit on each other
-    Object.entries(EVENTS).forEach(([k, [name, almanac, b, , , col]], i) => {
+    // every rise and set as a thin line; the sun and the moon now as thick ones (faded when below the horizon)
+    Object.values(EVENTS).forEach(([name, almanac, b, , , col], i) => {
       const ev = at(almanac);
-      if (ev) ray(b(ev.t, lat, lon).az, `${name} ${clock(ev.t)}`, k === s.event, false, k === s.event ? .9 : .62 + i * .04, col);
+      if (ev) ray(b(ev.t, lat, lon).az, `${name} ${clock(ev.t)}`, false, false, .62 + i * .05, col);
     });
-    if (r) ray(body(r.t, lat, lon).az, `${EVENTS[s.event][3].split(' ').slice(1).join(' ')} ${clock(r.t)}`, false, false, .68);
-    const now = body(s.t, lat, lon), onTop = e && Math.abs(((now.az - body(e.t, lat, lon).az + 540) % 360) - 180) < 4;   // same way as the event: one label is enough
-    ray(now.az, onTop ? '' : `${clock(s.t)} ${Math.round(now.alt)}°`, false, now.alt < RISE, 1.08);
+    for (const [b, name, col, k] of [[moon, 'Moon', MOON, 1.02], [sun, 'Sun', SUN, 1.12]]) {
+      const now = b(s.t, lat, lon);
+      ray(now.az, `${name} ${Math.round(now.alt)}°`, true, now.alt < RISE, k, col);
+    }
     s.spots.forEach((p, i) => features.push({ type: 'Feature', properties: { color: '#c2185b', spot: true, thick: false, below: false, label: `${i + 1}` }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }));
     src.setData({ type: 'FeatureCollection', features });
   }
@@ -245,12 +257,17 @@ export async function init(ctx) {
   // ---------------------------------------------------------- the chosen time
   function readout() {
     const [lon, lat] = s.pin, sn = sun(s.t, lat, lon), mn = moon(s.t, lat, lon);
-    out.textContent = `${clock(s.t)} · sun ${Math.round(sn.alt)}° ${dir(sn.az)} · moon ${Math.round(mn.alt)}° ${dir(mn.az)}`;
-    range.setAttribute('aria-valuetext', out.textContent);
+    out.innerHTML = `<b>${clock(s.t)}</b> <span>sun ${Math.round(sn.alt)}° ${dir(sn.az)} · moon ${Math.round(mn.alt)}° ${dir(mn.az)}</span>`;
+    canvas.setAttribute('aria-valuetext', out.textContent);
   }
+  let dayMoved = null;
   function setTime(t) {
-    s.t = new Date(Math.min(Math.max(+t, +s.from), +s.to - 60000));
-    range.value = Math.round((s.t - s.from) / 60000);
+    s.t = new Date(+t);
+    const day = isoDay(s.t);
+    if (day !== s.day) {   // dragged past midnight: that day's times, and its places a moment later
+      s.day = day; dateEl.value = day; computeDay();
+      clearTimeout(dayMoved); dayMoved = setTimeout(() => { showView(); findSpots(); }, 500);
+    }
     readout(); drawGraph(); drawLines();
   }
   /** The day, the event or the pin changed: times, lines, shading and the list follow. */
@@ -260,12 +277,9 @@ export async function init(ctx) {
     s.day = day; dateEl.value = day;
     refresh(+midnight(day) + (Number.isFinite(mins) ? mins : 720) * 60000);
   }
-  function setEvent(k) {
-    s.event = k; localStorage.setItem('sky-event', k);
-    tab.querySelectorAll('[data-event]').forEach(b => b.setAttribute('aria-pressed', `${b.dataset.event === k}`));
-    computeDay();
-    const e = main();
-    refresh(e ? e.t : s.t);   // jump to the moment itself
+  function setEvent(k) {   // what the shading and the best places are for
+    s.event = k; localStorage.setItem('sky-event', k); watchEl.value = k;
+    showView(); findSpots();
   }
   function movePin(lngLat) {
     s.pin = [+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)];
@@ -277,20 +291,29 @@ export async function init(ctx) {
     clearInterval(timer); timer = null;
     playBtn.textContent = go ? '❚❚' : '▶';
     playBtn.setAttribute('aria-label', go ? 'Pause' : 'Play the day');
-    if (go) timer = setInterval(() => setTime(+s.t + 60000 * 6 >= +s.to ? s.from : +s.t + 60000 * 6), 60);
+    if (go) timer = setInterval(() => setTime(+s.t + 60000 * 6), 60);
   }
 
-  range.addEventListener('input', () => { play(false); setTime(+s.from + range.value * 60000); });
-  const scrub = e => { const r = canvas.getBoundingClientRect(); play(false); setTime(+s.from + (e.clientX - r.left) / r.width * (s.to - s.from)); };
-  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); scrub(e); });
-  canvas.addEventListener('pointermove', e => canvas.hasPointerCapture(e.pointerId) && scrub(e));
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); play(false); drag = { x: e.clientX, t: +s.t }; });
+  canvas.addEventListener('pointermove', e => { if (drag && canvas.hasPointerCapture(e.pointerId)) setTime(drag.t - (e.clientX - drag.x) / canvas.clientWidth * SPAN); });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+  canvas.addEventListener('keydown', e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (step) { e.preventDefault(); play(false); setTime(+s.t + step * (e.shiftKey ? 3600e3 : 600e3)); }
+  });
+  dock.querySelector('[data-more]').addEventListener('click', e => {   // phones: the times and the best places, in the panel
+    const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+    e.currentTarget.setAttribute('aria-expanded', `${open}`);
+    ctx.setSheet?.(open ? 'half' : 'down');
+  });
   dateEl.addEventListener('change', () => dateEl.value && dateEl.checkValidity() && setDay(dateEl.value));
-  $t('[data-now]').addEventListener('click', () => { play(false); s.day = isoDay(new Date()); dateEl.value = s.day; refresh(new Date()); });
+  dock.querySelector('[data-now]').addEventListener('click', () => { play(false); s.day = isoDay(new Date()); dateEl.value = s.day; refresh(new Date()); });
   playBtn.addEventListener('click', () => play(!timer));
-  tab.addEventListener('click', e => { const k = e.target.closest('[data-event]')?.dataset.event; if (k) setEvent(k); });
+  watchEl.addEventListener('change', () => setEvent(watchEl.value));
   tab.addEventListener('change', e => {
     const k = e.target.dataset?.o;
-    if (!k) return;
+    if (!k || e.target === watchEl) return;
     s[k] = e.target.checked;
     localStorage.setItem({ curve3d: 'sky-curve', trees: 'sky-trees', shade: 'sky-shade' }[k], s[k] ? '1' : '0');
     if (k === 'shade') showView(); else if (k === 'trees') { computeDay(); setTime(s.t); } else drawLines();
@@ -306,10 +329,10 @@ export async function init(ctx) {
   ctx.onMapClick(e => { if (!s.on) return false; movePin(e.lngLat); return true; });
 
   // ---------------------------------------------------------- on while the tab is open
-  const graph = $t('.sky-graph'), dock = Object.assign(document.createElement('div'), { className: 'sky-dock' });
-  function dockGraph(on) {   // on a computer the graph and time slider sit along the bottom of the map; on a phone they stay in the tab
-    if (on && !ctx.PHONE.matches) { dock.append(graph); ctx.setDock(dock); requestAnimationFrame(drawGraph); }
-    else if (dock.contains(graph)) { timesEl.after(graph); ctx.setDock(null); }
+  function dockGraph(on) {   // phones: the panel goes down so the map and the strip have the room; the ⌃ button brings the details up
+    ctx.setDock(on ? dock : null);
+    if (on) { requestAnimationFrame(drawGraph); if (ctx.PHONE.matches) ctx.setSheet?.('down'); }
+    dock.querySelector('[data-more]').setAttribute('aria-expanded', 'false');
   }
   function toggle(on) {
     if (on === s.on) return;
@@ -323,7 +346,8 @@ export async function init(ctx) {
       marker.on('dragend', () => movePin(marker.getLngLat()));
       style();
       s.day = isoDay(new Date()); dateEl.value = s.day;
-      setEvent(s.event);
+      watchEl.value = s.event;
+      refresh(new Date());
       if (!map.getBounds().contains(s.pin)) map.easeTo({ center: s.pin, duration: 600 });
     } else {
       marker?.remove(); marker = null;

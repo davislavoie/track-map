@@ -11,8 +11,7 @@ export const ICONS = {
   close: I('<path d="M6 6l12 12M18 6L6 18"/>'), down: I('<path d="M6 9l6 6 6-6"/>'), left: I('<path d="M15 5l-7 7 7 7"/>'), right: I('<path d="M9 5l7 7-7 7"/>'),
   wide: I('<path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/>'), narrow: I('<path d="M19 10h-5V5M14 10l6-6M5 14h5v5M10 14l-6 6"/>'),
   search: I('<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>'),
-  sports: I('<circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/>'), year: I('<rect x="4" y="5.500" width="16" height="14" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>'),
-  heat: I('<path d="M12 3c1 4 5 5.500 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.500 1.500 2 2 2 .5-3-.500-5 1-8z"/>'), photo: I('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><circle cx="9" cy="10" r="1.600"/><path d="M5 17l5-4 3 2.500 3-3 3.500 3.500"/>'),
+  sports: I('<circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/>'), photo: I('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><circle cx="9" cy="10" r="1.600"/><path d="M5 17l5-4 3 2.500 3-3 3.500 3.500"/>'),
 };
 
 // Order and grouping of the settings card. Layers that aren't listed land in "More".
@@ -35,8 +34,9 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
 
   // ------------------------------------------------ round buttons
   const round = (id, label, icon, cls = '') => `<button id="${id}" class="round ${cls}" type="button" title="${label}" aria-label="${label}">${icon}</button>`;
-  $('map-top').innerHTML = `<div class="round-pair">${round('zoom-in', 'Zoom in', ICONS.plus)}${round('zoom-out', 'Zoom out', ICONS.minus)}</div>${round('locate', 'Where am I', ICONS.locate)}${round('compass', 'North up', ICONS.compass)}`;
-  $('map-bottom').innerHTML = `${round('layers-btn', 'Map settings', ICONS.layers)}${round('terrain', '3D view', '3D', 'word')}`;
+  // One column down the right edge: zoom (desktop only), layers, 3D, locate, compass; then My routes (addPill side 'float').
+  // Create route sits alone at the bottom right (side 'corner', #map-bottom).
+  $('map-top').innerHTML = `<div class="round-pair">${round('zoom-in', 'Zoom in', ICONS.plus)}${round('zoom-out', 'Zoom out', ICONS.minus)}</div>${round('layers-btn', 'Map settings', ICONS.layers)}${round('terrain', '3D view', '3D', 'word')}${round('locate', 'Where am I', ICONS.locate)}${round('compass', 'North up', ICONS.compass)}`;
   $('zoom-in').onclick = () => map.zoomIn(); $('zoom-out').onclick = () => map.zoomOut();
   $('locate').onclick = locate;
   $('compass').onclick = () => map.easeTo({ bearing: 0, ...(state.terrain ? {} : { pitch: 0 }), duration: 500 });
@@ -73,11 +73,13 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   // ------------------------------------------------ pills
   let menu = null;   // the open drop-down: {pill, el}
   function closeMenu() { if (!menu) return; menu.el.hidden = true; menu.pill.setAttribute('aria-expanded', 'false'); menu = null; }
+  // side: 'float' is a round icon button in the right column, 'corner' a round one at the bottom right, anything else a pill in the top bar.
   function addPill({ id, label, icon = '', primary = false, side = 'left', onClick, menu: el }) {
+    const round = side === 'float' || side === 'corner';
     const b = document.createElement('button');
-    b.type = 'button'; b.id = `pill-${id}`; b.className = `pill-btn ${primary ? 'primary' : ''}`;
+    b.type = 'button'; b.id = `pill-${id}`; b.className = `${round ? 'round' : 'pill-btn'} ${primary ? 'primary' : ''}`;
     b.set = (text, on = false, clear = null) => {
-      b.innerHTML = `${icon}<span>${esc(text)}</span>${clear ? `<i class="x" role="button" aria-label="Clear">${ICONS.close}</i>` : el ? ICONS.down : ''}`;
+      b.innerHTML = round ? icon : `${icon}<span>${esc(text)}</span>${clear ? `<i class="x" role="button" aria-label="Clear">${ICONS.close}</i>` : el ? ICONS.down : ''}`;
       b.classList.toggle('on', on); b.clear = clear;
       b.title = text; b.setAttribute('aria-label', text);   // the phone shows only the icon
     };
@@ -94,7 +96,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       el.style.left = `${Math.max(10, Math.min(r.left, innerWidth - el.offsetWidth - 10))}px`;
       b.setAttribute('aria-expanded', 'true'); menu = { pill: b, el };
     });
-    $(side === 'right' ? 'pills-right' : 'pills').append(b);
+    $(side === 'float' ? 'map-top' : side === 'corner' ? 'map-bottom' : 'pills').append(b);
     return b;
   }
   document.addEventListener('pointerdown', e => { if (menu && !menu.el.contains(e.target) && !menu.pill.contains(e.target)) closeMenu(); });
