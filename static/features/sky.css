@@ -13,9 +13,9 @@
 .sky-key-times dt { color: var(--text-2); font-size: 12px; }
 .sky-key-times dd { margin: 0; font-size: 15px; font-weight: 600; }
 .sky-key-times small { color: var(--text-2); font-weight: 400; font-size: 12px; }
-.sky-tab canvas { display: block; width: 100%; height: 54px; border-radius: 8px; cursor: ew-resize; touch-action: none; }
-.sky-tab input[type="range"] { width: 100%; margin: 4px 0 2px; accent-color: var(--accent); }
-.sky-tab output { display: block; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sky-graph canvas { display: block; width: 100%; height: 54px; border-radius: 8px; cursor: ew-resize; touch-action: none; }
+.sky-graph input[type="range"] { width: 100%; margin: 4px 0 2px; accent-color: var(--accent); }
+.sky-graph output { display: block; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .sky-spots { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sky-spots button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); padding: 8px 10px; border-radius: 12px; font-variant-numeric: tabular-nums; }
 .sky-spots button:hover { background: var(--hover); }
@@ -31,3 +31,5 @@
 .sky-key b { color: var(--text-2); font-weight: 600; }
 .sky-key span { display: inline-flex; align-items: center; gap: 5px; }
 .sky-key i { width: 12px; height: 12px; border-radius: 3px; }
+.sky-dock { padding: 8px 14px 10px; }
+.sky-dock canvas { height: 64px; }

@@ -104,6 +104,29 @@ export async function init(ctx) {
   };
   ctx.onStyle(() => { for (const id of Object.keys(DRAW)) if (on.has(id)) DRAW[id](); }); // fixed order: areas, then lines, then points
 
+  // Ski runs on the Winter map by themselves, like a ski map: colour by difficulty, names only once you zoom in.
+  // The "Mapped ski lines" layer, when on, replaces them with every kind of line.
+  const DIFF = ['match', ['get', 'difficulty'], ['novice', 'easy'], '#2f9e4f', 'intermediate', '#2563d8', ['advanced', 'expert', 'freeride', 'extreme'], '#15171a', '#2563d8'];
+  const zz = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
+  const runs = ['all', ['==', ['get', 'layer'], 'piste'], ['in', ['get', 'k'], ['literal', ['downhill', 'glade']]], ['==', ['geometry-type'], 'LineString']];
+  function winterSki() {
+    const want = ctx.state.base === 'winter' && !on.has('land-ski');
+    if (want === !!map.getSource('winter-ski')) return;
+    if (!want) return drop('winter-ski');
+    vector('winter-ski', 'ski', OSM, [
+      { type: 'line', minzoom: 11, layout: round, filter: runs, paint: { 'line-color': 'rgba(255,255,255,.9)', 'line-opacity': zz(11, 0, 12, 1), 'line-width': zz(11, 1.4, 16, 4.6) } },
+      { type: 'line', minzoom: 11, layout: round, filter: ['all', runs, ['==', ['get', 'k'], 'downhill']], paint: { 'line-color': DIFF, 'line-opacity': zz(11, 0, 12, 1), 'line-width': zz(11, .6, 16, 2.6) } },
+      { type: 'line', minzoom: 12, filter: ['all', runs, ['==', ['get', 'k'], 'glade']], paint: { 'line-color': DIFF, 'line-width': zz(12, .8, 16, 2.4), 'line-dasharray': [2, 1.2] } },
+      { type: 'line', minzoom: 12.5, layout: round, filter: ['all', ['==', ['get', 'k'], 'nordic'], ['==', ['geometry-type'], 'LineString']], paint: { 'line-color': '#3f8f55', 'line-opacity': .85, 'line-width': zz(12.5, .5, 16, 1.6) } },
+      { type: 'line', minzoom: 11, filter: is('lift'), paint: { 'line-color': '#1d2a6e', 'line-width': zz(11, .8, 16, 2.4) } },
+      { type: 'symbol', minzoom: 14, filter: ['all', runs, ['has', 'name']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': zz(14, 10, 17, 12.5), 'symbol-spacing': 260, 'text-padding': 3 },
+        paint: { 'text-color': DIFF, 'text-halo-color': 'rgba(255,255,255,.95)', 'text-halo-width': 1.6 } },
+      { type: 'symbol', minzoom: 14.5, filter: ['all', is('lift'), ['has', 'name']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'symbol-spacing': 300 },
+        paint: { 'text-color': '#1d2a6e', 'text-halo-color': 'rgba(255,255,255,.95)', 'text-halo-width': 1.6 } },
+    ]);
+  }
+  ctx.onStyle(winterSki);
+
   // ------------------------------------------------ switches
   function fader(id) {
     const el = document.createElement('div');
@@ -118,8 +141,8 @@ export async function init(ctx) {
   }
   const add = (id, o) => ctx.addLayerToggle({
     id, group: 'Land and forest', ...o,
-    show: () => { on.add(id); if (!ctx.showSource(id, true)) DRAW[id](); }, // hidden earlier: its tiles are still cached
-    hide: () => { on.delete(id); ctx.showSource(id, false); popup?.remove(); },
+    show: () => { on.add(id); if (!ctx.showSource(id, true)) DRAW[id](); winterSki(); }, // hidden earlier: its tiles are still cached
+    hide: () => { on.delete(id); ctx.showSource(id, false); popup?.remove(); winterSki(); },
   });
   if (have.has('openness')) add('land-open', {
     label: 'Open trees', desc: 'Room between the trees with no leaves on. Purple = likely skiable', exclusive: 'land-forest', controls: fader('land-open'),

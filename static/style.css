@@ -226,6 +226,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 .legend > div + div { margin-top: 8px; }
 .legend b { display: block; margin-bottom: 3px; }
+.legend-chip { display: none; }
 
 /* ---------- the frame around the map (ui.js) ---------- */
 body.panel-wide { --panel-now: max(400px, 64vw); }
@@ -332,8 +333,9 @@ body.panel-hidden #mini-search { display: inline-flex; }
     transition: height .25s cubic-bezier(.2, .8, .2, 1);
   }
   #panel.dragging { transition: none; }
-  :root:has(#panel.sheet-down) { --sheet-h: calc(28px + env(safe-area-inset-bottom)); }
+  :root:has(#panel.sheet-down) { --sheet-h: calc(76px + env(safe-area-inset-bottom)); }   /* grab bar + search row */
   #panel.sheet-down { overflow: hidden; }
+  #panel.sheet-down > section, #panel.sheet-down #tabs { display: none; }
   #panel-top { touch-action: pan-x; }   /* vertical swipes move the sheet; the tabs still scroll sideways */
   :root:has(#panel.sheet-peek) { --sheet-h: 34vh; }
   :root:has(#panel.sheet-half) { --sheet-h: 55vh; }
@@ -365,7 +367,8 @@ button:active { transform: scale(.98); }
   .searchbar input { font-size: 16px; }   /* smaller makes iPhones zoom in */
   #topbar { left: 0; right: 0; top: max(10px, env(safe-area-inset-top)); gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 0 10px 10px; pointer-events: auto; }
   #pills-right { margin-left: 0; order: -1; }
-  .pill-btn { height: 42px; padding: 0 13px 0 11px; font-size: 14px; }
+  .pill-btn { width: 42px; height: 42px; padding: 0; justify-content: center; font-size: 14px; }
+  .pill-btn > span, .pill-btn > svg:not(:first-child), .pill-btn .x { display: none; }   /* icon only; .on keeps its colour */
   .round-stack { left: auto; right: 10px; gap: 8px; }
   #map-top { top: calc(64px + env(safe-area-inset-top)); }
   #map-top .round-pair, #compass { display: none; }
@@ -375,8 +378,20 @@ button:active { transform: scale(.98); }
   .tiles { grid-template-columns: repeat(5, 1fr); gap: 12px 4px; }
   .tile img { width: 56px; height: 56px; }
   #dock { left: 10px; right: 10px; bottom: calc(var(--sheet-h, 34vh) + 10px); }
+  #map { position: absolute; }   /* a fixed #map is a stacking context that keeps map cards under the sheet */
+  .legend-chip { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; color: var(--text); }
+  .legend { background: none; box-shadow: none; padding: 0; }
+  .legend:not(.open) > div { display: none; }
+  .legend.open { background: var(--surface); box-shadow: var(--shadow); padding: 8px 10px 10px; border-radius: 14px; }
+  .legend.open .legend-chip { margin-bottom: 8px; box-shadow: none; background: var(--surface-2); }
+  /* map cards: a bottom card of their own, over the sheet. The route menu and the hover tip keep their place. */
+  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); width: auto; max-width: none !important; transform: none !important; z-index: 3; }
+  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-content { flex: 1; min-width: 0; max-height: 55dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; padding: 14px 16px; font-size: 14px; }
+  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-close-button { width: 44px; height: 44px; font-size: 26px; line-height: 44px; }
 }
 
 /* a card on the map wins over the legend (phones have no room for both) */
 @media (max-width: 720px) { body:has(.maplibregl-popup) .legend { display: none; } .legend { top: calc(118px + env(safe-area-inset-top)); } }
 .mid-pan, .mid-pan canvas { cursor: grabbing !important; }
+.photo-year { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.photo-year select { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 8px; color: var(--text); }

@@ -30,6 +30,7 @@ const state = {
   acts: [], byId: new Map(), tracks: null,
   cats: new Set(CATS.map(c => c.key)), year: '', q: '',
   units: localStorage.getItem('units') || 'imperial',
+  photo: localStorage.getItem('winter-photo') ?? '2023',   // Vermont's leaf-off photos on the Winter map: a year, or '' for none
   base: BASES.includes(localStorage.getItem('base-map')) ? localStorage.getItem('base-map') : [10, 11, 0, 1, 2, 3].includes(new Date().getMonth()) ? 'winter' : 'topo',
   names: localStorage.getItem('map-names') !== '0', roads: localStorage.getItem('map-roads') !== '0', contours: localStorage.getItem('map-contours') !== '0',
   terrain: localStorage.getItem('terrain') === '1',
@@ -84,7 +85,7 @@ const fmt = {
 
 // ------------------------------------------------------------ map
 setupBases(maplibregl);
-const currentStyle = () => baseStyle(state.base, { feet: imperial(), dark: DARK.matches, names: state.names, roads: state.roads, contours: state.contours });
+const currentStyle = () => baseStyle(state.base, { feet: imperial(), dark: DARK.matches, names: state.names, roads: state.roads, contours: state.contours, photo: state.photo });
 const map = new maplibregl.Map({
   container: 'map',
   style: currentStyle(),
@@ -210,22 +211,19 @@ function skyFor() {
       ? { 'sky-color': '#5f9bd8', 'horizon-color': '#f3d9c4', 'fog-color': '#e9eef4', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.55, 'atmosphere-blend': 0.8 }   // cold morning, low sun
       : { 'sky-color': '#7fb4e6', 'horizon-color': '#e7eef5', 'fog-color': '#eef2f6', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.3, 'atmosphere-blend': 0.7 };
 }
-function setInteraction3D(on) {
-  // Mouse: orbit.js (right-drag or ctrl-drag turns and tilts around the point under the mouse, and goes 3D on a flat map).
-  // Touch: two-finger tilt and turn only in 3D, so pinching a flat map never twists it by accident.
-  on ? map.touchPitch.enable() : map.touchPitch.disable();
-  on ? map.touchZoomRotate.enableRotation() : map.touchZoomRotate.disableRotation();
+/** Straight into 3D, no camera swing: the gesture itself does the tilting. Mouse (orbit.js) and touch both come here. */
+function go3D() {
+  state.terrain = true;
+  localStorage.setItem('terrain', '1');
+  applyTerrain(false);
+  if (state.detail) renderFlyButton();
 }
-createOrbit({
-  map, MercatorCoordinate: maplibregl.MercatorCoordinate,
-  busy: () => !!flight,
-  before3D() {                       // straight into 3D, no camera swing: the drag itself does the tilting
-    state.terrain = true;
-    localStorage.setItem('terrain', '1');
-    applyTerrain(false);
-    if (state.detail) renderFlyButton();
-  },
-});
+// Touch: two-finger twist turns and two-finger swipe tilts, flat or 3D. A tilt on a flat map goes 3D.
+map.touchPitch.enable(); map.touchZoomRotate.enableRotation();
+let twoFingers = false;
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => { twoFingers = e.touches.length > 1; }, { passive: true });
+map.on('pitch', () => { if (twoFingers && !state.terrain && map.getPitch() > 5) go3D(); });
+createOrbit({ map, MercatorCoordinate: maplibregl.MercatorCoordinate, busy: () => !!flight, before3D: go3D });   // mouse: right-drag or ctrl-drag turns and tilts around the point under the mouse
 
 // Middle button drags the map, like the left one (MapLibre only pans with the left button). Short glide on release.
 {
@@ -257,7 +255,6 @@ createOrbit({
 function applyTerrain(animate = true) {
   if (!map.getSource('dem')) return;
   ui?.show3D();
-  setInteraction3D(state.terrain);
   if (state.terrain) {
     map.setTerrain({ source: 'dem', exaggeration: exaggeration(map.getZoom()) });
     try { map.setSky(skyFor()); } catch { /* older styles */ }
@@ -274,7 +271,6 @@ function toggle3D() {
   applyTerrain(true);
   if (state.detail) renderFlyButton();
 }
-setInteraction3D(state.terrain);
 
 // Fly-through: camera follows the selected track in 3D.
 // Fly-through: flight.js plans a smooth camera path, fetches the tiles ahead and draws the player.
@@ -427,7 +423,7 @@ $('list').addEventListener('mouseover', e => {
 $('list').addEventListener('mouseleave', () => setHover(null, false));
 
 // ------------------------------------------------------------ hover + click on the map
-const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, maxWidth: '260px' });
+const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, maxWidth: '260px', className: 'track-tip' });
 
 function setHover(id, fromMap) {
   const fid = id == null ? null : state.fidOf.get(id);
@@ -942,8 +938,8 @@ addEventListener('resize', () => {
 });
 
 // ------------------------------------------------------------ phone bottom sheet
-// down: only the grab bar shows, so the whole map is free. Drag the bar or the search row; a tap on the bar steps up.
-const SHEETS = ['down', 'peek', 'half', 'full'], DOWN = 28;
+// down: the grab bar and the search row show, so the whole map is free. Drag the bar or the search row; a tap on the bar steps up.
+const SHEETS = ['down', 'peek', 'half', 'full'], DOWN = 76;   // = the --sheet-h of sheet-down in style.css
 const sheetPx = s => ({ down: DOWN, peek: 0.34 * innerHeight, half: 0.55 * innerHeight, full: innerHeight - 64 })[s];
 function setSheet(s) {
   const p = $('panel');
@@ -1047,6 +1043,8 @@ $('tabs').addEventListener('click', e => {
 
 const layers = []; // {id, group, label, desc, legend, show(), hide(), controls, on}
 const savedLayers = new Set(JSON.parse(localStorage.getItem('layers') || '[]'));
+if (savedLayers.delete('shelters')) savedLayers.add('pois');   // Places took over shelters, resorts and parking
+savedLayers.delete('resorts'); savedLayers.delete('land-parking');
 function setLayer(id, on) {
   const l = layers.find(x => x.id === id);
   if (!l || l.on === on) return;

@@ -7,12 +7,15 @@ const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 const FONT = ['Noto Sans Regular'], BOLD = ['Noto Sans Bold'], ITALIC = ['Noto Sans Italic'];
 
 export const BASES = ['winter', 'satellite', 'topo'];
+// Vermont's leaf-off orthophotos (VCGI, flown in spring), by year: [label, deepest zoom with its own pixels]
+const VCGI = 'https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services';
+export const PHOTOS = { 2024: ['2024, 30 cm', 19], 2023: ['2023, 15 cm', 20], 2022: ['2022, 30 cm', 19] };
 const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
-  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#8a3f12', trailEdge: 'rgba(255,255,255,.55)', contour: '#c2560f', lines: .9, contourEdge: 'rgba(255,255,255,.6)', water: '#1d4f7c' },
-  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#ffffff', trailEdge: 'rgba(0,0,0,.45)', contour: '#ffffff', lines: .9, contourEdge: 'rgba(0,0,0,.45)', water: '#d6e9f8' },
-  topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#8a5a34', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .75, water: '#4f7c9d' },
-  dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#c79a72', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .35, water: '#8fb4d0' },
+  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#c2560f', lines: .9, contourEdge: 'rgba(255,255,255,.6)', water: '#1d4f7c' },
+  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .9, contourEdge: 'rgba(0,0,0,.45)', water: '#d6e9f8' },
+  topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#7b7f86', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .75, water: '#4f7c9d' },
+  dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#a9adb4', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .35, water: '#8fb4d0' },
 };
 
 let dem = null;
@@ -58,10 +61,10 @@ function names(c, feet) {
     ...road('minor', cls('minor', 'service', 'track'), 12.5, [12.5, .6, 15, 2.2, 18, 8]),
     ...road('major', cls('secondary', 'tertiary'), 9, [9, .6, 12, 1.6, 15, 4, 18, 12]),
     ...road('main', cls('motorway', 'trunk', 'primary'), 6, [6, .7, 10, 1.8, 14, 4.5, 18, 15]),
-    { id: 'n-trail-edge', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 12.5, filter: cls('path'), paint: { 'line-color': c.trailEdge, 'line-width': z(12.5, 1.6, 16, 3.4) } },
-    { id: 'n-trail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 12.5, filter: cls('path'), paint: { 'line-color': c.trail, 'line-width': z(12.5, .8, 16, 1.8), 'line-dasharray': [3, 1.6] } },
+    { id: 'n-trail-edge', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11.5, filter: cls('path'), paint: { 'line-color': c.trailEdge, 'line-opacity': z(11.5, 0, 12.5, 1), 'line-width': z(11.5, 1.4, 16, 3.2) } },
+    { id: 'n-trail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11.5, filter: cls('path'), paint: { 'line-color': c.trail, 'line-opacity': z(11.5, 0, 12.5, .9), 'line-width': z(11.5, .6, 16, 1.6), 'line-dasharray': [3, 1.6] } },
     { id: 'n-border', type: 'line', source: 'osm', 'source-layer': 'boundary', filter: ['<=', ['coalesce', ['get', 'admin_level'], 99], 4], paint: { 'line-color': c.text, 'line-opacity': .35, 'line-width': 1, 'line-dasharray': [4, 3] } },
-    label('trail-name', 'transportation_name', cls('path'), { minzoom: 13.5, size: 11, color: c.trail, font: ITALIC, layout: { 'symbol-placement': 'line', 'symbol-spacing': 280 } }),
+    label('trail-name', 'transportation_name', cls('path'), { minzoom: 12.5, size: z(12.5, 10, 16, 12), color: c.trail, font: ITALIC, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-padding': 4 } }),
     label('road-name', 'transportation_name', ['!', cls('path')], { minzoom: 13, size: 11, layout: { 'symbol-placement': 'line', 'symbol-spacing': 350 } }),
     label('water', 'water_name', null, { minzoom: 9, size: z(9, 11, 14, 13), color: c.water, font: ITALIC }),
     label('stream', 'waterway', ['has', 'name'], { minzoom: 13.5, size: 11, color: c.water, font: ITALIC, layout: { 'symbol-placement': 'line' } }),
@@ -75,7 +78,7 @@ function names(c, feet) {
   ];
 }
 
-/** A complete MapLibre style. o: {feet, dark, names, roads, contours}. */
+/** A complete MapLibre style. o: {feet, dark, names, roads, contours, photo: a PHOTOS year on the Winter map, or nothing}. */
 export function style(base, o) {
   const c = LOOK[base === 'topo' && o.dark ? 'dark' : base], d = o.dark;
   const thresholds = o.feet ? { 11: [200, 1000], 13: [100, 500], 14: [40, 200], 16: [20, 100] } : { 11: [50, 250], 13: [20, 100], 15: [10, 50] };
@@ -96,6 +99,11 @@ export function style(base, o) {
     s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
       { id: 'beyond', type: 'raster', source: 'beyond', paint: { 'raster-saturation': -.9, 'raster-brightness-min': .35, 'raster-contrast': -.1 } },
       { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150 } });
+    if (PHOTOS[o.photo]) {   // Vermont's spring photos, leaves off: single trees show. Black and white, so they read like snow
+      s.sources.photo = { type: 'raster', tiles: [`${VCGI}/IMG_VCGI_CLR${o.photo}_WM_CACHE/ImageServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: 11, maxzoom: PHOTOS[o.photo][1],
+        bounds: [-73.44, 42.72, -71.46, 45.02], attribution: `Leaf-off photos ${o.photo}: VCGI` };
+      s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .18, 'raster-brightness-min': .04, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
+    }
   } else if (base === 'satellite') {
     s.sources.base = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' };
     s.layers.push({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': -.28, 'raster-brightness-max': .9 } });   // calmer, so tracks stand out
@@ -112,6 +120,11 @@ export function style(base, o) {
       fill('b-water', 'water', null, d ? '#1b2a38' : '#bcd3e3'),
       { id: 'b-stream', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': d ? '#2b4459' : '#9fc0d6', 'line-width': z(11, .6, 16, 2) } },
       { ...fill('b-building', 'building', null, d ? '#3a3c42' : '#d8dde1'), minzoom: 14 });
+  }
+  if (c.shade) {   // soft relief shading over the pictures: in 2D the ridges stand up out of the map
+    s.sources.relief = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14, tiles: [DEM], attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' };
+    s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': z(8, c.shade + .15, 13, c.shade), 'hillshade-shadow-color': 'rgba(0,0,0,.55)',
+      'hillshade-highlight-color': 'rgba(255,255,255,.35)', 'hillshade-accent-color': 'rgba(0,0,0,.25)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
   }
   const hide = on => l => (on ? l : { ...l, layout: { ...l.layout, visibility: 'none' } });
   const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(l => hide(l.id.startsWith('r-') || l.id === 'n-road-name' ? o.roads : o.names)(l))];

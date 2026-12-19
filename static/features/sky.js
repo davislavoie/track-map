@@ -58,9 +58,9 @@ export async function init(ctx) {
     <div class="sky-row"><input type="date" aria-label="Date" min="1900-01-01" max="2100-12-31"><button type="button" data-now>Today</button>
       <button type="button" data-play aria-label="Play the day">▶</button></div>
     <dl class="sky-key-times"></dl>
-    <canvas aria-hidden="true"></canvas>
-    <input type="range" min="0" max="1439" step="1" aria-label="Time of day">
-    <output aria-live="polite"></output>
+    <div class="sky-graph"><canvas aria-hidden="true"></canvas>
+      <input type="range" min="0" max="1439" step="1" aria-label="Time of day">
+      <output aria-live="polite"></output></div>
     <h3>Best places to watch it</h3>
     <ol class="sky-spots"></ol>
     <details class="sky-opts"><summary>Options</summary>
@@ -177,11 +177,11 @@ export async function init(ctx) {
   function drawLines() {
     const src = map.getSource('sky');
     if (!src || !s.pin) return;
-    const [lon, lat] = s.pin, c = map.getContainer(), [, , body, , , color] = EVENTS[s.event];
+    const [lon, lat] = s.pin, c = map.getContainer(), [, , body, , , color] = EVENTS[s.event];   // body, colour: the chosen event's
     const metresPerPx = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
     const len = metresPerPx * .3 * Math.min(c.clientWidth, c.clientHeight);
     const features = [];
-    const ray = (az, label, thick, below = false, k = 1) => {
+    const ray = (az, label, thick, below = false, k = 1, color = EVENTS[s.event][5]) => {
       // runs off the screen; the label stays in view. Curved: the great circle that starts at this bearing
       const end = destination(lon, lat, az, len * k), n = s.curve3d ? 64 : 1;
       const line = [s.pin, ...Array.from({ length: n }, (_, i) => destination(lon, lat, az, len * 12 * (i + 1) / n))];
@@ -189,7 +189,11 @@ export async function init(ctx) {
         { type: 'Feature', properties: { color, thick, below, label }, geometry: { type: 'Point', coordinates: end } });
     };
     const e = main(), r = ridge();
-    if (e) ray(body(e.t, lat, lon).az, `${EVENTS[s.event][0]} ${clock(e.t)}`, true, false, .9);
+    // all four on the pin, the chosen one thicker; labels at different lengths so they don't sit on each other
+    Object.entries(EVENTS).forEach(([k, [name, almanac, b, , , col]], i) => {
+      const ev = at(almanac);
+      if (ev) ray(b(ev.t, lat, lon).az, `${name} ${clock(ev.t)}`, k === s.event, false, k === s.event ? .9 : .62 + i * .04, col);
+    });
     if (r) ray(body(r.t, lat, lon).az, `${EVENTS[s.event][3].split(' ').slice(1).join(' ')} ${clock(r.t)}`, false, false, .68);
     const now = body(s.t, lat, lon), onTop = e && Math.abs(((now.az - body(e.t, lat, lon).az + 540) % 360) - 180) < 4;   // same way as the event: one label is enough
     ray(now.az, onTop ? '' : `${clock(s.t)} ${Math.round(now.alt)}°`, false, now.alt < RISE, 1.08);
@@ -302,9 +306,15 @@ export async function init(ctx) {
   ctx.onMapClick(e => { if (!s.on) return false; movePin(e.lngLat); return true; });
 
   // ---------------------------------------------------------- on while the tab is open
+  const graph = $t('.sky-graph'), dock = Object.assign(document.createElement('div'), { className: 'sky-dock' });
+  function dockGraph(on) {   // on a computer the graph and time slider sit along the bottom of the map; on a phone they stay in the tab
+    if (on && !ctx.PHONE.matches) { dock.append(graph); ctx.setDock(dock); requestAnimationFrame(drawGraph); }
+    else if (dock.contains(graph)) { timesEl.after(graph); ctx.setDock(null); }
+  }
   function toggle(on) {
     if (on === s.on) return;
     s.on = on;
+    dockGraph(on);
     pill?.set('Sun & Moon', on);
     play(false);
     if (on) {

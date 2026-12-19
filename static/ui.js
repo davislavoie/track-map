@@ -1,5 +1,6 @@
 // The frame around the map: round buttons beside the panel, pills along the top, the Map settings card, and the panel's three
 // sizes. It knows nothing about single features; they come in through layers, pills, toolbar and dock (see ctx in app.js).
+import { PHOTOS } from './basemaps.js';
 
 const I = (d, o = '') => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${o}>${d}</svg>`;
 export const ICONS = {
@@ -17,14 +18,15 @@ export const ICONS = {
 // Order and grouping of the settings card. Layers that aren't listed land in "More".
 const SECTIONS = [
   ['Your activities', ['my-tracks', 'heatmap', 'photos', 'planned-routes']],
-  ['Find your line', ['powder', 'tree-gaps', 'land-open', 'osm-traces', 'zones', 'land-ski', 'resorts']],
+  ['Find your line', ['powder', 'tree-gaps', 'land-open', 'osm-traces', 'zones', 'land-ski']],
   ['Snow and weather', ['snow-depth', 'snow-fall', 'snow-wind', 'snow-radar', 'snow-stations']],
   ['Terrain', ['terrain-slope', 'terrain-aspect', 'terrain-shade', 'terrain-hours']],
-  ['On the ground', ['shelters', 'land-access', 'land-parking', 'land-trails', 'land-forest', 'land-notices', 'land-cliffs']],
+  ['On the ground', ['pois', 'land-access', 'land-trails', 'land-forest', 'land-notices', 'land-cliffs']],
 ];
+const HIDDEN = ['resorts', 'land-parking'];   // inside Places now; the parking layer is still switched on by the spot finder
 const SHORT = { 'my-tracks': 'My tracks', heatmap: 'Heatmap', photos: 'Photos', 'planned-routes': 'My routes', 'tree-gaps': 'Tree gaps', 'osm-traces': 'GPS traces', 'land-open': 'Open trees', 'land-ski': 'Ski lines', resorts: 'Resorts', zones: 'Ski zones', powder: 'Powder',
   'snow-depth': 'Depth', 'snow-fall': 'Snowfall', 'snow-wind': 'Wind', 'snow-radar': 'Radar', 'snow-stations': 'Stations', 'terrain-slope': 'Slope', 'terrain-aspect': 'Aspect', 'terrain-shade': 'Shadows', 'terrain-hours': 'Sun hours',
-  'land-access': 'Public land', 'land-parking': 'Parking', 'land-trails': 'Trails', 'land-forest': 'Forest', 'land-notices': 'Rules', 'land-cliffs': 'Cliffs', shelters: 'Shelters' };
+  'land-access': 'Public land', 'land-parking': 'Parking', 'land-trails': 'Trails', 'land-forest': 'Forest', 'land-notices': 'Rules', 'land-cliffs': 'Cliffs', pois: 'Places' };
 const DETAILS = ['map-names', 'map-roads', 'map-contours'];
 const BASE_NAMES = [['winter', 'Winter'], ['satellite', 'Satellite'], ['topo', 'Topo']];
 
@@ -77,6 +79,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     b.set = (text, on = false, clear = null) => {
       b.innerHTML = `${icon}<span>${esc(text)}</span>${clear ? `<i class="x" role="button" aria-label="Clear">${ICONS.close}</i>` : el ? ICONS.down : ''}`;
       b.classList.toggle('on', on); b.clear = clear;
+      b.title = text; b.setAttribute('aria-label', text);   // the phone shows only the icon
     };
     b.set(label);
     if (el) { el.classList.add('pill-menu'); el.hidden = true; body.append(el); b.setAttribute('aria-expanded', 'false'); }
@@ -105,7 +108,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   // ------------------------------------------------ map settings
   const tile = (id, name, on, kind) => `<button type="button" class="tile ${on ? 'on' : ''}" data-${kind}="${id}" aria-pressed="${on}"><img src="tiles/${id}.jpg" alt="" width="64" height="64" loading="lazy"><span>${esc(name)}</span></button>`;
   function renderSettings() {
-    const known = new Set([...SECTIONS.flatMap(s => s[1]), ...DETAILS]), by = new Map(layers.map(l => [l.id, l]));
+    const known = new Set([...SECTIONS.flatMap(s => s[1]), ...DETAILS, ...HIDDEN]), by = new Map(layers.map(l => [l.id, l]));
     const rest = layers.filter(l => !known.has(l.id)).map(l => l.id), box = $('layers');
     const block = ([title, ids]) => {
       const have = ids.map(i => by.get(i)).filter(Boolean);
@@ -115,18 +118,25 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
         ${on.map(l => `<div class="layer-more"><b>${esc(l.label)}</b>${l.desc ? `<p>${esc(l.desc)}</p>` : ''}<div data-controls="${l.id}"></div>${l.legend ? `<div class="layer-legend">${typeof l.legend === 'function' ? l.legend() : l.legend}</div>` : ''}</div>`).join('')}</section>`;
     };
     const at = box.scrollTop;
-    box.innerHTML = `<section><h3>Map type</h3><div class="tiles">${BASE_NAMES.map(([k, n]) => tile(k, n, state.base === k, 'base')).join('')}</div></section>
+    const photo = state.base !== 'winter' ? '' : `<label class="photo-year">Winter photos <select data-photo>${[['', 'Snow model only'], ...Object.entries(PHOTOS).map(([y, [t]]) => [y, `Leaf-off ${t}`])]
+      .map(([v, t]) => `<option value="${v}" ${String(state.photo || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+    box.innerHTML = `<section><h3>Map type</h3><div class="tiles">${BASE_NAMES.map(([k, n]) => tile(k, n, state.base === k, 'base')).join('')}</div>${photo}</section>
       ${SECTIONS.map(block).join('')}${block(['More', rest])}
       <section><h3>Details</h3>${DETAILS.map(i => by.get(i)).filter(Boolean).map(l => `<label class="switch"><span>${esc(l.label)}</span><input type="checkbox" role="switch" data-detail="${l.id}" ${l.on ? 'checked' : ''}></label>`).join('')}</section>`;
     for (const l of layers) if (l.on && l.controls) box.querySelector(`[data-controls="${l.id}"]`)?.append(l.controls);
     box.scrollTop = at;
     const shown = layers.filter(l => l.on && l.legend);
     $('legend').hidden = !shown.length || !$('settings').hidden;
-    $('legend').innerHTML = shown.map(l => `<div><b>${esc(l.label)}</b>${typeof l.legend === 'function' ? l.legend() : l.legend}</div>`).join('');
+    const lg = $('legend'), open = lg.classList.contains('open');
+    lg.innerHTML = `<button type="button" class="legend-chip" aria-expanded="${open}">Legend</button>` + shown.map(l => `<div><b>${esc(l.label)}</b>${typeof l.legend === 'function' ? l.legend() : l.legend}</div>`).join('');
     const n = layers.filter(l => l.on && !DETAILS.includes(l.id) && l.id !== 'photos').length;
     $('layers-btn').dataset.n = n || '';
     $('layers-btn').classList.toggle('on', !$('settings').hidden);
   }
+  $('legend').addEventListener('click', e => {   // phones: the legend folds to a chip
+    const c = e.target.closest('.legend-chip');
+    if (c) c.setAttribute('aria-expanded', $('legend').classList.toggle('open'));
+  });
   function openSettings(open) { $('settings').hidden = !open; renderSettings(); }
   $('settings-close').innerHTML = ICONS.close;
   $('settings-close').onclick = () => openSettings(false);
@@ -137,7 +147,10 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     if (b.dataset.base) { setBase(b.dataset.base); renderSettings(); }
     else setLayer(b.dataset.layer, !layers.find(l => l.id === b.dataset.layer).on);
   });
-  $('layers').addEventListener('change', e => { if (e.target.dataset.detail) setLayer(e.target.dataset.detail, e.target.checked); });
+  $('layers').addEventListener('change', e => {
+    if (e.target.dataset.detail) setLayer(e.target.dataset.detail, e.target.checked);
+    if ('photo' in e.target.dataset) { state.photo = e.target.value; localStorage.setItem('winter-photo', state.photo); setBase(state.base); }
+  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (menu) closeMenu(); else if (!$('settings').hidden) openSettings(false); } });
 
   let toastTimer;

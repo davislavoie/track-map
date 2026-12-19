@@ -1,0 +1,24 @@
+.poi-pop .maplibregl-popup-content { background: var(--surface); color: var(--text); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 16px; font-size: 13px; }
+.poi-pop .maplibregl-popup-close-button { color: var(--text-2); font-size: 20px; width: 36px; height: 36px; }
+.poi-pop.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--surface); }
+.poi-pop.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--surface); }
+.poi-card h4 { margin: 2px 28px 4px 0; font-size: 17px; line-height: 1.2; }
+.poi-card p { margin: 4px 0 0; }
+.poi-card small { display: block; color: var(--text-2); margin-top: 8px; }
+.poi-card a { color: var(--accent); }
+.poi-kind { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; font-weight: 600; }
+.poi-kind i { width: 10px; height: 10px; border-radius: 50%; }
+.poi-mute, .poi-ll { color: var(--text-2); }
+.poi-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.poi-actions a, .poi-actions button { flex: 1; min-height: 40px; display: grid; place-items: center; border-radius: 20px; font-weight: 600; font-size: 14px; text-decoration: none;
+  border: 1px solid var(--accent); color: var(--accent); background: none; padding: 0 14px; }
+.poi-actions > :first-child { background: var(--accent); color: var(--on-accent, #fff); }
+.poi-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.poi-chips button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 16px; padding: 5px 11px; font-size: 12.5px; }
+.poi-chips button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); font-weight: 600; }
+.poi-key { display: flex; align-items: center; gap: 7px; }
+.poi-key i { width: 14px; height: 14px; border-radius: 7px; }
+.poi-more { margin-top: 6px; font-size: 12px; }
+.poi-more summary { cursor: pointer; color: var(--accent); }
+.poi-more ul { margin: 4px 0 0; padding-left: 16px; max-height: 180px; overflow-y: auto; }
+.poi-more span { color: var(--text-2); }

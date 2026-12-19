@@ -241,6 +241,7 @@ export function init(ctx) {
     named();
   }
   const named = () => map.getContainer().classList.toggle('rs-pins-named', map.getZoom() >= 9);
+  addEventListener('trackmap:resort', e => { (data ? Promise.resolve() : load()).then(() => open(e.detail)); });   // a resort pin on the Places layer
   map.on('zoomend', named);
   ctx.addLayerToggle({ id: 'resorts', group: 'Snow and weather', label: 'Ski resorts', desc: 'Tap one for its report, cams and uphill rules', show: () => { data ? pins() : load(); }, hide: pins,
     legend: () => '<i class="rs-dot open"></i>Lifts running today<br><i class="rs-dot"></i>Closed or not known' });
