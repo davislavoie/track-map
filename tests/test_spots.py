@@ -61,9 +61,12 @@ def test_defaults_hide_private_and_skied_and_crowded(client):
     assert {"s0", "s2"} <= set(ids(client.get("/api/spots?mode=terrain&skied=true&private=true")))
 
 
-def test_zoomed_in_still_only_a_few_per_face(client):
-    zoomed = ids(client.get("/api/spots?mode=terrain&bbox=-72.3,44.2,-72.1,44.4"))   # only the four "Same" lines, all facing east
-    assert len(zoomed) == spots.PER_FACE
+def test_zoomed_in_lines_keep_apart(client):
+    # the four "Same" lines face east 1.1 km apart: all fit the spacing, but only PER_FACE on one face
+    assert len(ids(client.get("/api/spots?mode=terrain&bbox=-72.3,44.2,-72.1,44.4"))) == spots.PER_FACE
+    with pytest.MonkeyPatch.context() as m:   # lines closer than APART_M: only one of them
+        m.setattr(spots, "APART_M", 5000)
+        assert len(ids(client.get("/api/spots?mode=terrain&bbox=-72.3,44.2,-72.1,44.4"))) == 1
 
 
 def test_filters(client):
