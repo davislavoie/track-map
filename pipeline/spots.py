@@ -4,9 +4,11 @@
   python pipeline/spots.py [west south east north]     needs grid/* from terrain.py and land_*.py; a C compiler; ~10 min on 8 cores
   python pipeline/spots.py tops                         only add parking_top (nearest lot to each line's top) to the existing file
 
-1. quality 0-1 of each 10 m cell = open enough trees x skiable slope x height. Closed land, ski areas, deer wintering areas, water,
-   mapped cliffs, buildings, ploughed roads and ground over 43 degrees can never be entered.
-2. spots_trace.c finds the best downhill line from every cell (drop on good ground earns, distance on bad ground costs).
+1. quality 0-1 of each 10 m cell = open enough trees x skiable slope x height. Closed land, the lift-served part of ski areas, deer
+   wintering areas, water, mapped streams and rivers, creeks the terrain shows (15 ha draining through), mapped cliffs, buildings,
+   ploughed roads and ground over 43 degrees can never be entered; following a smaller drainage costs.
+2. spots_trace.c finds the best downhill line from every cell (drop on good ground earns, distance on bad ground costs, and a step
+   well off the fall line earns nothing, so no long traverses).
 3. The best lines that don't share ground are kept, measured, and described: steepness, trees, shade, wind shelter, land, parking.
 Nothing personal goes in here, and nobody has checked these places: they are candidates to look at, not recommendations.
 """
@@ -25,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+from rasterio.features import rasterize
 from rasterio.windows import Window
 from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter, uniform_filter
 
@@ -35,9 +38,13 @@ GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
 OUT = GEO / "spots"
 CORE, MARGIN = 1024, 448      # 10 m cells: a tile, and how far a line may run out of it (3.2 km on the ground)
 MIN_DROP = 120                # metres
-APART = 12                    # cells: lines closer than this count as the same ground
+APART = 8                     # cells: lines closer than this count as the same ground (laps fanning off one summit are kept)
+FALL = .35, .7                # cosine off the fall line that earns nothing / everything (about 70 and 45 degrees)
+CREEK_HA = 5, 15              # area draining through a cell: following it starts to cost / it is a creek, never entered
+STREAM_M = 8                  # mapped streams and rivers: blocked this far either side
+LIFT_M = 150                  # a ski area is closed within this of its lifts and downhill runs; its backcountry stays open
 SX = [0, 45, 90, 135, 180, 225, 270, 315]
-R_RESORT, R_WATER, R_CLIFF, R_DEER, R_MAPPED, R_TRAIL, R_NATURAL = 1, 16, 32, 8, 4, 64, 128
+R_RESORT, R_LIFTS, R_WATER, R_CLIFF, R_DEER, R_MAPPED, R_TRAIL, R_NATURAL = 1, 2, 16, 32, 8, 4, 64, 128
 
 
 def ramp(x, a, b):
@@ -72,7 +79,8 @@ def tile(args):
     so, r0, c0 = args
     lib = ctypes.CDLL(so)
     f, i = np.ctypeslib.ndpointer("f4", flags="C"), np.ctypeslib.ndpointer("i4", flags="C")
-    lib.trace.argtypes = [f, f, ctypes.c_int, ctypes.c_int, ctypes.c_float, f, i]
+    lib.trace.argtypes = [f, f, ctypes.c_int, ctypes.c_int, ctypes.c_float, f, i, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+    lib.flowacc.argtypes = [f, ctypes.c_int, ctypes.c_int, f]
     n = CORE + 2 * MARGIN
     w = Window(c0 - MARGIN, r0 - MARGIN, n, n)
     with rasterio.open(GEO / "grid/dem.tif") as ds:
@@ -88,12 +96,24 @@ def tile(args):
     tr = trees(np.nan_to_num(op), src)
     # a lone gap in thick woods is not a glade: half the score is the 50 m neighbourhood
     q = (.5 * tr + .5 * uniform_filter(tr, 7)) * steep(slope) * (.45 + .55 * ramp(dem, 300, 700))
-    bad = np.isnan(dem) | np.isnan(op) | np.isnan(slope) | (slope > 43) | (acc == 3) | (flags & (R_RESORT | R_WATER | R_CLIFF | R_DEER) > 0) | (ftype == 6) | (ftype == 7) | (road < 20)
-    q = np.where(bad, -1, q).astype("f4")
+    lifts = (flags & R_LIFTS) > 0   # only the lift-served part of a ski area is closed: Big Jay, Bolton's Nebraska side stay open
+    resort = (flags & R_RESORT > 0) & (distance_transform_edt(~lifts) * 10 * k < LIFT_M) if lifts.any() else np.zeros_like(lifts)
+    bad = np.isnan(dem) | np.isnan(op) | np.isnan(slope) | (slope > 43) | (acc == 3) | resort | (flags & (R_WATER | R_CLIFF | R_DEER) > 0) | (ftype == 6) | (ftype == 7) | (road < 20)
+    # mapped streams and rivers, every cell they touch (they are in land_flags too, but a build there lost them in Dec 2026)
+    streams = [row[-1].buffer(STREAM_M / k) for row in land.features("stream", (t.c, t.f - n * 10, t.c + n * 10, t.f), ["stream", "river"])]
+    if streams:
+        bad |= rasterize(streams, out_shape=(n, n), transform=t, fill=0, default_value=1, all_touched=True, dtype="uint8") > 0
+    # creeks the map doesn't have: where enough ground drains through, the line stops; following a drainage costs (lines used to
+    # run down creek beds, the steepest way down)
+    fa = np.empty((n, n), "f4")
+    lib.flowacc(np.ascontiguousarray(np.where(np.isnan(dem), np.nan, z).astype("f4")), n, n, fa)
+    ha = fa * (10 * k) ** 2 / 1e4
+    q = q * (1 - .7 * ramp(ha, *CREEK_HA))
+    q = np.where(bad | (ha >= CREEK_HA[1]), -1, q).astype("f4")
     best, nxt = np.empty((n, n), "f4"), np.empty((n, n), "i4")
-    if lib.trace(np.ascontiguousarray(z), np.ascontiguousarray(q), n, n, 10 * k, best, nxt):
+    if lib.trace(np.ascontiguousarray(z), np.ascontiguousarray(q), n, n, 10 * k, best, nxt, .12, *FALL):
         raise MemoryError
-    top = (best >= .42 * MIN_DROP) & (best == maximum_filter(best, 9))
+    top = (best >= .42 * MIN_DROP) & (best == maximum_filter(best, 7))
     top[:MARGIN] = top[-MARGIN:] = False; top[:, :MARGIN] = top[:, -MARGIN:] = False
     starts = np.flatnonzero(top)
     starts = starts[np.argsort(-best.flat[starts])]
