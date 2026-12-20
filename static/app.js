@@ -979,7 +979,7 @@ function setSheet(s) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 })();
-// Phone search: the sheet fills exactly what is visible above the keyboard, the box on top and results under it. iOS scrolls the page
+// Phone search: the sheet's top stays in view with the box on it, results under it, the keyboard over the rest. iOS scrolls the page
 // to show a focused input (while the sheet is still low) and then the box ends up off screen; the visual viewport says what is
 // really visible, so the sheet follows it and the page scroll is undone.
 (() => {
@@ -987,8 +987,10 @@ function setSheet(s) {
   const fit = () => {
     if (document.activeElement !== $('search') || !PHONE.matches) return;
     if (scrollY) scrollTo(0, 0);
-    const top = (vv ? vv.offsetTop : 0) + 8, h = (vv ? vv.height : innerHeight) - 8;
-    Object.assign(p.style, { top: `${top}px`, bottom: 'auto', height: `${h}px`, transition: 'none', borderRadius: '18px', paddingBottom: '0' });
+    // the top follows what is visible; the card runs on to the bottom of the screen and the keyboard covers it (no strip of map
+    // between them), with room at the end so the last results can still be scrolled up above the keyboard
+    const top = (vv ? vv.offsetTop : 0) + 8, covered = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+    Object.assign(p.style, { top: `${top}px`, bottom: 'auto', height: `${innerHeight - top + (vv ? vv.offsetTop : 0)}px`, transition: 'none', borderRadius: '18px 18px 0 0', paddingBottom: `${covered}px` });
   };
   const unfit = () => { ['top', 'bottom', 'height', 'transition', 'borderRadius', 'paddingBottom'].forEach(k => { p.style[k] = ''; }); };
   $('search').addEventListener('focus', () => { if (!PHONE.matches) return; setSheet('full'); fit(); setTimeout(fit, 350); });

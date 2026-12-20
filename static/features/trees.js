@@ -6,7 +6,7 @@ export async function init(ctx) {
   let on = false;
   const draw = () => {
     if (!on || map.getSource(ID)) return;
-    map.addSource(ID, { type: 'raster', tiles: [new URL('api/trees/{z}/{x}/{y}.png', document.baseURI).href], tileSize: 256, minzoom: 8, maxzoom: 15,
+    map.addSource(ID, { type: 'raster', tiles: [new URL('api/trees/', document.baseURI).href + '{z}/{x}/{y}.png'], tileSize: 256, minzoom: 8, maxzoom: 15,
       bounds: [-73.5, 42.7, -71, 45.02], attribution: 'Tree types: USDA Forest Service TreeMap 2022' });
     map.addLayer({ id: ID, type: 'raster', source: ID, paint: { 'raster-opacity': .85, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, ctx.belowTracks());
   };
