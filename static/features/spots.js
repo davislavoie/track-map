@@ -128,7 +128,7 @@ export async function init(ctx) {
       <div class="spots-modes">${MODES.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
       <div class="spots-filters">
         ${sel('steep', 'Steepness', [['any', 'Any steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}
-        ${sel('tree', 'Trees along the line', [['any', 'Any trees'], ['maple', 'Maple'], ['birch', 'Birch'], ['beech', 'Beech'], ['conifer', 'Conifers']])}
+        ${sel('tree', 'Trees along the line', [['any', 'Any trees'], ['glade', 'Open hardwoods (glade-like)'], ['maple', 'Maple'], ['birch', 'Birch'], ['beech', 'Beech'], ['conifer', 'Conifers']])}
         ${sel('drop', 'Vertical', [[0, 'Any vertical'], [200, `Over ${ft(200, '650 ft')}`], [300, `Over ${ft(300, '1,000 ft')}`], [450, `Over ${ft(450, '1,500 ft')}`]])}
         ${sel('walk', 'Distance from parking to the bottom of the run', [[0, 'Any walk'], [1609, `Under ${F ? '1 mi' : '1.6 km'}`], [3219, `Under ${F ? '2 mi' : '3.2 km'}`], [4828, `Under ${F ? '3 mi' : '4.8 km'}`]])}
       </div>

@@ -105,6 +105,10 @@ def arrays(spots) -> dict:
     # tree mix along the line (pipeline/tree_species.py), share of live basal area per group; NaN before that has run
     for g in TREE_GROUPS:
         a[f"tree_{g}"] = np.array([(s.get("trees") or {}).get("groups", {}).get(g, np.nan) for s in spots], float)
+    # glade-like: open, mostly hardwood, little spruce/fir. A filter only, not in the score: checked against the official glade
+    # zones, neither openness nor the tree mix picks them out better than chance (AUC .40-.54, 21 zones, 19 Dec 2026).
+    a["glade"] = (np.nan_to_num(a["tree_maple"] + a["tree_birch"] + a["tree_beech"]) >= .7) & (np.nan_to_num(a["tree_conifer"], nan=1) <= .15) \
+        & (np.array([s["open"] for s in spots], float) >= .6)
     return a
 
 
@@ -263,7 +267,7 @@ def readiness(b: dict, v: dict | None) -> dict | None:
 
 @router.get("")
 def find(request: Request, mode: str = Query("today", pattern="^(today|storm|terrain|powder)$"), steep: str = Query("any", pattern="^(any|mellow|medium|steep)$"),
-         tree: str = Query("any", pattern="^(any|maple|birch|beech|conifer)$"),
+         tree: str = Query("any", pattern="^(any|maple|birch|beech|conifer|glade)$"),
          min_drop: float = Query(0, ge=0, le=2000), max_walk: float = Query(0, ge=0, le=30000), private: bool = False, skied_too: bool = Query(False, alias="skied"),
          unmapped: bool = False, avalanche: bool = False, bbox: str | None = None, limit: int = Query(12, ge=1, le=60)):
     b = base()
@@ -275,7 +279,9 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
     ok = np.ones(len(b["spots"]), bool)
     if steep in STEEP:
         ok &= (b["slope"] >= STEEP[steep][0]) & (b["slope"] < STEEP[steep][1])
-    if tree != "any":
+    if tree == "glade":
+        ok &= b["glade"]
+    elif tree != "any":
         ok &= np.nan_to_num(b[f"tree_{tree}"]) >= TREE_SHARE
     ok &= b["drop"] >= min_drop
     if max_walk:

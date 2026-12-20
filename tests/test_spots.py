@@ -22,7 +22,7 @@ def make(i, lat, lon, **kw):
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    rows = [make(0, 44.5, -72.5), make(1, 44.6, -72.6, slope=[20., 25., 35.]), make(2, 44.7, -72.7, access={"4": 1.}), make(3, 44.8, -72.4, drop=130.),
+    rows = [make(0, 44.5, -72.5), make(1, 44.6, -72.6, slope=[20., 25., 35.], trees={"groups": {"maple": .6, "birch": .3, "beech": 0, "conifer": .05}}), make(2, 44.7, -72.7, access={"4": 1.}), make(3, 44.8, -72.4, drop=130., trees={"groups": {"maple": .5, "birch": .2, "beech": 0, "conifer": .3}}),
             make(4, 44.9, -72.3, parking=[]), *[make(5 + k, 44.3 + k * .01, -72.2, peak="Same") for k in range(4)], make(9, 44.95, -72.1, steep30=.3), make(10, 44.96, -72.0, top=1500., height=float("nan")), make(11, 44.97, -71.9, top=1500., max_near=36.)]
     f = tmp_path / "spots.json.gz"
     f.write_bytes(gzip.compress(json.dumps({"spots": rows}).encode()))
@@ -68,6 +68,7 @@ def test_filters(client):
     assert ids(client.get("/api/spots?mode=terrain&bbox=-72.45,44.75,-72.35,44.85")) == ["s3"]
     assert client.get("/api/spots?mode=terrain&bbox=x").status_code == 422
     assert client.get("/api/spots?mode=nope").status_code == 422
+    assert ids(client.get("/api/spots?mode=terrain&tree=glade")) == ["s1"]   # s3 has too much conifer, the rest have no tree mix
 
 
 def test_names_are_told_apart(client):
