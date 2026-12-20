@@ -80,7 +80,12 @@ function names(c, feet) {
 
 /** A complete MapLibre style. o: {feet, dark, names, roads, contours, photo: a PHOTOS year on the Winter map, or nothing}. */
 export function style(base, o) {
-  const c = LOOK[base === 'topo' && o.dark ? 'dark' : base], d = o.dark;
+  let c = LOOK[base === 'topo' && o.dark ? 'dark' : base];
+  const d = o.dark;
+  if (base === 'winter' && PHOTOS[o.photo]) {   // over the black-and-white photos (zoom 12 on): white names with a dark edge, light trails
+    const on = (far, near) => ['step', ['zoom'], far, 12, near];
+    c = { ...c, text: on(c.text, '#ffffff'), halo: on(c.halo, 'rgba(12,14,18,.85)'), trail: on(c.trail, '#eef1f4'), trailEdge: on(c.trailEdge, 'rgba(0,0,0,.55)') };
+  }
   const thresholds = o.feet ? { 11: [200, 1000], 13: [100, 500], 14: [40, 200], 16: [20, 100] } : { 11: [50, 250], 13: [20, 100], 15: [10, 50] };
   const s = {
     version: 8,
@@ -102,7 +107,7 @@ export function style(base, o) {
     if (PHOTOS[o.photo]) {   // Vermont's spring photos, leaves off: single trees show. Black and white, so they read like snow
       s.sources.photo = { type: 'raster', tiles: [`${VCGI}/IMG_VCGI_CLR${o.photo}_WM_CACHE/ImageServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: 11, maxzoom: PHOTOS[o.photo][1],
         bounds: [-73.44, 42.72, -71.46, 45.02], attribution: `Leaf-off photos ${o.photo}: VCGI` };
-      s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .18, 'raster-brightness-min': .04, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
+      s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .2, 'raster-brightness-min': .03, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
     }
   } else if (base === 'satellite') {
     s.sources.base = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' };
@@ -123,7 +128,9 @@ export function style(base, o) {
   }
   if (c.shade) {   // soft relief shading over the pictures: in 2D the ridges stand up out of the map
     s.sources.relief = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14, tiles: [DEM], attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' };
-    s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': z(8, c.shade + .15, 13, c.shade), 'hillshade-shadow-color': 'rgba(0,0,0,.55)',
+    // over the photos (zoom 12 on) the shading fades out: they have real shadows, and the coarse terrain tiles band into swirls up close
+    const ex = base === 'winter' && PHOTOS[o.photo] ? z(8, c.shade + .15, 11.5, c.shade, 12.5, 0) : z(8, c.shade + .15, 13, c.shade);
+    s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': ex, 'hillshade-shadow-color': 'rgba(0,0,0,.55)',
       'hillshade-highlight-color': 'rgba(255,255,255,.35)', 'hillshade-accent-color': 'rgba(0,0,0,.25)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
   }
   const hide = on => l => (on ? l : { ...l, layout: { ...l.layout, visibility: 'none' } });

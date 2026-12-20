@@ -395,3 +395,21 @@ button:active { transform: scale(.98); }
 .mid-pan, .mid-pan canvas { cursor: grabbing !important; }
 .photo-year { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
 .photo-year select { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 8px; color: var(--text); }
+
+/* ---------- computer: lighter, denser controls (like the big map apps): small chips and round buttons, soft two-layer shadows ---------- */
+@media (min-width: 721px) {
+  :root { --float: 0 .5px 4px rgb(0 0 0 / .1), 0 6px 12px rgb(0 0 0 / .1); }
+  .pill-btn { height: 34px; padding: 0 12px 0 10px; border-radius: 17px; font-size: 13px; gap: 6px; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 1px rgb(0 0 0 / .04);
+    transition: background-color .15s, border-color .15s, color .15s; }
+  .pill-btn svg { width: 17px; height: 17px; }
+  .round-stack .round { width: 38px; height: 38px; box-shadow: var(--float); }
+  .round-stack .round svg { width: 18px; height: 18px; }
+  .round-stack .round-pair { border-radius: 19px; box-shadow: var(--float); }
+  .round-stack .round-pair .round { height: 36px; box-shadow: none; }
+  .round-stack { gap: 8px; }
+  .settings, .pill-menu, .legend, .maplibregl-popup-content { box-shadow: var(--float); }
+  .settings { border-radius: 16px; }
+  .pill-menu { animation: menu-in .14s var(--ease); transform-origin: top left; }
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .pill-menu { animation: none; } }
