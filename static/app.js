@@ -157,6 +157,11 @@ function addOverlay() {
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: { 'line-color': colorExpr(), 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 4, 16, 7] },
   });
+  if (!map.hasImage('sel-arrow')) map.addImage('sel-arrow', arrowImage(), { pixelRatio: 2 });
+  map.addLayer({ // which way it went: small white chevrons along the line, like Strava's routes
+    id: 'sel-arrows', type: 'symbol', source: 'sel', minzoom: 11,
+    layout: { 'symbol-placement': 'line', 'symbol-spacing': 110, 'icon-image': 'sel-arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, .85, 16, 1.15], 'icon-allow-overlap': true, 'icon-rotation-alignment': 'map' },
+  });
   map.addLayer({
     id: 'ends', type: 'circle', source: 'ends',
     paint: {
@@ -173,6 +178,17 @@ function addOverlay() {
   if (state.detail) drawSelected(state.detail);
   applyTerrain(false);
   styleHooks.forEach(runHook);
+}
+
+/** A chevron pointing right (along the line), white with a soft dark edge, for 'sel-arrows'. */
+function arrowImage() {
+  const c = document.createElement('canvas'); c.width = c.height = 28;
+  const g = c.getContext('2d');
+  g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(10, 6); g.lineTo(18, 14); g.lineTo(10, 22);
+  g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 7; g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.stroke();
+  return g.getImageData(0, 0, 28, 28);
 }
 
 function recolor() {
@@ -805,7 +821,7 @@ async function loadPhotos(id) {
   if (wantPhoto) openWanted();
 }
 
-// One marker per spot: photos closer than 46 px on screen share one, with a count.
+// One marker per spot: photos closer than 46 px on screen share one, with a count (60 px with no activity open, so the map stays calm).
 // With no activity open: every photo in view (the "Photos" layer), following the year filter.
 function placeMarkers() {
   markers.forEach(m => m.remove());
@@ -814,7 +830,7 @@ function placeMarkers() {
   const list = !overview ? pics.filter(p => p.lat != null) : !showPhotos || tab === 'plan' ? [] : everyPic.filter(p => box.contains([p.lon, p.lat]));
   list.forEach((p, i) => {
     const at = map.project([p.lon, p.lat]);
-    const g = groups.find(x => Math.hypot(x.at.x - at.x, x.at.y - at.y) < 46);
+    const g = groups.find(x => Math.hypot(x.at.x - at.x, x.at.y - at.y) < (overview ? 60 : 46));
     g ? g.items.push(i) : groups.push({ at, items: [i] });
   });
   markers = groups.map(({ items }) => {
