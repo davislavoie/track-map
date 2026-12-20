@@ -328,8 +328,12 @@ function matches(a, { ignoreCats = false } = {}) {
 function applyFilter() {
   state.visible = state.acts.filter(a => matches(a));
   if (map.getLayer('tracks')) {
-    const f = ['in', ['get', 'id'], ['literal', state.showTracks ? state.visible.map(a => a.id) : []]];   // "My tracks" off: none (an opened one still shows)
-    for (const id of ['tracks-shadow', 'tracks-casing', 'tracks', 'tracks-hit']) map.setFilter(id, f);
+    const ids = state.visible.map(a => a.id);
+    const f = ['in', ['get', 'id'], ['literal', state.showTracks ? ids : []]];   // "My tracks" off: none (an opened one still shows)
+    for (const id of ['tracks-shadow', 'tracks-casing', 'tracks']) map.setFilter(id, f);
+    // the tap target follows what you can see: the heatmap alone is still made of your tracks, so a tap on it opens one
+    const heat = map.getLayer('heat') && map.getLayoutProperty('heat', 'visibility') !== 'none';
+    map.setFilter('tracks-hit', ['in', ['get', 'id'], ['literal', state.showTracks || heat ? ids : []]]);
     const dim = state.selected ? 0.3 : 1;
     map.setPaintProperty('tracks', 'line-opacity', dim);
     map.setPaintProperty('tracks-casing', 'line-opacity', dim);
@@ -483,9 +487,10 @@ function onTap(e) {
   else if (ids.length > 1) showPicker(ids, e.point);
   // a tap or click on empty map closes the open activity (not on a photo bubble or other marker, which sit over the map)
   else if (state.selected && !e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) navigate(null);
+  else if (!e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) compact();
 }
 
-const clickHandlers = [];
+const clickHandlers = [], holdHandlers = [];
 
 function showPicker(ids, pt) {
   const acts = ids.map(id => state.byId.get(id)).sort((a, b) => b.start - a.start);
@@ -516,6 +521,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || v.open) return; // Escape closes the full-screen viewer by itself
   if (!$('picker').hidden) hidePicker();
   else if (state.selected) navigate(null);
+  else compact();
 });
 
 // ------------------------------------------------------------ routing (#/a/<id>, back button works on phones)
@@ -581,8 +587,7 @@ function panelPadding() {
     const h = $('panel').getBoundingClientRect().height;
     return { top: 70, left: 30, right: 30, bottom: Math.min(h, innerHeight * 0.55) + 24 };
   }
-  const beside = $('viewer').open && $('viewer').classList.contains('docked') ? innerWidth - $('viewer').getBoundingClientRect().left : 0;   // the photo beside the panel
-  return { top: 80, right: 60 + beside, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ui?.panelSize() === 'hidden' ? 90 : $('panel').getBoundingClientRect().right + 80 };
+  return { top: ui?.panelSize() === 'compact' ? 150 : 80, right: 60, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ['hidden', 'compact'].includes(ui?.panelSize()) ? 90 : $('panel').getBoundingClientRect().right + 80 };
 }
 function fitTo(b, animate = true) {
   const bounds = [[b[0], b[1]], [b[2], b[3]]];
@@ -855,7 +860,7 @@ function placeMarkers() {
 map.on('moveend', () => { if ((pics.length || (!state.selected && everyPic.length)) && !flight) placeMarkers(); });
 
 function openWanted() { const i = pics.findIndex(p => p.id === wantPhoto); wantPhoto = null; if (i >= 0) openPhoto(i, pics); }
-/** An activity's photos open beside the panel on a big screen, so the activity stays in view; anything else (and phones) full screen. */
+/** An activity's photos open centred over the map on a big screen, the activity still in the panel; anything else (and phones) full screen. */
 function openPhoto(i, list = roll) {
   const beside = list === pics && !PHONE.matches, v = $('viewer');
   if (v.open && v.classList.contains('docked') !== beside) v.close();
@@ -888,15 +893,6 @@ function markPhoto(i) {
   b?.classList.add('on'); b?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   $('d-chart').querySelector(`.ptick[data-pi="${i}"]`)?.classList.add('on');
   if (p?.lat != null) map.getSource('cursor')?.setData({ type: 'Feature', properties: { category: state.detail?.category }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } });
-  if (p?.lat != null && $('viewer').open && $('viewer').classList.contains('docked')) keepInView([p.lon, p.lat]);
-}
-/** Glide the map so a spot sits in the strip between the panel and the photo, only if it is outside it. */
-function keepInView(ll) {
-  const box = map.getContainer().getBoundingClientRect(), pad = panelPadding();
-  const x0 = pad.left - 60, x1 = box.width - pad.right + 30, y0 = pad.top, y1 = box.height - pad.bottom;   // the visible strip, in map pixels
-  const at = map.project(ll);
-  if (at.x > x0 && at.x < x1 && at.y > y0 && at.y < y1) return;
-  map.easeTo({ center: ll, offset: [(x0 + x1 - box.width) / 2, (y0 + y1 - box.height) / 2], duration: 500 });
 }
 $('viewer').addEventListener('close', () => {
   if (!$('viewer').classList.contains('docked')) return;
@@ -993,7 +989,7 @@ function setSheet(s) {
     Object.assign(p.style, { top: `${top}px`, bottom: 'auto', height: `${innerHeight - top + (vv ? vv.offsetTop : 0)}px`, transition: 'none', borderRadius: '18px 18px 0 0', paddingBottom: `${covered}px` });
   };
   const unfit = () => { ['top', 'bottom', 'height', 'transition', 'borderRadius', 'paddingBottom'].forEach(k => { p.style[k] = ''; }); };
-  $('search').addEventListener('focus', () => { if (!PHONE.matches) return; setSheet('full'); fit(); setTimeout(fit, 350); });
+  $('search').addEventListener('focus', () => { if (!PHONE.matches) return reveal(); setSheet('full'); fit(); setTimeout(fit, 350); });
   // later, not at once: on Android a tap on a result takes the focus first, and a sheet that moves under the finger loses the click
   $('search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('search')) { unfit(); if (scrollY) scrollTo(0, 0); } }, 300));
   vv?.addEventListener('resize', fit);
@@ -1041,7 +1037,9 @@ function renderTabs() {
   $('tabs').innerHTML = tabs.filter(t => !t.hidden).map(t => `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${esc(t.label)}</button>`).join('');
 }
 /** Something opened in the panel: bring it back if it was hidden (F or the edge tab). */
-function reveal() { if (ui?.panelSize() === 'hidden') ui.setPanel('normal'); }
+function reveal() { if (['hidden', 'compact'].includes(ui?.panelSize())) ui.setPanel('normal'); }
+/** Computer, nothing open: back to just the search bar (like Strava's map). */
+function compact() { if (!PHONE.matches && !state.selected && tab === 'activities' && !$('search').value && ui?.panelSize() === 'normal') ui.setPanel('compact'); }
 function showTab(id) {
   if (id === tab) return;
   const from = tabs.find(t => t.id === tab), to = tabs.find(t => t.id === id);
@@ -1060,6 +1058,7 @@ function showTab(id) {
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  reveal();
   if (b.dataset.tab === tab && state.selected) navigate(null); else showTab(b.dataset.tab);
   reveal();
 });
@@ -1102,6 +1101,10 @@ const ctx = {
   onPhoto: () => state.base === 'satellite',
   /** fn(e) sees map taps first (after markers); return true if you used it. first: before the others, for taps on your own icons. */
   onMapClick(fn, first = false) { if (first) clickHandlers.unshift(fn); else clickHandlers.push(fn); },
+  // press and hold (or right-click) on the map: what is here. Layers that describe a spot (land, terrain, tree types) answer it
+  // instead of a plain click, so a click only ever picks tracks and pins. here.js detects the hold and calls mapHold.
+  onMapHold(fn) { holdHandlers.push(fn); },
+  mapHold(e) { return holdHandlers.some(fn => fn(e)); },
   /** Add a page to the panel. Returns its <section>; fill it yourself. hidden: no tab button, opened with showTab(id). */
   addTab({ id, label, onShow, onHide, hidden = false }) {
     const el = document.createElement('section');

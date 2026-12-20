@@ -200,7 +200,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(0, 0, 0, .92); color: #fff; }
 .viewer::backdrop { background: none; }
-.viewer.docked { position: fixed; z-index: 3; inset: 72px 14px 14px auto; width: calc((100vw - var(--left) - 28px) * .62); height: auto; border-radius: 16px; background: rgba(12, 14, 17, .96); box-shadow: var(--shadow); overflow: hidden; }
+.viewer.docked { position: fixed; z-index: 3; top: 72px; bottom: 24px; left: calc(var(--left) + 14px + (100vw - var(--left) - 28px) * .1); width: calc((100vw - var(--left) - 28px) * .8); height: auto;   /* centred in the map beside the panel */
+  border-radius: 16px; background: rgba(12, 14, 17, .96); box-shadow: var(--shadow); overflow: hidden; }
 .viewer.docked img { height: calc(100% - 52px); }
 .viewer.docked .vcap { padding: 14px 16px; font-size: 13px; }
 .viewer img { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 56px - env(safe-area-inset-bottom)); object-fit: contain; pointer-events: none; }
@@ -234,6 +235,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.panel-wide { --panel-now: max(400px, 64vw); }
 body.panel-hidden { --left: 14px; }
 body.panel-hidden #panel { transform: translateX(calc(-100% - 24px)); opacity: 0; }
+/* computer: the panel starts as just the search bar and tabs and opens below them (search, a tab or an activity) */
+body.panel-compact #panel { bottom: auto; }
+body.panel-compact #panel > section, body.panel-compact #panel-handle { display: none; }
+body.panel-compact #panel-top { padding-bottom: 2px; }
+.lbl { display: none; }
 #panel-handle { position: fixed; z-index: 2; left: calc(var(--panel-now) + 12px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; background: var(--surface); border-radius: 0 12px 12px 0; box-shadow: 4px 4px 14px rgb(0 0 0 / .12); overflow: hidden; transition: left .25s var(--ease); }
 body.panel-hidden #panel-handle { left: 0; }
 #panel-handle button { border: 0; background: none; width: 26px; height: 46px; padding: 0; display: grid; place-items: center; color: var(--text-2); }
@@ -415,6 +421,23 @@ button:active { transform: scale(.98); }
   .settings, .pill-menu, .legend, .maplibregl-popup-content { box-shadow: var(--float); }
   .settings { border-radius: 16px; }
   .pill-menu { animation: menu-in .14s var(--ease); transform-origin: top left; }
+}
+/* computer: Strava's map layout. Create route and My routes with words at the top right; Map and 3D at the bottom left; small
+   zoom / locate / compass on the right; Map settings opens above its button (ui.js place()). */
+@media (min-width: 721px) {
+  #map-actions { position: fixed; z-index: 2; top: 14px; right: 14px; display: flex; gap: 8px; }
+  #map-style { position: fixed; z-index: 1; left: calc(var(--left) + 14px); bottom: calc(14px + var(--dock)); display: flex; gap: 8px; transition: left .25s var(--ease); }
+  #map-actions .round, #map-style .round { width: auto; height: 34px; border-radius: 17px; padding: 0 13px 0 11px; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 1px rgb(0 0 0 / .04); transition: background-color .15s, color .15s; }
+  #map-actions .round svg, #map-style .round svg { width: 17px; height: 17px; }
+  #map-style #terrain { padding: 0 13px; font-size: 13px; }
+  #map-actions .lbl, #map-style .lbl { display: inline; }
+  #map-actions .round.primary { background: var(--sun-solid); color: #fff; }
+  #map-actions .round.primary:hover { filter: brightness(1.07); }
+  #topbar { right: 280px; }
+  #map-top { top: 62px; }
+  .maplibregl-ctrl-bottom-left { left: calc(var(--left) + 170px); }
+  .settings { left: calc(var(--left) + 14px); right: auto; top: auto; bottom: calc(58px + var(--dock)); max-height: calc(100vh - 80px - var(--dock)); transform-origin: bottom left; animation: menu-in .14s var(--ease); }
 }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .pill-menu { animation: none; } }

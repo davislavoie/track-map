@@ -154,7 +154,7 @@ export async function init(ctx) {
     const c = fader('land-access');
     c.insertAdjacentHTML('afterbegin', `<select aria-label="Color public land by"><option value="access">Color by access</option><option value="land_type" ${landBy === 'land_type' ? 'selected' : ''}>Color by owner</option></select>`);
     c.querySelector('select').addEventListener('change', e => { landBy = e.target.value; localStorage.setItem('land-by', landBy); drop('land-access'); if (on.has('land-access')) DRAW['land-access'](); ctx.refreshLegend(); });
-    add('land-access', { label: 'Public and conserved land', desc: 'Tap the map to see whose it is', controls: c,
+    add('land-access', { label: 'Public and conserved land', desc: 'Press and hold the map to see whose it is', controls: c,
       legend: () => `${sws(landBy === 'access' ? ACCESS : TYPES)}<small>VT ${esc(info.sources.vt_protected?.vintage || '')}, NH ${esc(info.sources.nh_conserved?.fetched || '')}, NY/ME PAD-US 4.1</small>` });
   }
   if (info.vectors) {
@@ -186,7 +186,7 @@ export async function init(ctx) {
       ${d.ski ? `<p>Nearest mapped ski line: ${esc(d.ski.name || d.ski.kind)}, ${near(d.ski.distance_m)}${osmLink(d.ski)}</p>` : ''}
       <small>Records can be wrong or out of date. Signs on the ground win.</small>`;
   }
-  ctx.onMapClick(e => {
+  ctx.onMapHold(e => {   // a hold, not a click: a click only picks tracks and pins
     // the Plan and Ski tabs use taps for themselves
     if (!on.size || ['plan', 'ski', 'segments', 'spots'].includes(ctx.currentTab())) return false;
     const r = 8, box = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];

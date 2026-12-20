@@ -36,7 +36,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   const round = (id, label, icon, cls = '') => `<button id="${id}" class="round ${cls}" type="button" title="${label}" aria-label="${label}">${icon}</button>`;
   // One column down the right edge: zoom (desktop only), layers, 3D, locate, compass; then My routes (addPill side 'float').
   // Create route sits alone at the bottom right (side 'corner', #map-bottom).
-  $('map-top').innerHTML = `<div class="round-pair">${round('zoom-in', 'Zoom in', ICONS.plus)}${round('zoom-out', 'Zoom out', ICONS.minus)}</div>${round('layers-btn', 'Map settings', ICONS.layers)}${round('terrain', '3D view', '3D', 'word')}${round('locate', 'Where am I', ICONS.locate)}${round('compass', 'North up', ICONS.compass)}`;
+  $('map-top').innerHTML = `<div class="round-pair">${round('zoom-in', 'Zoom in', ICONS.plus)}${round('zoom-out', 'Zoom out', ICONS.minus)}</div>${round('layers-btn', 'Map settings', ICONS.layers + '<span class="lbl">Map</span>')}${round('terrain', '3D view', '3D', 'word')}${round('locate', 'Where am I', ICONS.locate)}${round('compass', 'North up', ICONS.compass)}`;
   $('zoom-in').onclick = () => map.zoomIn(); $('zoom-out').onclick = () => map.zoomOut();
   $('locate').onclick = locate;
   $('compass').onclick = () => map.easeTo({ bearing: 0, ...(state.terrain ? {} : { pitch: 0 }), duration: 500 });
@@ -44,13 +44,14 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   $('terrain').onclick = toggle3D;
   const show3D = () => { $('terrain').textContent = state.terrain ? '2D' : '3D'; $('terrain').title = state.terrain ? 'Back to a flat map' : '3D view: right-drag or two fingers to tilt and turn'; $('terrain').setAttribute('aria-pressed', state.terrain); };
 
-  // ------------------------------------------------ the panel: hidden, normal or wide
+  // ------------------------------------------------ the panel: compact (search bar and tabs), normal, wide or hidden
   let size = 'normal';
   function setPanel(next) {
     if (next === size) return;
     size = next;
     body.classList.toggle('panel-hidden', size === 'hidden');
     body.classList.toggle('panel-wide', size === 'wide');
+    body.classList.toggle('panel-compact', size === 'compact');   // computer: only the search bar and tabs, like the big map apps
     $('panel').inert = size === 'hidden' && !PHONE.matches;
     drawHandle();
     for (const t of [280, 700]) setTimeout(() => { dispatchEvent(new Event('resize')); map.resize(); onPanel?.(size); }, t);   // charts fit the new width once it is there
@@ -70,6 +71,25 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   });
   drawHandle();
 
+  // ------------------------------------------------ where the buttons go
+  // Phone: one round column on the right, Create route alone at the bottom right. Computer (like Strava's map): Create route and
+  // My routes with their words at the top right, Map and 3D at the bottom left, zoom / locate / compass small on the right.
+  const actions = Object.assign(document.createElement('div'), { id: 'map-actions' }), style = Object.assign(document.createElement('div'), { id: 'map-style' });
+  body.append(actions, style);
+  function place() {
+    const el = id => document.getElementById(id);
+    if (PHONE.matches) {
+      el('locate')?.before(...['layers-btn', 'terrain'].map(el).filter(Boolean));
+      if (el('pill-my-routes')) $('map-top').append(el('pill-my-routes'));
+      if (el('pill-create-route')) $('map-bottom').append(el('pill-create-route'));
+    } else {
+      style.append(...['layers-btn', 'terrain'].map(el).filter(Boolean));
+      actions.append(...['pill-create-route', 'pill-my-routes'].map(el).filter(Boolean));
+    }
+  }
+  PHONE.addEventListener('change', () => { place(); if (PHONE.matches && size === 'compact') setPanel('normal'); });
+  place();
+
   // ------------------------------------------------ pills
   let menu = null;   // the open drop-down: {pill, el}
   function closeMenu() { if (!menu) return; menu.el.hidden = true; menu.pill.setAttribute('aria-expanded', 'false'); menu = null; }
@@ -79,7 +99,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     const b = document.createElement('button');
     b.type = 'button'; b.id = `pill-${id}`; b.className = `${round ? 'round' : 'pill-btn'} ${primary ? 'primary' : ''}`;
     b.set = (text, on = false, clear = null) => {
-      b.innerHTML = round ? icon : `${icon}<span>${esc(text)}</span>${clear ? `<i class="x" role="button" aria-label="Clear">${ICONS.close}</i>` : el ? ICONS.down : ''}`;
+      b.innerHTML = round ? `${icon}<span class="lbl">${esc(text)}</span>` : `${icon}<span>${esc(text)}</span>${clear ? `<i class="x" role="button" aria-label="Clear">${ICONS.close}</i>` : el ? ICONS.down : ''}`;
       b.classList.toggle('on', on); b.clear = clear;
       b.title = text; b.setAttribute('aria-label', text);   // the phone shows only the icon
     };
@@ -97,6 +117,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       b.setAttribute('aria-expanded', 'true'); menu = { pill: b, el };
     });
     $(side === 'float' ? 'map-top' : side === 'corner' ? 'map-bottom' : 'pills').append(b);
+    place();
     return b;
   }
   document.addEventListener('pointerdown', e => { if (menu && !menu.el.contains(e.target) && !menu.pill.contains(e.target)) closeMenu(); });
@@ -161,5 +182,6 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4500);
   }
   show3D();
+  if (!PHONE.matches) setPanel('compact');
   return { addPill, closeMenu, setToolbar, setDock, setPanel, panelSize: () => size, renderSettings, show3D, toast, openSettings };
 }

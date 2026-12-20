@@ -34,6 +34,8 @@ export function init(ctx) {
   function draw() {
     dimTracks();
     const shown = on && key;
+    // with "My tracks" off the heatmap is the only sign of them: a tap on it still opens the activity under it (app.js does the rest)
+    if (!state.showTracks && map.getLayer('tracks-hit')) map.setFilter('tracks-hit', ['in', ['get', 'id'], ['literal', shown ? state.visible.map(a => a.id) : []]]);
     if (!shown) {
       if (map.getLayer('heat')) map.setLayoutProperty('heat', 'visibility', 'none');
       return;

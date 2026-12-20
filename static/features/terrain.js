@@ -242,7 +242,7 @@ export async function init(ctx) {
     const anchor = (y > 230 ? 'bottom' : 'top') + (x < 552 ? '-left' : x > innerWidth - 140 ? '-right' : '');
     return new maplibregl.Popup({ maxWidth: '270px', className: 'terrain-popup', anchor }).setLngLat(e.lngLat).addTo(map);
   }
-  ctx.onMapClick(e => {
+  ctx.onMapHold(e => {   // a hold, not a click: a click only picks tracks and pins
     if (!Object.values(on).some(Boolean)) return false;
     const r = 8, box = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
     if (map.getLayer('tracks-hit') && map.queryRenderedFeatures(box, { layers: ['tracks-hit'] }).length) return false; // tracks win

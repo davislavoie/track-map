@@ -13,11 +13,11 @@ export async function init(ctx) {
   ctx.onStyle(draw);
   const sw = (c, t) => `<div style="display:flex;align-items:center;gap:7px"><i style="width:12px;height:12px;border-radius:3px;background:${c}"></i>${t}</div>`;
   ctx.addLayerToggle({
-    id: ID, group: 'Find your line', label: 'Tree types', desc: 'Which trees grow where: open hardwoods ski best, conifers are tight. Tap the map for the mix',
+    id: ID, group: 'Find your line', label: 'Tree types', desc: 'Which trees grow where: open hardwoods ski best, conifers are tight. Press and hold the map for the mix',
     show() { on = true; if (!ctx.showSource(ID, true)) draw(); },
     hide() { on = false; ctx.showSource(ID, false); },
     legend: [['rgb(232,120,40)', 'Maple'], ['rgb(245,215,80)', 'Birch'], ['rgb(170,120,210)', 'Beech'], ['rgb(30,110,60)', 'Conifers (spruce, fir, hemlock, pine)'], ['rgb(150,170,120)', 'Mixed']]
-      .map(([c, t]) => sw(c, t)).join('') + '<small style="color:var(--text-2)">The main group by trunk area, at 30 m. Matched from Forest Service plots, so right on average, not tree by tree. Tap the map for the species there. Filter ski lines by tree type in the Ski tab.</small>',
+      .map(([c, t]) => sw(c, t)).join('') + '<small style="color:var(--text-2)">The main group by trunk area, at 30 m. Matched from Forest Service plots, so right on average, not tree by tree. Press and hold the map for the species there. Filter ski lines by tree type in the Ski tab.</small>',
   });
 
   // tap: that cell's species mix (bars are share of trunk area)
@@ -27,7 +27,7 @@ export async function init(ctx) {
   const bar = (t, v, c) => `<div style="display:grid;grid-template-columns:1fr 70px 34px;gap:6px;align-items:center;font-size:12px">
     <span>${esc(t)}</span><span style="height:6px;border-radius:3px;background:var(--line,#ddd)"><i style="display:block;height:100%;width:${Math.round(v * 100)}%;border-radius:3px;background:${c}"></i></span>
     <span style="text-align:right;color:var(--text-2)">${Math.round(v * 100)}%</span></div>`;
-  ctx.onMapClick(e => {
+  ctx.onMapHold(e => {   // a hold, not a click: a click only picks tracks and pins
     if (!on || !map.getLayer(ID) || map.getLayoutProperty(ID, 'visibility') === 'none') return false;
     if (['plan', 'ski', 'segments', 'spots'].includes(ctx.currentTab())) return false;   // those tabs use taps themselves
     const r = 8, box = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
@@ -42,5 +42,5 @@ export async function init(ctx) {
         <small style="color:var(--text-2)">Share of trunk area in the matched Forest Service plot (30 m cell). Right on average, not tree by tree.</small>`);
     }).catch(() => me === asked && popup.setHTML('No tree data here.'));
     return true;
-  }, true);
+  });
 }

@@ -1,4 +1,4 @@
-// What's here: right-click the map (desktop), or press and hold one finger for half a second (phone), and a small card
+// What's here: press and hold the map for half a second (mouse or finger), or right-click, and a small card
 // says what this spot is like: elevation and slope, trees, snow, land, trail, parking, and any mapped ski line.
 // Data comes from /api/here (app/features/here.py). Other features can open it with:
 //   window.dispatchEvent(new CustomEvent('trackmap:here', { detail: { lat, lon, name } }))
@@ -161,11 +161,23 @@ export async function init(ctx) {
   // ------------------------------------------------ triggers
   const visible = () => !busy();
 
+  // a layer describing spots (land, terrain, tree types) answers the hold if it is on; else this card
+  const hold = (point, ll) => { if (!ctx.mapHold({ point, lngLat: ll, originalEvent: null })) open(ll.lat, ll.lng); };
   map.on('contextmenu', e => {
     e.originalEvent?.preventDefault();      // no browser menu over the map
     if (!visible() || performance.now() - heldAt < 1000) return;   // Android sends this after a long press too
-    open(e.lngLat.lat, e.lngLat.lng);
+    hold(e.point, e.lngLat);
   });
+  // mouse: hold the button still for half a second
+  map.on('mousedown', e => {
+    cancel();
+    if (!visible() || e.originalEvent.button !== 0 || e.originalEvent.target.closest?.('.maplibregl-marker, .maplibregl-popup')) return;
+    const p = { x: e.point.x, y: e.point.y, ll: e.lngLat };
+    p.timer = setTimeout(() => { press = null; heldAt = performance.now(); suppressUntil = performance.now() + SUPPRESS_MS + 2000; hold(p, p.ll); }, HOLD_MS);
+    press = p;
+  });
+  map.on('mousemove', e => { if (press && moved(e.point, press) >= MOVE_PX) cancel(); });
+  map.on('mouseup', () => { cancel(); if (performance.now() - heldAt < 3000) suppressUntil = performance.now() + SUPPRESS_MS; });
 
   const cancel = () => { if (press) { clearTimeout(press.timer); press = null; } };
   const moved = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -179,7 +191,7 @@ export async function init(ctx) {
       heldAt = performance.now();
       suppressUntil = Infinity;            // until the finger lifts
       navigator.vibrate?.(15);
-      open(p.ll.lat, p.ll.lng);
+      hold(p, p.ll);
     }, HOLD_MS);
     press = p;
   });
