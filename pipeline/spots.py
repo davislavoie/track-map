@@ -38,7 +38,9 @@ GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
 OUT = GEO / "spots"
 CORE, MARGIN = 1024, 448      # 10 m cells: a tile, and how far a line may run out of it (3.2 km on the ground)
 MIN_DROP = 120                # metres
-APART = 8                     # cells: lines closer than this count as the same ground (laps fanning off one summit are kept)
+APART = 8                     # cells either side of a kept line that count as its ground
+SHARED = .9                   # a line is dropped when this much of it runs on ground already taken
+FAN, FAN_FRAC = 10, .4        # fans: start 100 m out from each top, kept when worth 40% of the top's best line
 FALL = .35, .7                # cosine off the fall line that earns nothing / everything (about 70 and 45 degrees)
 CREEK_HA = 5, 15              # area draining through a cell: following it starts to cost / it is a creek, never entered
 STREAM_M = 8                  # mapped streams and rivers: blocked this far either side
@@ -113,27 +115,51 @@ def tile(args):
     best, nxt = np.empty((n, n), "f4"), np.empty((n, n), "i4")
     if lib.trace(np.ascontiguousarray(z), np.ascontiguousarray(q), n, n, 10 * k, best, nxt, .12, *FALL):
         raise MemoryError
-    top = (best >= .42 * MIN_DROP) & (best == maximum_filter(best, 7))
+    good = best >= .42 * MIN_DROP
+    # starts: the best points of the line map, and every knob or ridge top with a good way down (people start laps there)
+    top = good & ((best == maximum_filter(best, 7)) | (z == maximum_filter(np.nan_to_num(z, nan=-1e9), 9)))
     top[:MARGIN] = top[-MARGIN:] = False; top[:, :MARGIN] = top[:, -MARGIN:] = False
     starts = np.flatnonzero(top)
     starts = starts[np.argsort(-best.flat[starts])]
     used, flat, out = np.zeros((n, n), bool), nxt.ravel(), []
     yy, xx = np.mgrid[-APART:APART + 1, -APART:APART + 1]
     disk = yy ** 2 + xx ** 2 <= APART ** 2
-    for s in starts:
-        if used.flat[s]:
-            continue
-        p, j = [], int(s)
+    ang = np.radians(np.arange(0, 360, 11.25))
+    seg = np.linspace(0, 1, FAN + 1)
+
+    def follow(j):
+        p = []
         while j >= 0:
             p.append(j); j = int(flat[j])
-        r, c = np.divmod(np.array(p), n)
-        if used[r, c].mean() > .3:
-            continue
+        return np.divmod(np.array(p), n)
+
+    def keep(r, c, score):
         for a, b in zip(r[::4], c[::4]):
             if APART <= a < n - APART and APART <= b < n - APART:
                 used[a - APART:a + APART + 1, b - APART:b + APART + 1] |= disk
         if dem[r[0], c[0]] - dem[r[-1], c[-1]] >= MIN_DROP:
-            out.append((float(best.flat[s]), t.c + (c + .5) * 10, t.f - (r + .5) * 10))
+            out.append((score, t.c + (c + .5) * 10, t.f - (r + .5) * 10))
+
+    for s in starts:
+        r, c = follow(int(s))
+        if len(r) >= 2 and used[r, c].mean() <= SHARED:
+            keep(r, c, float(best.flat[s]))
+        # laps fan out from a top: the tracer gives one best line, which from a summit leaves a good lap within 50 m to reach a long
+        # run-out. So per compass sector also take the best way down starting FAN cells out, if it is worth at least FAN_FRAC as much
+        r0, c0 = int(r[0]), int(c[0])
+        rr = np.clip(np.round(r0 - FAN * np.cos(ang)).astype(int), 0, n - 1); cc = np.clip(np.round(c0 + FAN * np.sin(ang)).astype(int), 0, n - 1)
+        val = np.where((q[rr, cc] >= 0) & (z[rr, cc] < z[r0, c0]), best[rr, cc] + (z[r0, c0] - z[rr, cc]) * np.maximum(q[rr, cc], 0), -1)
+        for sec in range(8):
+            m = np.arange(sec * 4, sec * 4 + 4); kb = m[np.argmax(val[m])]
+            if val[kb] <= 0 or val[kb] < FAN_FRAC * best[r0, c0]:
+                continue
+            sr, sc = np.round(r0 + seg * (rr[kb] - r0)).astype(int), np.round(c0 + seg * (cc[kb] - c0)).astype(int)
+            if (q[sr, sc] < 0).any():
+                continue
+            fr, fc = follow(int(rr[kb] * n + cc[kb]))
+            fr, fc = np.r_[sr[:-1], fr].astype(int), np.r_[sc[:-1], fc].astype(int)
+            if used[fr, fc].mean() <= SHARED:
+                keep(fr, fc, float(val[kb]))
     if not out:
         return []
     # the ground around each line
@@ -169,8 +195,8 @@ def merge(found):
     """Best first; drop a line that shares most of its ground with a better one (tiles find the same line from both sides)."""
     taken, keep = set(), []
     for s in sorted(found, key=lambda s: -s["score"]):
-        c = {(int(a // 120), int(b // 120)) for a, b in zip(s["x"], s["y"])}
-        if len(c & taken) > .35 * len(c):
+        c = {(int(a // 30), int(b // 30)) for a, b in zip(s["x"], s["y"])}
+        if len(c & taken) > SHARED * len(c):
             continue
         taken |= c
         keep.append(s)
