@@ -36,6 +36,7 @@ SKIED_M = 150               # a line this close to one of your ski tracks...
 SKIED_SHARE = .3            # ...for this much of its length is a place you know
 STEEP = {"mellow": (0, 16), "medium": (14, 22), "steep": (20, 90)}   # median degrees; they overlap on purpose
 PER_PEAK = 2
+PER_FACE = 2               # lines on one side of one mountain, also zoomed in (else a whole list on one face)
 TREE_GROUPS = ("maple", "birch", "beech", "conifer")
 TREE_SHARE = .3            # "birch" means at least this share of the trunks along the line are birch
 SETTLED = .65               # new snow packs down to about this share of its height within a day or two
@@ -96,6 +97,7 @@ def arrays(spots) -> dict:
     a["lat"], a["lon"] = np.array([m[1] for m in mid]), np.array([m[0] for m in mid])
     a["elev"] = (a["top"] + a["bottom"]) / 2
     a["peak"] = [s["peak"] or s["id"] for s in spots]
+    a["face"] = [(p, None if s["aspect"] is None else round(s["aspect"] / 45) % 8) for p, s in zip(a["peak"], spots)]
     a["terrain"] = .5 * ramp(a["drop"], 80, 650) + .25 * a["tree_q"] * (1 - a["thick"]) + .25 * ramp(a["hectares"], 3, 45)
     # Checked against 32 official backcountry zones (expert picks): they favour a short walk and north-east facing shade.
     asp = np.radians(np.nan_to_num(f("aspect"), nan=180.) - 30)
@@ -305,10 +307,11 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
         ok &= mine < SKIED_SHARE
     total, parts = score(b, v, mode)
     order = [int(i) for i in np.lexsort((-b["terrain"], -total.round(1))) if ok[i]]
-    peaks, picked = Counter(), []
-    for i in order:     # not ten lines on the same mountain
+    peaks, faces, picked = Counter(), Counter(), []
+    for i in order:     # not ten lines on the same mountain, nor (zoomed in) on the same face
         peaks[b["peak"][i]] += 1
-        if bbox or peaks[b["peak"][i]] <= PER_PEAK:
+        faces[b["face"][i]] += 1
+        if faces[b["face"][i]] <= PER_FACE and (bbox or peaks[b["peak"][i]] <= PER_PEAK):
             picked.append(i)
         if len(picked) == limit:
             break

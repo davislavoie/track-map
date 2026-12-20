@@ -61,6 +61,11 @@ def test_defaults_hide_private_and_skied_and_crowded(client):
     assert {"s0", "s2"} <= set(ids(client.get("/api/spots?mode=terrain&skied=true&private=true")))
 
 
+def test_zoomed_in_still_only_a_few_per_face(client):
+    zoomed = ids(client.get("/api/spots?mode=terrain&bbox=-72.3,44.2,-72.1,44.4"))   # only the four "Same" lines, all facing east
+    assert len(zoomed) == spots.PER_FACE
+
+
 def test_filters(client):
     assert ids(client.get("/api/spots?mode=terrain&steep=steep")) == ["s1"]
     assert "s3" not in ids(client.get("/api/spots?mode=terrain&min_drop=200"))
