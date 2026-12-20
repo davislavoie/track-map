@@ -99,7 +99,7 @@ def tile(args):
     lifts = (flags & R_LIFTS) > 0   # only the lift-served part of a ski area is closed: Big Jay, Bolton's Nebraska side stay open
     resort = (flags & R_RESORT > 0) & (distance_transform_edt(~lifts) * 10 * k < LIFT_M) if lifts.any() else np.zeros_like(lifts)
     bad = np.isnan(dem) | np.isnan(op) | np.isnan(slope) | (slope > 43) | (acc == 3) | resort | (flags & (R_WATER | R_CLIFF | R_DEER) > 0) | (ftype == 6) | (ftype == 7) | (road < 20)
-    # mapped streams and rivers, every cell they touch (they are in land_flags too, but a build there lost them in Dec 2026)
+    # mapped streams and rivers, every cell they touch (land_flags has them at 5 m, but a thin band leaks diagonally on the 10 m grid)
     streams = [row[-1].buffer(STREAM_M / k) for row in land.features("stream", (t.c, t.f - n * 10, t.c + n * 10, t.f), ["stream", "river"])]
     if streams:
         bad |= rasterize(streams, out_shape=(n, n), transform=t, fill=0, default_value=1, all_touched=True, dtype="uint8") > 0

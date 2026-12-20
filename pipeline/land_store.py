@@ -361,7 +361,7 @@ def rasters(rows, g):
     f = burn([(s, 1) for s in resorts], g)
     for bit, shapes in ((2, [s.buffer(20 / K) for s in sel("piste", "downhill", "lift")]),
                         (4, [s.buffer(25 / K) for s in sel("piste", "glade", "skitour")]),
-                        (8, sel("notice", "deer")), (16, sel("water") + [s.buffer(5 / K) for s in sel("stream", "river")]), (32, [s.buffer(15 / K) for s in sel("cliff")]),
+                        (8, sel("notice", "deer")), (16, sel("water") + [s.buffer(5 / K) for s in sel("stream")]), (32, [s.buffer(15 / K) for s in sel("cliff")]),
                         (64, [s.buffer(15 / K) for s in [r[3] for r in rows if r[0] == "trail" and r[1] == "path"]] + [s.buffer(15 / K) for s in sel("route", "hiking", "ski", "catamount")]),
                         (128, sel("notice", "natural_area"))):
         f |= burn([(s, bit) for s in shapes], g)
