@@ -14,14 +14,14 @@ export async function init(ctx) {
   const host = document.getElementById('ski-spots');
   if (!host) return console.error('spots: the Ski tab is missing');
   const h = { elev: m => fmt.elev(m), dist: m => fmt.dist(m), snow: cm => snowText(cm, state.units) };
-  const want = { mode: 'today', steep: 'any', drop: 0, walk: 0,  limit: 12,
+  const want = { mode: 'today', steep: 'any', tree: 'any', drop: 0, walk: 0,  limit: 12,
     ...JSON.parse(localStorage.getItem('spots') || '{}'), limit: 12 };
   let data = null, error = null, open = null, asked = 0, markers = [], loadedAt = 0, waiting = false;
   const visible = () => ctx.currentTab() === 'ski';
 
   // ------------------------------------------------------------ data
   async function load() {
-    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, min_drop: want.drop, max_walk: want.walk, private: true, skied: true, avalanche: true,   // always shown; their cards and tags say so
+    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, tree: want.tree, min_drop: want.drop, max_walk: want.walk, private: true, skied: true, avalanche: true,   // always shown; their cards and tags say so
       limit: want.limit });
     { const b = map.getBounds(); q.set('bbox',   // always the map view: zoom out to find more
        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }
@@ -100,6 +100,7 @@ export async function init(ctx) {
       ['Trees', esc(T.treesText(s))],
       ['Slope', `Faces ${esc(T.facing(s.aspect) || 'several ways')}, typically ${Math.round(s.slope[1])}°, steepest tenth over ${Math.round(s.slope[2])}°. ${esc(T.sunText(s))}`],
       ['Land', esc(T.accessText(s)) + (s.natural > .05 ? ' Partly a state natural area: no cutting.' : '')],
+      s.trees?.top?.length && ['Species', esc(s.trees.top.map(([n, v]) => `${n} ${Math.round(v * 100)}%`).join(', ')) + ' <small>(share of trunks, from Forest Service plots)</small>'],
       ['Parking', esc(T.walkText(s, h))],
       ['Known?', esc(T.knownText(s, h)) + (s.skied >= .3 ? ' You have skied here.' : s.been >= .3 ? ' One of your other tracks (not logged as skiing) passes along it.' : '')],
     ].filter(Boolean);
@@ -127,6 +128,7 @@ export async function init(ctx) {
       <div class="spots-modes">${MODES.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
       <div class="spots-filters">
         ${sel('steep', 'Steepness', [['any', 'Any steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}
+        ${sel('tree', 'Trees along the line', [['any', 'Any trees'], ['maple', 'Maple'], ['birch', 'Birch'], ['beech', 'Beech'], ['conifer', 'Conifers']])}
         ${sel('drop', 'Vertical', [[0, 'Any vertical'], [200, `Over ${ft(200, '650 ft')}`], [300, `Over ${ft(300, '1,000 ft')}`], [450, `Over ${ft(450, '1,500 ft')}`]])}
         ${sel('walk', 'Distance from parking to the bottom of the run', [[0, 'Any walk'], [1609, `Under ${F ? '1 mi' : '1.6 km'}`], [3219, `Under ${F ? '2 mi' : '3.2 km'}`], [4828, `Under ${F ? '3 mi' : '4.8 km'}`]])}
       </div>

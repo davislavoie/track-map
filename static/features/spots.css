@@ -4,7 +4,7 @@
 .spots-modes { display: flex; gap: 2px; margin: 10px 0 8px; padding: 3px; background: var(--surface-2); border-radius: 10px; }
 .spots-modes button { flex: 1; border: 0; background: none; border-radius: 8px; padding: 7px 4px; font-size: 13px; color: var(--text-2); }
 .spots-modes button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.spots-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.spots-filters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .spots-filters select { min-width: 0; width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 6px; font-size: 13px; }
 .spots-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 8px 0; font-size: 13px; }
 .spots-checks label { display: flex; gap: 6px; align-items: center; }

@@ -1,6 +1,6 @@
 """Ski spot finder: scores the descents found by pipeline/spots.py with the snow, wind, sun and walk of today.
 
-  GET /api/spots?mode=today|storm|terrain&steep=&min_drop=&max_walk=&private=&skied=&avalanche=&bbox=w,s,e,n&limit=
+  GET /api/spots?mode=today|storm|terrain&steep=&tree=any|maple|birch|beech|conifer&min_drop=&max_walk=&private=&skied=&avalanche=&bbox=w,s,e,n&limit=
       {mode, total, checked, readiness, updated, weather, spots: [best first]}
 
 Every part of a score is 0-1 and is sent along ("parts"), so the page can say why. Nothing about the user leaves this machine:
@@ -36,6 +36,8 @@ SKIED_M = 150               # a line this close to one of your ski tracks...
 SKIED_SHARE = .3            # ...for this much of its length is a place you know
 STEEP = {"mellow": (0, 16), "medium": (14, 22), "steep": (20, 90)}   # median degrees; they overlap on purpose
 PER_PEAK = 2
+TREE_GROUPS = ("maple", "birch", "beech", "conifer")
+TREE_SHARE = .3            # "birch" means at least this share of the trunks along the line are birch
 SETTLED = .65               # new snow packs down to about this share of its height within a day or two
 
 _lock = threading.Lock()
@@ -100,6 +102,9 @@ def arrays(spots) -> dict:
     a["shade"] = .5 * (1 - ramp(a["solar"], .6, 2.8)) + .5 * (np.cos(asp) + 1) / 2
     a["near"] = 1 - ramp(a["walk"], 500, 4000)
     a["stash"] = stash(spots)
+    # tree mix along the line (pipeline/tree_species.py), share of live basal area per group; NaN before that has run
+    for g in TREE_GROUPS:
+        a[f"tree_{g}"] = np.array([(s.get("trees") or {}).get("groups", {}).get(g, np.nan) for s in spots], float)
     return a
 
 
@@ -258,6 +263,7 @@ def readiness(b: dict, v: dict | None) -> dict | None:
 
 @router.get("")
 def find(request: Request, mode: str = Query("today", pattern="^(today|storm|terrain|powder)$"), steep: str = Query("any", pattern="^(any|mellow|medium|steep)$"),
+         tree: str = Query("any", pattern="^(any|maple|birch|beech|conifer)$"),
          min_drop: float = Query(0, ge=0, le=2000), max_walk: float = Query(0, ge=0, le=30000), private: bool = False, skied_too: bool = Query(False, alias="skied"),
          unmapped: bool = False, avalanche: bool = False, bbox: str | None = None, limit: int = Query(12, ge=1, le=60)):
     b = base()
@@ -269,6 +275,8 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
     ok = np.ones(len(b["spots"]), bool)
     if steep in STEEP:
         ok &= (b["slope"] >= STEEP[steep][0]) & (b["slope"] < STEEP[steep][1])
+    if tree != "any":
+        ok &= np.nan_to_num(b[f"tree_{tree}"]) >= TREE_SHARE
     ok &= b["drop"] >= min_drop
     if max_walk:
         ok &= b["walk"] <= max_walk
@@ -303,7 +311,7 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
     for i in picked:
         s = b["spots"][i]
         out.append({**{k: s[k] for k in ("id", "name", "top", "bottom", "drop", "length", "slope", "steep30", "max_near", "open", "open_lo", "src", "hectares", "aspect", "solar", "forest",
-                                         "cut", "access", "natural", "height", "parking", "ski_line", "trail_top", "land", "line", "profile")},
+                                         "cut", "access", "natural", "height", "parking", "ski_line", "trail_top", "land", "line", "profile", "trees") if k in s},
                     "score": round(float(total[i])), "parts": {k: num(x[i]) for k, x in parts.items()}, "skied": round(float(mine[i]), 2), "been": round(float(been[i]), 2), "known": bool(b["known"][i]),
                     "snow": v and {"depth_cm": num(v["depth_cm"][i]), "fc48_cm": num(v["fc48_cm"][i]),
                                    "snow72_cm": num(v["snow72_cm"][i]), "fresh_cm": num(v["fresh"][i]), **(v["state"][i] or {})}})
