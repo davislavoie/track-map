@@ -16,6 +16,8 @@ export async function init(ctx) {
   const h = { elev: m => fmt.elev(m), dist: m => fmt.dist(m), snow: cm => snowText(cm, state.units) };
   const want = { mode: 'today', steep: 'any', tree: 'any', drop: 0, walk: 0,  limit: 12,
     ...JSON.parse(localStorage.getItem('spots') || '{}'), limit: 12 };
+  if (typeof want.tree !== 'string') want.tree = 'any';   // an older page saved the tree choice as NaN (stored as null)
+  if (typeof want.steep !== 'string') want.steep = 'any';
   let data = null, error = null, open = null, asked = 0, markers = [], loadedAt = 0, waiting = false;
   const visible = () => ctx.currentTab() === 'ski';
 
@@ -154,7 +156,7 @@ export async function init(ctx) {
   host.addEventListener('change', e => {
     const k = e.target.dataset.k;
     if (!k) return;
-    want[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'steep' ? e.target.value : +e.target.value;
+    want[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'steep' || k === 'tree' ? e.target.value : +e.target.value;   // steep and tree are words
     want.limit = 12;
     load();
   });
