@@ -375,6 +375,9 @@ button:active { transform: scale(.98); }
   #map-top { top: calc(64px + env(safe-area-inset-top)); }
   #map-top .round-pair { display: none; }
   #map-bottom { bottom: calc(var(--sheet-h, 34vh) + 40px); }   /* above the attribution (i) */
+  /* sheet half or fully up: room for layers, 3D and locate only, so the rest fade out instead of piling onto each other (like Strava) */
+  #compass, #pill-my-routes, #pill-create-route { transition: opacity .2s, visibility .2s; }
+  :root:has(#panel.sheet-half, #panel.sheet-full) :is(#compass, #pill-my-routes, #pill-create-route) { opacity: 0; visibility: hidden; }
   .maplibregl-ctrl-bottom-left { left: 0; bottom: var(--sheet-h, 34vh); }
   .settings { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 78dvh; border-radius: 20px 20px 0 0; z-index: 7; padding-bottom: env(safe-area-inset-bottom); }
   .tiles { grid-template-columns: repeat(5, 1fr); gap: 12px 4px; }

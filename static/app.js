@@ -481,6 +481,8 @@ function onTap(e) {
   const ids = idsAt(e.point, PHONE.matches ? 12 : 8).filter(id => state.byId.has(id));
   if (ids.length === 1) navigate(ids[0]);
   else if (ids.length > 1) showPicker(ids, e.point);
+  // phone: a tap on empty map closes the open activity (not on a photo bubble or other marker, which sit over the map)
+  else if (state.selected && PHONE.matches && !e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) navigate(null);
 }
 
 const clickHandlers = [];
