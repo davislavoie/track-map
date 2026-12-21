@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every plausible descent in REGION, from terrain and forest alone -> GEO_DIR/spots/spots.json.gz (read by app/features/spots.py).
 
-  python pipeline/spots.py [west south east north]     needs grid/* from terrain.py and land_*.py; a C compiler; ~10 min on 8 cores
+  python pipeline/spots.py [west south east north]     needs grid/* from terrain.py, land_*.py and corridors.py; a C compiler; ~20 min on 8 cores
   python pipeline/spots.py tops                         only add parking_top (nearest lot to each line's top) to the existing file
 
 1. quality 0-1 of each 10 m cell = open enough trees x skiable slope x height. Closed land, the lift-served part of ski areas, deer
@@ -97,7 +97,13 @@ def tile(args):
     z = gaussian_filter(np.where(np.isnan(dem), -999, dem), 1).astype("f4")
     tr = trees(np.nan_to_num(op), src)
     # a lone gap in thick woods is not a glade: half the score is the 50 m neighbourhood
-    q = (.5 * tr + .5 * uniform_filter(tr, 7)) * steep(slope) * (.45 + .55 * ramp(dem, 300, 700))
+    # a cut trail through thick woods: openness averages it away at 10 m, corridor.tif (pipeline/corridors.py, 1.4 m lidar) sees the
+    # strip. Not looked at (NaN) = openness alone. The woods either side don't count against it.
+    co = read("corridor", w) / 100 if (GEO / "grid/corridor.tif").exists() else np.full((n, n), np.nan)
+    cut = np.where(np.isfinite(co), .7 * ramp(np.nan_to_num(co), .5, .75), 0)
+    tr = np.maximum(tr, cut)
+    ground = steep(slope) * (.45 + .55 * ramp(dem, 300, 700))
+    q = np.maximum((.5 * tr + .5 * uniform_filter(tr, 7)) * ground, cut * ground)
     lifts = (flags & R_LIFTS) > 0   # only the lift-served part of a ski area is closed: Big Jay, Bolton's Nebraska side stay open
     resort = (flags & R_RESORT > 0) & (distance_transform_edt(~lifts) * 10 * k < LIFT_M) if lifts.any() else np.zeros_like(lifts)
     bad = np.isnan(dem) | np.isnan(op) | np.isnan(slope) | (slope > 43) | (acc == 3) | resort | (flags & (R_WATER | R_CLIFF | R_DEER) > 0) | (ftype == 6) | (ftype == 7) | (road < 20)
