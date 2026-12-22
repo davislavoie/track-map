@@ -239,6 +239,7 @@ body.panel-hidden #panel { transform: translateX(calc(-100% - 24px)); opacity: 0
 body.panel-compact #panel { bottom: auto; }
 body.panel-compact #panel > section, body.panel-compact #panel-handle { display: none; }
 body.panel-compact #panel-top { padding-bottom: 2px; }
+body.panel-compact .main-tabs button[aria-selected="true"] { color: var(--text-2); box-shadow: inset 0 -3px 0 var(--line); }   /* folded: no tab is open, so none is orange */
 .lbl { display: none; }
 #panel-handle { position: fixed; z-index: 2; left: calc(var(--panel-now) + 12px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; background: var(--surface); border-radius: 0 12px 12px 0; box-shadow: 4px 4px 14px rgb(0 0 0 / .12); overflow: hidden; transition: left .25s var(--ease); }
 body.panel-hidden #panel-handle { left: 0; }
