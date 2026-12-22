@@ -178,7 +178,7 @@
     },
     {
      "name": "Location: OpenStreetMap",
-     "url": "https://nominatim.openstreetmap.org (OSM feature 'Butternut Cabin (Sleepy Hollow Inn)')"
+     "url": "https://www.openstreetmap.org/way/261426205"
     }
    ]
   },
@@ -397,7 +397,7 @@
    "operator": "Bolton Valley Resort",
    "sources": [
     {
-     "name": "OpenStreetMap",
+     "name": "Bolton Valley",
      "url": "https://www.boltonvalley.com/"
     },
     {
@@ -595,7 +595,7 @@
    "sources": [
     {
      "name": "OpenStreetMap",
-     "url": "https://www.outdoors.org/destinations/new-hampshire/"
+     "url": "https://www.openstreetmap.org/node/419229481"
     },
     {
      "name": "Location: OpenStreetMap",
@@ -616,7 +616,7 @@
    "sources": [
     {
      "name": "AMC",
-     "url": "https://www.outdoors.org/destinations/new-hampshire/highland-center-at-crawford-notch/"
+     "url": "https://www.outdoors.org/destinations/new-hampshire/highland-center/"
     }
    ]
   },
@@ -632,11 +632,11 @@
    "sources": [
     {
      "name": "AMC",
-     "url": "https://www.outdoors.org/destinations/new-hampshire/"
+     "url": "https://www.outdoors.org/destinations/new-hampshire/joe-dodge-lodge/"
     },
     {
      "name": "Location: OpenStreetMap",
-     "url": "https://nominatim.openstreetmap.org (OSM Joe Dodge Lodge)"
+     "url": "https://www.openstreetmap.org/way/251202983"
     }
    ]
   },
@@ -832,7 +832,7 @@
    "access": "members",
    "sources": [
     {
-     "name": "OpenStreetMap / NHPR",
+     "name": "NHPR",
      "url": "https://www.nhpr.org/arts-culture/2019-03-22/wind-footsteps-white-snow-spending-the-night-at-mount-washingtons-harvard-cabin"
     },
     {
@@ -850,7 +850,7 @@
    "sources": [
     {
      "name": "OpenStreetMap",
-     "url": "https://www.openstreetmap.org/way/12453409380"
+     "url": "https://www.openstreetmap.org/node/12453409380"
     }
    ]
   },
@@ -879,11 +879,11 @@
    "sources": [
     {
      "name": "Dartmouth",
-     "url": "https://outdoors.dartmouth.edu/services/ravine_lodge/reservations.html"
+     "url": "https://outdoors.dartmouth.edu/facilities/moosilauke-ravine-lodge"
     },
     {
      "name": "Location: OpenStreetMap",
-     "url": "https://nominatim.openstreetmap.org (OSM feature)"
+     "url": "https://www.openstreetmap.org/way/200860627"
     }
    ]
   },
@@ -898,7 +898,7 @@
    "note": "Name matches no entry on DOC cabin list; verify",
    "sources": [
     {
-     "name": "OpenStreetMap",
+     "name": "Dartmouth Outdoors",
      "url": "https://outdoors.dartmouth.edu/facilities/cabins/find-cabin"
     },
     {
@@ -1255,7 +1255,7 @@
    "note": "Reservation hut",
    "sources": [
     {
-     "name": "Vermont Huts Association",
+     "name": "SectionHiker",
      "url": "https://sectionhiker.com/vermont-huts-trails-gales-retreat-hut-trip/"
     },
     {

@@ -100,10 +100,18 @@ export async function init(ctx) {
     return card({ title: r.name, kind: 'Ski resort', color: t.open ? PINS['poi-resort-open'][0] : PINS['poi-resort'][0], lat: r.lat, lon: r.lon, facts: fx,
       actions: [`<button type="button" data-resort="${esc(r.id)}">Snow report and cams</button>`] });
   }
+  const VT = 'https://geodata.vermont.gov/datasets/', FROM = {   // who mapped it, when it was not OpenStreetMap
+    vt_parking: ['Vermont ANR, state land parking', `${VT}7def0a00b4184a2d90ed896d65ee4c1a`], vt_recsites: ['Vermont ANR, recreation sites', `${VT}9f1607543b884d4590a0dbeb00deafa5`],
+    usfs_recsites: ['US Forest Service recreation sites', 'https://data.fs.usda.gov/geodata/edw/datasets.php'] };
+  function parkSource(p, { lat, lng }) {
+    if (FROM[p.src]) return { name: FROM[p.src][0], url: FROM[p.src][1] };
+    const la = lat.toFixed(5), lo = lng.toFixed(5);   // the lot itself, or a marker on the spot (tiles saved by the browser before they had the id)
+    return { name: 'OpenStreetMap', url: `https://www.openstreetmap.org/${p.osm || `?mlat=${la}&mlon=${lo}#map=17/${la}/${lo}`}` };
+  }
   function parkCard(p, ll) {
     const th = p.layer === 'trailhead', sure = p.winter === 'yes' ? 'Listed as open in winter' : p.winter === 'likely' ? 'By a plowed road' : 'May not be plowed';
     return card({ title: p.name || (th ? 'Trailhead' : 'Parking'), kind: th ? 'Trailhead' : 'Parking', color: th ? PINS['poi-trailhead'][0] : PINS['poi-parking'][0],
-      lat: ll.lat, lon: ll.lng, facts: th ? [] : [sure], sources: [{ name: 'OpenStreetMap', url: `https://www.openstreetmap.org/#map=17/${ll.lat}/${ll.lng}` }] });
+      lat: ll.lat, lon: ll.lng, facts: th ? [] : [sure], sources: [parkSource(p, ll)] });
   }
   function open(html, ll) {
     popup?.remove();

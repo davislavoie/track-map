@@ -48,3 +48,12 @@ def test_ids_index_the_list(monkeypatch):
     monkeypatch.setattr(S, "_curated", lambda: [])
     out = S.build()["shelters"]
     assert all(s["id"] == i for i, s in enumerate(out))
+
+
+def test_source_links_are_real_addresses():
+    import re
+    text = (Path(__file__).parent.parent / "app/features/shelters.json").read_text()
+    urls = re.findall(r'"url": "([^"]*)"', text)
+    assert urls and [u for u in urls if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", u)] == []
+    # node ids passed 10 billion long ago; ways and relations are far below that
+    assert [u for u in urls if re.search(r"openstreetmap\.org/(way|relation)/\d{11}", u)] == []
