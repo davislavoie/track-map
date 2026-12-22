@@ -44,7 +44,7 @@ export async function init(ctx) {
   document.head.append(link);
 
   const opt = (k, d) => (localStorage.getItem(k) ?? d) === '1';
-  const s = { hz: null, on: false, pin: JSON.parse(localStorage.getItem('sky-pin') || 'null'), event: localStorage.getItem('sky-event') || 'sunset',
+  const s = { hz: null, on: false, pin: null, event: localStorage.getItem('sky-event') || 'sunset',
     curve3d: opt('sky-curve', '0'), trees: opt('sky-trees', '1'), shade: opt('sky-shade', '0'),
     day: isoDay(new Date()), t: new Date(), from: null, to: null, events: [], curve: null, spots: [] };
   let marker = null, timer = null;
@@ -289,7 +289,6 @@ export async function init(ctx) {
   }
   function movePin(lngLat) {
     s.pin = [+lngLat.lng.toFixed(5), +lngLat.lat.toFixed(5)];
-    localStorage.setItem('sky-pin', JSON.stringify(s.pin));
     marker?.setLngLat(s.pin);
     computeDay(); setTime(s.t);
   }
@@ -353,14 +352,13 @@ export async function init(ctx) {
     pill?.set('Sun & Moon', on);
     play(false);
     if (on) {
-      if (!s.pin) { const c = map.getCenter(); s.pin = [+c.lng.toFixed(5), +c.lat.toFixed(5)]; }
+      const c = map.getCenter().wrap(); s.pin = [+c.lng.toFixed(5), +c.lat.toFixed(5)];   // always where you are looking
       marker = new maplibregl.Marker({ color: '#e0533d', draggable: true }).setLngLat(s.pin).addTo(map);
       marker.on('dragend', () => movePin(marker.getLngLat()));
       style();
       s.day = isoDay(new Date()); dateEl.value = s.day;
       watchEl.value = s.event;
       refresh(new Date());
-      if (!map.getBounds().contains(s.pin)) map.easeTo({ center: s.pin, duration: 600 });
     } else {
       marker?.remove(); marker = null;
       s.spots = []; dropView();
