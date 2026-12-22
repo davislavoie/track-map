@@ -252,7 +252,6 @@ body.panel-hidden #panel-handle { left: 0; }
 .round.word { font-weight: 700; font-size: 15px; }
 .round[aria-pressed="true"], .round.on { background: var(--accent); color: var(--on-accent); }
 .round.plain { box-shadow: none; width: 38px; height: 38px; }
-.round[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; border-radius: 10px; background: var(--sun); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 19px; text-align: center; }
 .round-pair { border-radius: 23px; background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; }
 .round-pair .round { box-shadow: none; border-radius: 0; height: 42px; }
 .round-stack { position: fixed; z-index: 1; right: 14px; display: flex; flex-direction: column; gap: 10px; }

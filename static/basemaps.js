@@ -12,10 +12,10 @@ const VCGI = 'https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services';
 export const PHOTOS = { 2024: ['2024, 30 cm', 19], 2023: ['2023, 15 cm', 20], 2022: ['2022, 30 cm', 19] };
 const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
-  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c' },
-  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .5, contourEdge: 'rgba(0,0,0,.25)', water: '#d6e9f8' },
-  topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#7b7f86', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .5, water: '#4f7c9d' },
-  dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#a9adb4', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .25, water: '#8fb4d0' },
+  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c', stream: '#3b8bf0', streamEdge: 'rgba(255,255,255,.55)' },
+  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .5, contourEdge: 'rgba(0,0,0,.25)', water: '#d6e9f8', stream: '#4d9bff', streamEdge: 'rgba(0,0,0,.45)' },
+  topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#7b7f86', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .5, water: '#4f7c9d', stream: '#6fa0c8' },
+  dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#a9adb4', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .25, water: '#8fb4d0', stream: '#3f6f96' },
 };
 
 let dem = null;
@@ -57,17 +57,25 @@ function names(c, feet) {
     layout: { 'text-field': o.field || name, 'text-font': o.font || FONT, 'text-size': o.size || 12, 'text-max-width': 8, ...o.layout },
     paint: { 'text-color': o.color || c.text, 'text-halo-color': c.halo, 'text-halo-width': o.halo || 1.5, ...o.paint },
   });
+  const river = cls('river', 'canal'), brook = ['!', river];
+  const water = [
+    ...(c.streamEdge ? [{ id: 'w-river-edge', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 8, filter: river, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.streamEdge, 'line-width': z(8, 1.8, 12, 3.4, 16, 6) } },
+      { id: 'w-stream-edge', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 12, filter: brook, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.streamEdge, 'line-opacity': z(12, 0, 13, 1), 'line-width': z(12, 1.4, 16, 3.4) } }] : []),
+    { id: 'w-river', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 8, filter: river, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.stream, 'line-width': z(8, 1, 12, 2, 16, 4) } },
+    { id: 'w-stream', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 12, filter: brook, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.stream, 'line-opacity': z(12, 0, 13, .9), 'line-width': z(12, .6, 16, 1.8) } },
+  ];
   return [
+    ...water,
     ...road('minor', cls('minor', 'service', 'track'), 12.5, [12.5, .6, 15, 2.2, 18, 8]),
     ...road('major', cls('secondary', 'tertiary'), 9, [9, .6, 12, 1.6, 15, 4, 18, 12]),
     ...road('main', cls('motorway', 'trunk', 'primary'), 6, [6, .7, 10, 1.8, 14, 4.5, 18, 15]),
-    { id: 'n-trail-edge', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11.5, filter: cls('path'), paint: { 'line-color': c.trailEdge, 'line-opacity': z(11.5, 0, 12.5, 1), 'line-width': z(11.5, 1.4, 16, 3.2) } },
-    { id: 'n-trail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11.5, filter: cls('path'), paint: { 'line-color': c.trail, 'line-opacity': z(11.5, 0, 12.5, .9), 'line-width': z(11.5, .6, 16, 1.6), 'line-dasharray': [3, 1.6] } },
+    { id: 'n-trail-edge', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 10.5, filter: cls('path'), paint: { 'line-color': c.trailEdge, 'line-opacity': z(10.5, 0, 11.5, 1), 'line-width': z(10.5, 2, 13, 3.6, 16, 5) } },
+    { id: 'n-trail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 10.5, filter: cls('path'), paint: { 'line-color': c.trail, 'line-opacity': z(10.5, 0, 11.5, .95), 'line-width': z(10.5, 1, 13, 1.9, 16, 2.8), 'line-dasharray': [3, 1.6] } },
     { id: 'n-border', type: 'line', source: 'osm', 'source-layer': 'boundary', filter: ['<=', ['coalesce', ['get', 'admin_level'], 99], 4], paint: { 'line-color': c.text, 'line-opacity': .35, 'line-width': 1, 'line-dasharray': [4, 3] } },
-    label('trail-name', 'transportation_name', cls('path'), { minzoom: 12.5, size: z(12.5, 10, 16, 12), color: c.trail, font: ITALIC, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-padding': 4 } }),
+    label('trail-name', 'transportation_name', cls('path'), { minzoom: 11.5, size: z(11.5, 11, 14, 13, 16, 14), color: c.trail, font: ITALIC, halo: 2.2, layout: { 'symbol-placement': 'line', 'symbol-spacing': 320, 'text-padding': 4 } }),
     label('road-name', 'transportation_name', ['!', cls('path')], { minzoom: 13, size: 11, layout: { 'symbol-placement': 'line', 'symbol-spacing': 350 } }),
     label('water', 'water_name', null, { minzoom: 9, size: z(9, 11, 14, 13), color: c.water, font: ITALIC }),
-    label('stream', 'waterway', ['has', 'name'], { minzoom: 13.5, size: 11, color: c.water, font: ITALIC, layout: { 'symbol-placement': 'line' } }),
+    label('stream', 'waterway', ['has', 'name'], { minzoom: 12.5, size: z(12.5, 11, 15, 12), color: c.water, font: ITALIC, layout: { 'symbol-placement': 'line' } }),
     label('peak', 'mountain_peak', ['has', 'name'], { minzoom: 10.5, size: z(10.5, 11, 14, 13), font: BOLD, halo: 1.8,
       field: ['format', '▲\n', { 'font-scale': .75 }, name, {}, '\n', {}, ['case', ['has', 'ele'], ['concat', ['number-format', ['coalesce', ['get', feet ? 'ele_ft' : 'ele'], 0], {}], feet ? ' ft' : ' m'], ''], { 'font-scale': .82, 'text-font': ['literal', FONT] }],
       layout: { 'symbol-sort-key': ['get', 'rank'], 'text-padding': 6, 'text-line-height': 1.1 } }),
@@ -123,7 +131,6 @@ export function style(base, o) {
       fill('b-town', 'landuse', cls('residential', 'commercial', 'industrial'), d ? '#2f3035' : '#eceef0', .7),
       { id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': z(8, .55, 13, .38), 'hillshade-shadow-color': d ? '#000000' : '#5c6b78', 'hillshade-highlight-color': d ? '#6a6d75' : '#ffffff', 'hillshade-accent-color': d ? '#111214' : '#8a97a3', 'hillshade-illumination-direction': 315 } },
       fill('b-water', 'water', null, d ? '#1b2a38' : '#bcd3e3'),
-      { id: 'b-stream', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': d ? '#2b4459' : '#9fc0d6', 'line-width': z(11, .6, 16, 2) } },
       { ...fill('b-building', 'building', null, d ? '#3a3c42' : '#d8dde1'), minzoom: 14 });
   }
   if (c.shade) {   // soft relief shading over the pictures: in 2D the ridges stand up out of the map
@@ -134,7 +141,7 @@ export function style(base, o) {
       'hillshade-highlight-color': 'rgba(255,255,255,.35)', 'hillshade-accent-color': 'rgba(0,0,0,.25)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
   }
   const hide = on => l => (on ? l : { ...l, layout: { ...l.layout, visibility: 'none' } });
-  const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(l => hide(l.id.startsWith('r-') || l.id === 'n-road-name' ? o.roads : o.names)(l))];
+  const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(l => l.id.startsWith('w-') ? l : hide(l.id.startsWith('r-') || l.id === 'n-road-name' ? o.roads : o.names)(l))];
   s.layers.push(...over.filter(l => l.type !== 'symbol'), ...over.filter(l => l.type === 'symbol'));   // app.js puts the tracks between the two
   return s;
 }

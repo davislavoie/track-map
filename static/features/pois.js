@@ -151,14 +151,9 @@ export async function init(ctx) {
     shelters ??= s; resorts ??= r; landVersion ??= l?.version;
     draw(); ctx.refreshLegend();
   }
-  const key = ([c, t]) => `<div class="poi-key"><i style="background:${c}"></i>${t}</div>`;
   ctx.addLayerToggle({
     id: 'pois', group: 'On the ground', label: 'Places', desc: 'Huts and shelters, trailheads and parking, ski resorts', controls: chips,
     show() { on = true; load(); },
     hide() { on = false; undraw(); popup?.remove(); },
-    legend: () => [...Object.values(SHELTER).map(([t, c]) => [c, t]), [PINS['poi-trailhead'][0], 'Trailhead'], [PINS['poi-parking'][0], 'Winter parking'],
-      [PINS['poi-resort-open'][0], 'Ski resort, lifts running']].map(key).join('')
-      + (shelters?.unlocated?.length ? `<details class="poi-more"><summary>${shelters.unlocated.length} more huts with no public location</summary><ul>${shelters.unlocated.map(u =>
-        `<li>${link(u.sources[0].url, u.name)}${u.operator ? ` <span>${esc(u.operator)}</span>` : ''}</li>`).join('')}</ul><small>Some give directions only when you book.</small></details>` : ''),
   });
 }

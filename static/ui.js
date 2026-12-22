@@ -152,8 +152,6 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     $('legend').hidden = !shown.length || !$('settings').hidden;
     const lg = $('legend'), open = lg.classList.contains('open');
     lg.innerHTML = `<button type="button" class="legend-chip" aria-expanded="${open}">Legend</button>` + shown.map(l => `<div><b>${esc(l.label)}</b>${typeof l.legend === 'function' ? l.legend() : l.legend}</div>`).join('');
-    const n = layers.filter(l => l.on && !DETAILS.includes(l.id) && l.id !== 'photos').length;
-    $('layers-btn').dataset.n = n || '';
     $('layers-btn').classList.toggle('on', !$('settings').hidden);
   }
   $('legend').addEventListener('click', e => {   // phones: the legend folds to a chip

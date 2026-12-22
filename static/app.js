@@ -1065,7 +1065,7 @@ $('tabs').addEventListener('click', e => {
 
 const layers = []; // {id, group, label, desc, legend, show(), hide(), controls, on}
 const savedLayers = new Set(JSON.parse(localStorage.getItem('layers') || '[]'));
-if (savedLayers.delete('shelters')) savedLayers.add('pois');   // Places took over shelters, resorts and parking
+if (savedLayers.delete('shelters') || !localStorage.getItem('pois-default')) { savedLayers.add('pois'); localStorage.setItem('pois-default', '1'); }   // Places on by default   // Places took over shelters, resorts and parking
 savedLayers.delete('resorts'); savedLayers.delete('land-parking');
 function setLayer(id, on) {
   const l = layers.find(x => x.id === id);
