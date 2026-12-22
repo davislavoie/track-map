@@ -2,6 +2,7 @@
 
   GET /api/land/info                             layers available, classes, vintages, credits
   GET /api/land/point?lat&lon                    whose land, forest, openness, notices, nearest parking/trail/road
+  GET /api/land/trail?lat&lon&reach&roads        the whole trail or ski run at a click: line, length, climb, profile
   GET /api/land/tiles/{layer}/{z}/{x}/{y}.png    raster overlays
   GET /api/land/mvt/{layer}/{z}/{x}/{y}.pbf      vector tiles: trails, ski, parking, notices
 
@@ -280,6 +281,91 @@ def api_point(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=
     return point(lat, lon)
 
 
+# ------------------------------------------------------------ one trail
+PATHS = ("path", "footway", "bridleway", "steps")
+RUNS = ("downhill", "glade", "nordic", "skitour", "backcountry")
+EDGE = (-73.549, 43.551, -70.951, 45.069)   # the trail data is cut off here (pipeline/land_common.py REGION, 0.05 degrees wider)
+JOIN = 30   # m: pieces of one trail that end this close together belong together (road crossings, sloppy mapping)
+
+
+def _is_line(g) -> bool:
+    return g.geom_type in ("LineString", "MultiLineString")
+
+
+def _whole(layer, name, start, k) -> list:
+    """Every piece with this name that connects to start, piece by piece ("Loop Trail" exists in many towns)."""
+    pad, got, todo = JOIN / k, {shapely.to_wkb(start): start}, [start]
+    while todo:
+        g = todo.pop()
+        b = g.bounds
+        for _, _, n, _, h in features(layer, (b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad)):
+            w = shapely.to_wkb(h)
+            if n == name and w not in got and _is_line(h) and g.distance(h) <= pad:
+                got[w] = h
+                todo.append(h)
+    return list(got.values())
+
+
+def _climb(line, k) -> dict:
+    """Climb and profile of one line, from its lower end. Empty where there is no terrain model."""
+    from . import routes
+    c = shapely.get_coordinates(shapely.segmentize(line, 15 / k))
+    lon, lat = np.degrees(c[:, 0] / R), np.degrees(2 * np.arctan(np.exp(c[:, 1] / R)) - np.pi / 2)
+    got = routes.dem.sample(lon, lat)
+    d = routes.cumdist(lon, lat)
+    if got is None or d[-1] <= 0:
+        return {}
+    e = got[0]
+    if e[0] > e[-1]:
+        d, e = d[-1] - d[::-1], e[::-1]
+    u, v, _ = routes.smooth(d, e, 60)
+    up, down = routes.climb(v)
+    at = np.linspace(0, u[-1], 100)
+    return {"gain_m": round(up), "loss_m": round(down), "low_m": round(float(v.min())), "high_m": round(float(v.max())),
+            "profile": [[round(a), round(b, 1)] for a, b in zip(at.tolist(), np.interp(at, u, v).tolist())]}
+
+
+def trail(lat: float, lon: float, reach: float = 30, roads: bool = False) -> dict | None:
+    """The trail or ski run within reach metres of a point, all of it. A named one is preferred over a slightly closer nameless one."""
+    x, y = (float(v) for v in to_merc(lon, lat))
+    k, p = ground(lat), shapely.Point(x, y)
+    m = reach / k
+    near = [(p.distance(g), l, kd, n, a, g) for l, kd, n, a, g in features(("trail", "piste", "route"), (x - m, y - m, x + m, y + m)) if _is_line(g)]
+    near = [t for t in near if t[0] <= m]
+    ways = [t for t in near if (t[1] == "trail" and (t[2] in PATHS or roads and t[2] == "track")) or (t[1] == "piste" and t[2] in RUNS)]
+    if not ways:
+        return None
+    _, layer, kind, name, a, g = min(ways, key=lambda t: t[0] + (0 if t[3] else m / 3))
+    # signed routes that use this piece: the Long Trail over a stretch with a name of its own
+    on = {t[3]: t for t in near if t[1] == "route" and t[2] in ("hiking", "ski") and t[3] and t[5].distance(g.interpolate(.5, normalized=True)) * k < 15}
+    if layer == "trail" and not name and on:
+        name = min(on, key=lambda n: on[n][5].length)
+    if layer == "trail" and name in on:   # the route's own line has no gaps where it shares a road or another trail
+        a, parts = {**a, **on[name][4]}, [on[name][5]]
+    else:
+        parts = _whole(layer, name, g, k) if name else [g]
+    line = shapely.line_merge(shapely.union_all(parts))
+    pieces = [q for q in shapely.get_parts(line) if q.length]
+    metres = lambda q: q.length * ground(float(to_lonlat(0, q.centroid.y)[1]))
+    total, main = sum(map(metres, pieces)), max(pieces, key=metres)
+    out = {"name": name or None, "layer": layer, "kind": kind, "length_m": round(total), "private": a.get("access") in ("no", "private"),
+           "difficulty": a.get("difficulty"), "operator": a.get("operator"), "osm": a.get("osm"), "routes": sorted(n for n in on if n != name)}
+    (w, s), (e, n) = to_lonlat(*line.bounds[:2]), to_lonlat(*line.bounds[2:])
+    out["cut"] = w < EDGE[0] or s < EDGE[1] or e > EDGE[2] or n > EDGE[3]
+    if metres(main) >= .9 * total:   # one line, give or take a spur: a profile makes sense
+        out |= _climb(main, k)
+    lines = [[[round(float(v), 6) for v in to_lonlat(*c)] for c in q.coords] for q in pieces]
+    return out | {"geometry": {"type": "MultiLineString", "coordinates": lines}}
+
+
+@router.get("/trail")
+def api_trail(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=-70), reach: float = Query(30, ge=5, le=800), roads: bool = False):
+    found = trail(lat, lon, reach, roads)
+    if found is None:
+        raise HTTPException(404, "No trail here")
+    return found
+
+
 @router.get("/info")
 def info():
     return JSONResponse({"layers": available(), "vectors": _db() is not None, "access": ACCESS, "land_type": LAND_TYPE, "forest": FOREST, "rasters": vintages(), "sources": meta(),
@@ -451,7 +537,8 @@ def _mvt(layer: str, z: int, x: int, y: int, _stamp: int) -> bytes:
             if g.is_empty:
                 continue
             rows.append((g, {"k": kind, "layer": lay, "name": name or None, "difficulty": a.get("difficulty"), "quality": a.get("quality"), "winter": a.get("winter"),
-                             "year": a.get("year"), "note": a.get("note"), "fee": a.get("fee"), "season": a.get("season"), "src": a.get("src"), "ref": a.get("ref")}))
+                             "year": a.get("year"), "note": a.get("note"), "fee": a.get("fee"), "season": a.get("season"), "src": a.get("src"), "ref": a.get("ref"),
+                             "osm": a.get("osm") if lay in ("parking", "trailhead") else None}))
     return encode_mvt(layer, rows)
 
 

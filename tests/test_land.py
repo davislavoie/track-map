@@ -91,6 +91,19 @@ def test_nearest_parking_skips_lots_closed_in_winter(world):
     assert L.nearest("cliff", *at(0, 0)) == []
 
 
+def test_trail_joins_its_pieces_and_no_others(world):
+    db = sqlite3.connect(L.DB)
+    for i, (name, pts) in enumerate([("Ridge", [(2010, -2000), (3000, -2000)]), ("Ridge", [(5000, -2000), (5500, -2000)]), (None, [(1000, -1990), (1000, -1500)])], 100):
+        g = shapely.LineString([(X + a, Y + b) for a, b in pts]); b = g.bounds
+        db.execute("INSERT INTO feat VALUES(?,?,?,?,?,?)", (i, "trail", "path", name, "{}", shapely.to_wkb(g)))
+        db.execute("INSERT INTO box VALUES(?,?,?,?,?,?)", (i, b[0], b[2], b[1], b[3], "trail"))
+    db.commit(); db.close(); L._local.__dict__.clear()
+    t = L.trail(*at(500, -1995))
+    assert t["name"] == "Ridge" and t["length_m"] == pytest.approx(2990 * L.ground(LAT), rel=.005)   # over the 10 m gap, not the far one
+    assert L.trail(*at(1000, -1700))["name"] is None
+    assert L.trail(*at(1000, 3000)) is None
+
+
 def test_api(world):
     app = FastAPI(); app.include_router(L.router, prefix="/api")
     c = TestClient(app)

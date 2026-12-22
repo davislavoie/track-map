@@ -480,17 +480,19 @@ map.on('touchend', e => {
 map.on('click', e => { if (performance.now() - tappedAt > 700) onTap(e); });
 function onTap(e) {
   hidePicker();
+  dispatchEvent(new Event('trackmap:tap'));
   if (clickHandlers.some(fn => fn(e))) return; // a feature used this tap
   if (!map.getLayer('tracks-hit')) return;
   const ids = idsAt(e.point, PHONE.matches ? 12 : 8).filter(id => state.byId.has(id));
   if (ids.length === 1) navigate(ids[0]);
   else if (ids.length > 1) showPicker(ids, e.point);
+  else if (lineHandlers.some(fn => fn(e))) return;
   // a tap or click on empty map closes the open activity (not on a photo bubble or other marker, which sit over the map)
   else if (state.selected && !e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) navigate(null);
   else if (!e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) compact();
 }
 
-const clickHandlers = [], holdHandlers = [];
+const clickHandlers = [], lineHandlers = [], holdHandlers = [];
 
 function showPicker(ids, pt) {
   const acts = ids.map(id => state.byId.get(id)).sort((a, b) => b.start - a.start);
@@ -1101,6 +1103,8 @@ const ctx = {
   onPhoto: () => state.base === 'satellite',
   /** fn(e) sees map taps first (after markers); return true if you used it. first: before the others, for taps on your own icons. */
   onMapClick(fn, first = false) { if (first) clickHandlers.unshift(fn); else clickHandlers.push(fn); },
+  /** Like onMapClick, but only for taps that no feature used and that are not on one of your tracks. */
+  onMapClickLast(fn) { lineHandlers.push(fn); },
   // press and hold (or right-click) on the map: what is here. Layers that describe a spot (land, terrain, tree types) answer it
   // instead of a plain click, so a click only ever picks tracks and pins. here.js detects the hold and calls mapHold.
   onMapHold(fn) { holdHandlers.push(fn); },
