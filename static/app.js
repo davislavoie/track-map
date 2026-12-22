@@ -489,7 +489,7 @@ function onTap(e) {
   else if (lineHandlers.some(fn => fn(e))) return;
   // a tap or click on empty map closes the open activity (not on a photo bubble or other marker, which sit over the map)
   else if (state.selected && !e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) navigate(null);
-  else if (!e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) compact();
+  else if (!e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) fold();
 }
 
 const clickHandlers = [], lineHandlers = [], holdHandlers = [];
@@ -523,7 +523,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || v.open) return; // Escape closes the full-screen viewer by itself
   if (!$('picker').hidden) hidePicker();
   else if (state.selected) navigate(null);
-  else compact();
+  else fold();
 });
 
 // ------------------------------------------------------------ routing (#/a/<id>, back button works on phones)
@@ -539,7 +539,11 @@ async function route() {
   const id = m ? decodeURIComponent(m[1]) : null;
   if (!id) return clearSelection();
   if (!state.byId.has(id)) return;
-  if (id === state.selected && state.detail) return;
+  if (id === state.selected && state.detail) {   // clicked again: bring its page back if it was put away
+    reveal();
+    if (PHONE.matches && $('panel').classList.contains('sheet-down')) setSheet('half');
+    return;
+  }
   stopFlight();
   clearPhotos();
   state.selected = id;
@@ -589,7 +593,7 @@ function panelPadding() {
     const h = $('panel').getBoundingClientRect().height;
     return { top: 70, left: 30, right: 30, bottom: Math.min(h, innerHeight * 0.55) + 24 };
   }
-  return { top: ui?.panelSize() === 'compact' ? 150 : 80, right: 60, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ['hidden', 'compact'].includes(ui?.panelSize()) ? 90 : $('panel').getBoundingClientRect().right + 80 };
+  return { top: 80, right: 60, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ui?.panelSize() === 'hidden' ? 90 : $('panel').getBoundingClientRect().right + 80 };
 }
 function fitTo(b, animate = true) {
   const bounds = [[b[0], b[1]], [b[2], b[3]]];
@@ -1039,9 +1043,9 @@ function renderTabs() {
   $('tabs').innerHTML = tabs.filter(t => !t.hidden).map(t => `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${esc(t.label)}</button>`).join('');
 }
 /** Something opened in the panel: bring it back if it was hidden (F or the edge tab). */
-function reveal() { if (['hidden', 'compact'].includes(ui?.panelSize())) ui.setPanel('normal'); }
-/** Computer, nothing open: back to just the search bar (like Strava's map). */
-function compact() { if (!PHONE.matches && !state.selected && tab === 'activities' && !$('search').value && ui?.panelSize() === 'normal') ui.setPanel('compact'); }
+function reveal() { if (ui?.panelSize() === 'hidden') ui.setPanel('normal'); }
+/** Computer, nothing open: back to just the small search button. */
+function fold() { if (!PHONE.matches && !state.selected && tab === 'activities' && !$('search').value && ui?.panelSize() === 'normal') ui.setPanel('hidden'); }
 function showTab(id) {
   if (id === tab) return;
   const from = tabs.find(t => t.id === tab), to = tabs.find(t => t.id === id);

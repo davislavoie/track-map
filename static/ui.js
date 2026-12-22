@@ -44,14 +44,13 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   $('terrain').onclick = toggle3D;
   const show3D = () => { $('terrain').textContent = state.terrain ? '2D' : '3D'; $('terrain').title = state.terrain ? 'Back to a flat map' : '3D view: right-drag or two fingers to tilt and turn'; $('terrain').setAttribute('aria-pressed', state.terrain); };
 
-  // ------------------------------------------------ the panel: compact (search bar and tabs), normal, wide or hidden
+  // ------------------------------------------------ the panel: normal, wide or hidden (only the small search button; a computer starts this way)
   let size = 'normal';
   function setPanel(next) {
     if (next === size) return;
     size = next;
     body.classList.toggle('panel-hidden', size === 'hidden');
     body.classList.toggle('panel-wide', size === 'wide');
-    body.classList.toggle('panel-compact', size === 'compact');   // computer: only the search bar and tabs, like the big map apps
     $('panel').inert = size === 'hidden' && !PHONE.matches;
     drawHandle();
     for (const t of [280, 700]) setTimeout(() => { dispatchEvent(new Event('resize')); map.resize(); onPanel?.(size); }, t);   // charts fit the new width once it is there
@@ -87,7 +86,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       actions.append(...['pill-create-route', 'pill-my-routes'].map(el).filter(Boolean));
     }
   }
-  PHONE.addEventListener('change', () => { place(); if (PHONE.matches && size === 'compact') setPanel('normal'); });
+  PHONE.addEventListener('change', () => { place(); if (PHONE.matches && size === 'hidden') setPanel('normal'); });
   place();
 
   // ------------------------------------------------ pills
@@ -180,6 +179,6 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4500);
   }
   show3D();
-  if (!PHONE.matches) setPanel('compact');
+  if (!PHONE.matches) setPanel('hidden');
   return { addPill, closeMenu, setToolbar, setDock, setPanel, panelSize: () => size, renderSettings, show3D, toast, openSettings };
 }
