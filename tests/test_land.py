@@ -104,6 +104,13 @@ def test_trail_joins_its_pieces_and_no_others(world):
     assert L.trail(*at(1000, 3000)) is None
 
 
+def test_a_winding_trail_in_pieces_is_one_smooth_line_to_write_along():
+    wavy = lambda a, b: shapely.LineString([(x, 500 + 20 * np.sin(x / 15)) for x in range(a, b + 1, 5)])
+    p = {"name": "Ridge", "layer": "trail"}
+    out = list(L._to_write_along([(wavy(0, 1000), p), (wavy(1000, 2000), p), (wavy(0, 50), {**p, "name": None})]))
+    assert len(out) == 1 and out[0][0].geom_type == "LineString" and len(out[0][0].coords) <= 3 and out[0][0].length == pytest.approx(2000, rel=.02)
+
+
 def test_api(world):
     app = FastAPI(); app.include_router(L.router, prefix="/api")
     c = TestClient(app)

@@ -443,6 +443,7 @@ def tile(layer: str, z: int, x: int, y: int, v: str | None = None):
 # ------------------------------------------------------------ vector tiles
 MVT = {   # tile layer: [(feature layer, kinds, from zoom)]
     "trails": [("route", ("hiking", "ski"), 8), ("trail", ("path", "bridleway", "track", "footway"), 12)],
+    "trail-names": [("route", ("hiking", "ski"), 8), ("trail", ("path", "bridleway", "footway"), 11)],   # smoothed, only to write along
     "ski": [("piste", None, 10), ("route", ("catamount",), 6), ("resort", None, 7)],
     "parking": [("parking", None, 9), ("trailhead", None, 12)],
     "notices": [("notice", None, 8), ("harvest", None, 10)],
@@ -514,6 +515,18 @@ def encode_mvt(name: str, rows) -> bytes:
     return _field(3, body)
 
 
+def _to_write_along(rows):
+    """One line per trail name, its pieces joined and its bends evened out (6 px): text does not fit along a winding trail."""
+    by = {}
+    for g, p in rows:
+        if p["name"]:
+            by.setdefault(p["name"], []).append((g, p))
+    for name, got in by.items():
+        g = shapely.union_all([g for g, _ in got])
+        g = shapely.line_merge(g) if g.geom_type == "MultiLineString" else g
+        yield shapely.simplify(g, 48, preserve_topology=False), {"name": name, "layer": min(p["layer"] for _, p in got)}
+
+
 @lru_cache(1024)
 def _mvt(layer: str, z: int, x: int, y: int, _stamp: int) -> bytes:
     size = 2 * HALF / 2 ** z
@@ -539,7 +552,7 @@ def _mvt(layer: str, z: int, x: int, y: int, _stamp: int) -> bytes:
             rows.append((g, {"k": kind, "layer": lay, "name": name or None, "difficulty": a.get("difficulty"), "quality": a.get("quality"), "winter": a.get("winter"),
                              "year": a.get("year"), "note": a.get("note"), "fee": a.get("fee"), "season": a.get("season"), "src": a.get("src"), "ref": a.get("ref"),
                              "osm": a.get("osm") if lay in ("parking", "trailhead") else None}))
-    return encode_mvt(layer, rows)
+    return encode_mvt(layer, _to_write_along(rows) if layer == "trail-names" else rows)
 
 
 @router.get("/mvt/{layer}/{z}/{x}/{y}.pbf")

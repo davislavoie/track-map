@@ -22,6 +22,20 @@ export function init(ctx) {
   }
   ctx.onStyle(draw);
 
+  // Names from further out: the base map's tiles only name paths from zoom 14, ours know the signed routes from 8 and every trail from 12.
+  let version = null;
+  function names() {
+    if (!version || map.getSource('trail-names') || !map.getLayer('n-trail-name')) return;
+    const like = p => map.getPaintProperty('n-trail-name', p);
+    map.addSource('trail-names', { type: 'vector', tiles: [`${new URL('api/land/', document.baseURI).href}mvt/trail-names/{z}/{x}/{y}.pbf?v=${version}`], minzoom: 8, maxzoom: 13 });
+    map.addLayer({ id: 'n-trail-far', type: 'symbol', source: 'trail-names', 'source-layer': 'trail-names', minzoom: 9.5, maxzoom: 14,   // "n-": follows the Names and trails switch
+      layout: { visibility: ctx.state.names ? 'visible' : 'none', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['get', 'name'], 'text-font': map.getLayoutProperty('n-trail-name', 'text-font'),
+        'text-size': ['interpolate', ['linear'], ['zoom'], 9.5, 11, 14, 13], 'text-padding': 4, 'text-max-angle': 60, 'symbol-sort-key': ['match', ['get', 'layer'], 'route', 0, 1] },
+      paint: { 'text-color': like('text-color'), 'text-halo-color': like('text-halo-color'), 'text-halo-width': like('text-halo-width') } }, 'n-trail-name');
+  }
+  ctx.onStyle(names);
+  ctx.json('api/land/info').then(i => { if (i.vectors) { version = i.version; ctx.onStyle(names); } }).catch(() => {});   // no land data: the base map's names only
+
   function clear() {
     asked++;
     const p = popup; popup = null; p?.remove();
