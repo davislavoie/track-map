@@ -41,6 +41,7 @@ LAPSE = 6.5e-3         # C per m, used outside the 925-850 hPa layer
 
 
 # ------------------------------------------------------------ Open-Meteo, politely
+DAILY = int(os.getenv("OPEN_METEO_DAILY", "5000"))   # two maps on one address share the free limit
 _calls: deque = deque()   # (time, weight) of the last day
 _lock = threading.Lock()
 WEIGHT = (len(SURFACE) + len(ALOFT)) / 10 * (PAST_DAYS + AHEAD_DAYS) / 14   # how Open-Meteo counts one cell
@@ -52,7 +53,7 @@ def _allow(weight: float) -> bool:
         now = time.time()
         while _calls and _calls[0][0] < now - 86400:
             _calls.popleft()
-        if sum(w for _, w in _calls) + weight > 5000 or sum(w for t, w in _calls if t > now - 3600) + weight > 2500:
+        if sum(w for _, w in _calls) + weight > DAILY or sum(w for t, w in _calls if t > now - 3600) + weight > 2500:
             return False
         if sum(w for t, w in _calls if t > now - 60) + weight <= 300:
             _calls.append((now, weight))

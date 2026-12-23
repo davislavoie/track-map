@@ -34,7 +34,7 @@ from rasterio.warp import reproject, transform as warp_points
 from ..fetch import HEADERS
 
 log = logging.getLogger("track-map")
-DIR = Path(os.getenv("GEO_DIR") or Path(os.getenv("CACHE_DIR", "./cache")) / "geo") / "snow"
+DIR = Path(os.getenv("SNOW_DIR") or Path(os.getenv("GEO_DIR") or Path(os.getenv("CACHE_DIR", "./cache")) / "geo") / "snow")
 REGION = (-73.5, 43.6, -71.0, 45.02)  # west, south, east, north
 RES = 500
 _R = 6378137.0

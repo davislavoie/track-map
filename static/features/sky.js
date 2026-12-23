@@ -366,5 +366,5 @@ export async function init(ctx) {
       if (map.getSource('sky')) map.removeSource('sky');
     }
   }
-  const pill = ctx.addPill?.({ id: 'sky', label: 'Sun & Moon', icon: ICON, onClick: () => { if (ctx.currentTab() === 'sky') ctx.showTab('activities'); else { ctx.showTab('sky'); ctx.reveal?.(); } } });
+  const pill = ctx.addPill?.({ id: 'sky', label: 'Sun & Moon', icon: ICON, onClick: () => { if (ctx.currentTab() === 'sky') ctx.showTab(ctx.HOME); else { ctx.showTab('sky'); ctx.reveal?.(); } } });
 }

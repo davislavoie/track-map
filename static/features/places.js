@@ -20,7 +20,7 @@ export function init(ctx) {
   const input = $('search');
   const list = $('list');
   if (!input || !list) return console.error('places: the Activities search is missing');
-  input.placeholder = 'Search activities and places';
+  input.placeholder = ctx.MINE ? 'Search activities and places' : 'Search places';
 
   const box = document.createElement('section');
   box.id = 'places';

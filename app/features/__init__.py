@@ -9,12 +9,16 @@ import importlib
 import logging
 import pkgutil
 
+from ..mode import PUBLIC, SERVER
+
 log = logging.getLogger("track-map")
 
 
 def load() -> list:
     out = []
     for m in sorted(pkgutil.iter_modules(__path__), key=lambda m: m.name):
+        if PUBLIC and m.name not in SERVER:
+            continue
         try:
             out.append(importlib.import_module(f"{__name__}.{m.name}"))
         except Exception:

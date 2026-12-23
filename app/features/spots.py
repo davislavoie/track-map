@@ -24,6 +24,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request
 from scipy.spatial import cKDTree
 
+from ..mode import PUBLIC
 from . import snow
 from . import _snow_point as weather
 
@@ -35,6 +36,7 @@ CELL = 0.1
 SKIED_M = 150               # a line this close to one of your ski tracks...
 SKIED_SHARE = .3            # ...for this much of its length is a place you know
 STEEP = {"mellow": (0, 16), "medium": (14, 22), "steep": (20, 90)}   # median degrees; they overlap on purpose
+OPEN_LAND = .9             # this much of a line on public or open-access land; the public map has no others at all
 PER_PEAK = 2
 PER_FACE = 3               # lines on one side of one mountain, also zoomed in (else a whole list on one face)
 APART_M = 200              # a line shown must not run mostly within this of another one shown
@@ -66,7 +68,7 @@ def base() -> dict:
         return {"spots": []}
     with _lock:
         if _base["stamp"] != stamp:
-            spots = [s for s in json.loads(gzip.decompress(FILE.read_bytes()))["spots"] if s["access"]]
+            spots = [s for s in json.loads(gzip.decompress(FILE.read_bytes()))["spots"] if s["access"] and (not PUBLIC or on_open_land(s) >= OPEN_LAND)]
             seen = Counter()
             for s in spots:
                 for k, x in s.items():   # no data comes as NaN, which is not valid JSON
@@ -80,6 +82,10 @@ def base() -> dict:
     return _base
 
 
+def on_open_land(s) -> float:
+    return sum(s["access"].get(k, 0) for k in "12")
+
+
 def arrays(spots) -> dict:
     f = lambda k: np.array([np.nan if s[k] is None else s[k] for s in spots], float)
     a = {k: f(k) for k in ("top", "bottom", "drop", "hectares", "solar", "tree_q", "thick", "steep30", "height", "max_near")}
@@ -91,7 +97,7 @@ def arrays(spots) -> dict:
     bottom = np.array([s["parking"][0]["distance_m"] if s["parking"] else np.inf for s in spots], float)
     top = np.array([s["parking_top"][0]["distance_m"] if s.get("parking_top") else np.inf for s in spots], float)
     a["walk"] = np.minimum(bottom, top)
-    a["public"] = np.array([sum(s["access"].get(k, 0) for k in "12") for s in spots])
+    a["public"] = np.array([on_open_land(s) for s in spots])
     a["bare"] = np.array([s["forest"].get("5", 0) for s in spots])
     a["known"] = np.array([s["mapped"] > .3 or bool(s["ski_line"] and s["ski_line"]["distance_m"] < 100) for s in spots])
     mid = [s["line"][len(s["line"]) // 2] for s in spots]
@@ -296,7 +302,7 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
     if max_walk:
         ok &= b["walk"] <= max_walk
     if not private:
-        ok &= b["public"] >= .9
+        ok &= b["public"] >= OPEN_LAND
     if unmapped:
         ok &= ~b["known"]
     if bbox:
@@ -308,10 +314,13 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
     steep_hidden = 0 if avalanche else int((ok & b["hazard"]).sum())
     if not avalanche:
         ok &= ~b["hazard"]
-    mine, been = yours(b, request.app.state.store)
-    hidden = int((ok & (mine >= SKIED_SHARE)).sum())
-    if not skied_too:
-        ok &= mine < SKIED_SHARE
+    store = request.app.state.store
+    own = {}     # nothing about anyone's own skiing on the public map
+    if store:
+        mine, been = yours(b, store)
+        own = {"hidden_skied": 0 if skied_too else int((ok & (mine >= SKIED_SHARE)).sum())}
+        if not skied_too:
+            ok &= mine < SKIED_SHARE
     total, parts = score(b, v, mode)
     order = [int(i) for i in np.lexsort((-b["terrain"], -total.round(1))) if ok[i]]
     peaks, faces, picked = Counter(), Counter(), []
@@ -328,10 +337,10 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
         s = b["spots"][i]
         out.append({**{k: s[k] for k in ("id", "name", "top", "bottom", "drop", "length", "slope", "steep30", "max_near", "open", "open_lo", "src", "hectares", "aspect", "solar", "forest",
                                          "cut", "access", "natural", "height", "parking", "ski_line", "trail_top", "land", "line", "profile", "trees") if k in s},
-                    "score": round(float(total[i])), "parts": {k: num(x[i]) for k, x in parts.items()}, "skied": round(float(mine[i]), 2), "been": round(float(been[i]), 2), "known": bool(b["known"][i]),
+                    "score": round(float(total[i])), "parts": {k: num(x[i]) for k, x in parts.items()}, **({"skied": round(float(mine[i]), 2), "been": round(float(been[i]), 2)} if store else {}), "known": bool(b["known"][i]),
                     "snow": v and {"depth_cm": num(v["depth_cm"][i]), "fc48_cm": num(v["fc48_cm"][i]),
                                    "snow72_cm": num(v["snow72_cm"][i]), "fresh_cm": num(v["fresh"][i]), **(v["state"][i] or {})}})
-    return {"mode": mode, "total": int(ok.sum()), "checked": len(b["spots"]), "hidden_skied": 0 if skied_too else hidden, "hidden_avalanche": steep_hidden, "readiness": readiness(b, v),
+    return {"mode": mode, "total": int(ok.sum()), "checked": len(b["spots"]), **own, "hidden_avalanche": steep_hidden, "readiness": readiness(b, v),
             "updated": v and v["at"], "times": v and v["times"], "spots": out}
 
 

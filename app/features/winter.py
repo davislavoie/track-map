@@ -47,6 +47,7 @@ log = logging.getLogger("track-map")
 router = APIRouter(prefix="/winter")
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
 CACHE = GEO / "winter"
+READ_ONLY = os.getenv("GEO_READ_ONLY") == "1"   # the public map only reads the map data: new tiles are drawn each time, not kept
 CACHE_GB = float(os.getenv("WINTER_CACHE_GB", "25"))
 RAW, STYLE = "3", "4"          # folders: toned photos, and the same made even. Bump when that changes; others are pruned
 VT = "/vsicurl/https://vtopendata-prd.s3.us-east-2.amazonaws.com/Imagery/STATEWIDE_2011-2015_50cm_LeafOFF_4Band.tif"
@@ -234,6 +235,8 @@ def render(z, x, y) -> tuple[Image.Image | None, bool]:
 
 
 def keep(p: Path, data: bytes):
+    if READ_ONLY:
+        return
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_bytes(data)
@@ -296,6 +299,8 @@ def tile(z: int, x: int, y: int):
 
 def prune():
     """Keep the cache below CACHE_GB: oldest first, and everything from an older STYLE."""
+    if READ_ONLY:
+        return
     files = []
     for p in CACHE.glob("*/*/*/*"):
         try:

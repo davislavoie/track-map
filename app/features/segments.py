@@ -441,7 +441,7 @@ async def background():
     while True:
         await asyncio.sleep(5)
         try:
-            main = sys.modules.get("app.main")      # imported by then; importing it at the top would be circular
+            main = sys.modules.get("app.mine")      # imported by then; importing it at the top would be circular
             if main and main.store.updated:
                 await asyncio.to_thread(refresh, main.store)
         except Exception as e:

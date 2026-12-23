@@ -23,7 +23,7 @@ export async function init(ctx) {
 
   // ------------------------------------------------------------ data
   async function load() {
-    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, tree: want.tree, min_drop: want.drop, max_walk: want.walk, private: true, skied: true, avalanche: true,   // always shown; their cards and tags say so
+    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, tree: want.tree, min_drop: want.drop, max_walk: want.walk, private: true, skied: true, avalanche: ctx.MINE || !!want.avalanche,   // always shown; their cards and tags say so
       limit: want.limit });
     { const b = map.getBounds(); q.set('bbox',   // always the map view: zoom out to find more
        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }
@@ -110,7 +110,7 @@ export async function init(ctx) {
     return `<div class="spot-body">${profile(s)}<ul>${rows.map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul>
       <div class="spot-parts" aria-label="What the score is made of">${Object.entries(PARTS).filter(([k]) => s.parts[k] != null).map(([k, t]) => `<span>${t}</span><i style="--v:${Math.round(s.parts[k] * 100)}%" title="${Math.round(s.parts[k] * 100)} of 100"></i>`).join('')}</div>
       <div class="spot-show">Show ${LOOKS.map(([k, t]) => `<button type="button" class="chip" data-look="${k}" aria-pressed="${ctx.isLayerOn(k)}">${t}</button>`).join('')}</div>
-      <div class="spot-acts"><button type="button" class="action" data-act="fly">Ski it in 3D</button><button type="button" class="action" data-act="plan">Plan this tour</button><button type="button" class="action" data-act="snow">Full snow report</button></div>
+      <div class="spot-acts"><button type="button" class="action" data-act="fly">Ski it in 3D</button>${ctx.MINE ? '<button type="button" class="action" data-act="plan">Plan this tour</button>' : ''}<button type="button" class="action" data-act="snow">Full snow report</button></div>
       <div class="spots-links"><a href="https://caltopo.com/map.html#ll=${lat},${lon}&z=15" target="_blank" rel="noopener">CalTopo</a>
         ${p ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Drive to parking</a>` : ''}
         <a href="https://www.google.com/maps/@${lat},${lon},900m/data=!3m1!1e3" target="_blank" rel="noopener">Satellite photo</a></div></div>`;
@@ -126,7 +126,7 @@ export async function init(ctx) {
   function render() {
     const F = state.units === 'imperial', ft = (m, f) => (F ? f : `${m} m`);
     host.innerHTML = `<div class="spots"><h2>Find a new spot</h2>
-      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.</p>
+      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont from Killington north and the White Mountains, where tree spacing is a rougher estimate. Only lines at least 90% on public or open-access land.'}</p>
       <div class="spots-modes">${MODES.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
       <div class="spots-filters">
         ${sel('steep', 'Steepness', [['any', 'Any steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}
@@ -134,6 +134,8 @@ export async function init(ctx) {
         ${sel('drop', 'Vertical', [[0, 'Any vertical'], [200, `Over ${ft(200, '650 ft')}`], [300, `Over ${ft(300, '1,000 ft')}`], [450, `Over ${ft(450, '1,500 ft')}`]])}
         ${sel('walk', 'Distance from parking to the bottom of the run', [[0, 'Any walk'], [1609, `Under ${F ? '1 mi' : '1.6 km'}`], [3219, `Under ${F ? '2 mi' : '3.2 km'}`], [4828, `Under ${F ? '3 mi' : '4.8 km'}`]])}
       </div>
+      ${ctx.MINE ? '' : `<label class="spots-avy"><input type="checkbox" data-k="avalanche" ${want.avalanche ? 'checked' : ''}> Show avalanche terrain${data?.hidden_avalanche ? ` (${fmt0(data.hidden_avalanche)} hidden here)` : ''}</label>
+        ${want.avalanche ? '<div class="spots-note"><b>These lines can kill.</b> Go only with avalanche training, a beacon, shovel and probe, partners, and today\'s forecast. A line without the tag is not a promise that it is safe.</div>' : ''}`}
       ${state0()}
       ${error ? `<div class="spots-note">${esc(error)}.</div>` : !data ? '<p class="sub">Looking…</p>' : data.spots.length ? `
         <p class="sub" aria-live="polite">${waiting ? 'Looking…' : `${fmt0(data.total)} in this map view. Zoom out for more. Best first.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>

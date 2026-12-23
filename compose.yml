@@ -3,6 +3,7 @@
 services:
   track-map:
     build: .
+    image: track-map-track-map
     container_name: track-map
     restart: unless-stopped
     environment:
@@ -30,6 +31,32 @@ services:
       - sunset
       - routing
 
+  # The same image as the base map alone, for everybody (app/mode.py). It gets nothing of yours: no InfluxDB, no photos, no saved routes,
+  # its own cache, and the map data read-only. Still only on MAP_BIND: do not open it to the internet before ~/PUBLIC-MAP-PLAN.md phase 2.
+  public:
+    build: .
+    image: track-map-track-map
+    container_name: track-map-public
+    restart: unless-stopped
+    environment:
+      PUBLIC: "1"
+      GEO_DIR: /data/geo
+      GEO_READ_ONLY: "1"
+      SNOW_DIR: /data/cache/snow
+      OPEN_METEO_DAILY: "2500"
+    volumes:
+      - ${HOME}/.cache/track-map-data:/data/geo:ro
+      - public-cache:/data/cache
+    ports:
+      - "${MAP_BIND:-127.0.0.1}:8092:8090"
+    networks: [public]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+    logging: {options: {max-size: 5m, max-file: "2"}}
+
   brouter:   # follows trails and roads for the Plan tab; no internet access, reachable only by track-map
     build: ./brouter
     image: track-map-brouter:1.7.10
@@ -48,6 +75,7 @@ services:
     logging: {options: {max-size: 5m, max-file: "2"}}
 
 networks:
+  public:
   routing:
     internal: true
   sunset:
@@ -55,4 +83,5 @@ networks:
     external: true
 
 volumes:
+  public-cache:
   track-cache:

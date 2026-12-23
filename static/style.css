@@ -436,3 +436,6 @@ button:active { transform: scale(.98); }
 }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .pill-menu { animation: none; } }
+
+/* the public map: the same page without anyone's activities */
+html[data-public] #totals, html[data-public] #list { display: none; }

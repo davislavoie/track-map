@@ -116,8 +116,7 @@ def tile(z: int, x: int, y: int):
         except Exception as e:
             log.warning("tree gaps %s/%s/%s: %s", z, x, y, e)
             raise HTTPException(502, "Vermont's lidar files did not answer")
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
-        tmp.write_bytes(data)
-        tmp.replace(p)
-    return Response(p.read_bytes(), media_type="image/webp", headers={"Cache-Control": "max-age=604800"})
+        winter.keep(p, data)
+    else:
+        data = p.read_bytes()
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "max-age=604800"})

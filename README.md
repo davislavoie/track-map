@@ -154,3 +154,9 @@ cover, leaf-off photos) · Meta/WRI canopy height · Hansen/UMD forest loss · U
 USDA Forest Service · NOAA SNODAS (NSIDC), NOHRSC, NBM, HRRR, MRMS · National Weather Service · ACIS and CoCoRaHS ·
 [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use) · Mount Washington Avalanche Center. Trails, parking and
 routing data © OpenStreetMap contributors (ODbL), routed by [BRouter](https://github.com/abrensch/brouter) (MIT).
+
+## Two maps from one app
+`track-map` (port 8090) is the whole thing. `track-map-public` (port 8092) runs the same image with `PUBLIC=1`: the base map and ski
+finder alone, with no activities, photos, routes, segments or stats, and no way to reach them. What it may show is an allow-list in
+`app/mode.py`; `tests/test_public.py` fails if anything personal gets through. `docker compose up -d --build` updates both. It is not
+ready for the internet yet: no rate limits, and some data licences still need checking.

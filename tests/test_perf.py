@@ -125,7 +125,7 @@ def test_versioned_files_are_kept_for_good_and_others_checked(site):
 
 # ------------------------------------------------------------ answers made once per change
 def test_activity_list_is_remade_only_when_something_changed(monkeypatch):
-    from app import main
+    from app import mine as main
     entry = {"id": "a", "name": "Walk", "start": 1, "bbox": [1.123456789, 2.0, 3.0, 4.0], "stats": {"distance": 1234.56789, "gain": None}}
     store = SimpleNamespace(lock=threading.Lock(), updated=1.0, index=[entry], tracks={"type": "FeatureCollection", "features": []})
     pics = SimpleNamespace(by_activity={})
@@ -165,7 +165,7 @@ def test_store_keeps_its_time_when_nothing_changed(monkeypatch, tmp_path):
 # ------------------------------------------------------------ photos
 @pytest.fixture
 def photo_app(monkeypatch, tmp_path):
-    from app import main
+    from app import mine as main
     calls = []
     monkeypatch.setattr(main, "pictures", delivery.PhotoCache(tmp_path))
     monkeypatch.setattr(main, "photo_key", lambda: "k")

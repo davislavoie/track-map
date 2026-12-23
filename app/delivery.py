@@ -128,11 +128,12 @@ RELEASE = re.compile(r"\d+\.\d+\.\d+")
 
 
 class Static(StaticFiles):
-    def __init__(self, directory: Path, data: tuple[str, ...] = ()):
+    def __init__(self, directory: Path, data: tuple[str, ...] = (), page: set | None = None):
         super().__init__(directory=directory)
         self.root, self.data = Path(directory), data       # data: API answers the page fetches at start, asked for at once
         self.seen: dict[Path, tuple] = {}       # path -> ((mtime, size), body, hash, files it imports)
         self.made: tuple = (None, b"")
+        self.only = page       # the public map: only these features are on the page
 
     def load(self, p: Path) -> tuple[bytes, str, list[str]]:
         st = p.stat()
@@ -185,6 +186,9 @@ class Static(StaticFiles):
         return self.made[1]
 
     def build(self, text: str, code: list[str]) -> bytes:
+        if self.only is not None:
+            text = text.replace('<html lang="en">', '<html lang="en" data-public>').replace("<title>Track Map</title>", "<title>Vermont ski lines (beta)</title>")
+            code = [c for c in code if not c.startswith("features/") or Path(c).stem in self.only or Path(c).stem.startswith("_")]
         scripts = [c for c in code if not c.endswith(".css")]
         main = [m for m in re.findall(r'<script type="module" src="([^"?]+)"', text) if m in scripts]
         text = re.sub(r'(<link rel="stylesheet" href="|<script type="module" src=")([^"?:]+)"', lambda m: f'{m[1]}{self.url(m[2])}"' if m[2] in code else m[0], text)

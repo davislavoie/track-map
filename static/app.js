@@ -23,6 +23,7 @@ const TYPE_LABEL = {
 };
 const typeLabel = t => TYPE_LABEL[t] || (t || 'Activity').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 
+const MINE = !('public' in document.documentElement.dataset);   // false on the public map: the same page without anyone's activities (app/mode.py)
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 const PHONE = matchMedia('(max-width: 720px)');
 // ------------------------------------------------------------ state
@@ -365,7 +366,7 @@ function pickCats(now, k, { order, from, range, toggle }) {
 function renderPills() {
   if (!pills) return;
   const on = CATS.filter(c => state.cats.has(c.key)), all = on.length === CATS.length;
-  pills.sports.set(all ? 'All sports' : on.length === 1 ? on[0].label : `${on.length} sports`, !all, all ? null : () => { state.cats = new Set(CATS.map(c => c.key)); applyFilter(); });
+  pills.sports?.set(all ? 'All sports' : on.length === 1 ? on[0].label : `${on.length} sports`, !all, all ? null : () => { state.cats = new Set(CATS.map(c => c.key)); applyFilter(); });
 }
 let pills = null;
 
@@ -390,7 +391,7 @@ $('chips').addEventListener('click', e => {
   applyFilter();
 });
 $('chips').addEventListener('mousedown', e => e.shiftKey && e.preventDefault()); // no text selection
-$('search').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); });
+$('search').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); if (!MINE) showTab(state.q ? 'activities' : HOME); });
 $('units').addEventListener('click', () => {
   state.units = imperial() ? 'metric' : 'imperial';
   localStorage.setItem('units', state.units);
@@ -1029,18 +1030,19 @@ async function load(first = false) {
   map.getSource('tracks') ? apply() : map.once('style.load', () => setTimeout(apply));
 }
 state.fidOf = new Map();
-load(true);
-setInterval(() => !state.selected && document.visibilityState === 'visible' && load(), 10 * 60 * 1000);
+if (MINE) load(true);
+if (MINE) setInterval(() => !state.selected && document.visibilityState === 'visible' && load(), 10 * 60 * 1000);
 
 // ------------------------------------------------------------ features: tabs, layers, plug-ins
 // Each static/features/<name>.js exports init(ctx). See ctx below for what they can use.
-const tabs = [{ id: 'activities', label: 'Activities' }];
+const tabs = [{ id: 'activities', label: 'Activities' }];   // on the public map: only the search results, without a button
+const HOME = MINE ? 'activities' : 'ski';
 let tab = 'activities';
 
 function renderTabs() {
   $('tabs').hidden = tabs.length < 2 || !!tabs.find(t => t.id === tab)?.hidden;
   $('panel-top').hidden = !!tabs.find(t => t.id === tab)?.hidden;
-  $('tabs').innerHTML = tabs.filter(t => !t.hidden).map(t => `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${esc(t.label)}</button>`).join('');
+  $('tabs').innerHTML = tabs.filter(t => !t.hidden && (MINE || t.id !== 'activities')).map(t => `<button role="tab" data-tab="${t.id}" aria-selected="${t.id === tab}">${esc(t.label)}</button>`).join('');
 }
 /** Something opened in the panel: bring it back if it was hidden (F or the edge tab). */
 function reveal() { if (ui?.panelSize() === 'hidden') ui.setPanel('normal'); }
@@ -1094,6 +1096,7 @@ window.tm = map;   // handy in the browser console
 const ctx = {
   map, maplibregl, state, fmt, esc, $, EMPTY, PHONE, DARK, darkBase, fitTo, setSheet, niceTicks, num, color, navigate, showTab, fly: startFlight, stopFly: stopFlight, flying: () => !!flight,
   currentTab: () => tab,
+  MINE, HOME,
   /** Run fn(map) now and after every base map change: add your sources and layers in it (check they don't exist). */
   onStyle(fn) { styleHooks.push(fn); if (map.getSource('tracks')) runHook(fn); },
   /** Show or hide every layer drawn from source id, keeping its tiles. False if there are none yet. */
@@ -1142,9 +1145,9 @@ const ctx = {
   },
 };
 
-pills = {
+pills = MINE ? {
   sports: ui.addPill({ id: 'sports', label: 'All sports', icon: ICONS.sports, menu: $('menu-sports') }),
-};
+} : {};
 
 // Parts of the base map that can be switched off.
 for (const [key, mine, label, desc] of [['names', l => l.startsWith('n-') && l !== 'n-road-name', 'Names and trails', 'From OpenStreetMap'], ['roads', l => l.startsWith('r-') || l === 'n-road-name', 'Roads', 'Thin lines on the pictures, streets on Topo'], ['contours', l => l.startsWith('c-'), 'Contour lines', 'Every 40 ft up close (10 m in metric)']]) {
@@ -1159,7 +1162,7 @@ for (const [key, mine, label, desc] of [['names', l => l.startsWith('n-') && l !
 // Your tracks on the map: on until switched off. The list stays; an activity you open still shows its line.
 if (localStorage.getItem('tracks-seen') == null) { savedLayers.add('my-tracks'); localStorage.setItem('tracks-seen', '1'); }
 state.showTracks = savedLayers.has('my-tracks');
-ctx.addLayerToggle({ id: 'my-tracks', group: 'Your activities', label: 'My tracks', desc: 'Every activity that matches the filters',
+if (MINE) ctx.addLayerToggle({ id: 'my-tracks', group: 'Your activities', label: 'My tracks', desc: 'Every activity that matches the filters',
   show() { state.showTracks = true; applyFilter(); }, hide() { state.showTracks = false; applyFilter(); } });
 
 // Every photo with a location, when the server offers them. On until switched off.
@@ -1179,8 +1182,8 @@ async function loadEveryPic() {
   }
   if (!state.selected) placeMarkers();
 }
-loadEveryPic();
-setInterval(() => document.visibilityState === 'visible' && loadEveryPic(), 10 * 60 * 1000);
+if (MINE) loadEveryPic();
+if (MINE) setInterval(() => document.visibilityState === 'visible' && loadEveryPic(), 10 * 60 * 1000);
 
 fetch('api/features').then(r => r.json()).then(async names => {
   // All at once: each one waits for its own data. Only these need another feature's page first.
@@ -1188,4 +1191,5 @@ fetch('api/features').then(r => r.json()).then(async names => {
   const start = n => (ready[n] ??= Promise.resolve(after[n] && names.includes(after[n]) ? start(after[n]) : null)
     .then(() => import(`./features/${n}.js`)).then(m => m.init(ctx)).catch(e => console.error(`feature ${n}`, e)));
   names.forEach(start);
+  if (!MINE) { await start('snow'); showTab(HOME); reveal(); }   // opens on the ski finder
 });

@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
 from ..data import DATA_DIR
+from ..mode import PUBLIC
 
 router = APIRouter(prefix="/zones")
 FILE = Path(__file__).with_name("zones.json")
@@ -41,7 +42,7 @@ def _load(stamp: int, mine_stamp: int) -> dict:
 
 
 def data() -> dict:
-    return _load(FILE.stat().st_mtime_ns, MINE.stat().st_mtime_ns if MINE.exists() else 0)
+    return _load(FILE.stat().st_mtime_ns, MINE.stat().st_mtime_ns if not PUBLIC and MINE.exists() else 0)
 
 
 def summary(z: dict) -> dict:
