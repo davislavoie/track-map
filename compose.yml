@@ -60,7 +60,7 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 4g
+    mem_limit: 6g      # 3.3 GB with 100 people panning at once (26 Dec 2026)
     logging: {options: {max-size: 5m, max-file: "2"}}
 
   brouter:   # follows trails and roads for the Plan tab; no internet access, reachable only by track-map
