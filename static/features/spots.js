@@ -113,7 +113,7 @@ export async function init(ctx) {
       <div class="spot-acts"><button type="button" class="action" data-act="fly">Ski it in 3D</button>${ctx.MINE ? '<button type="button" class="action" data-act="plan">Plan this tour</button>' : ''}<button type="button" class="action" data-act="snow">Full snow report</button></div>
       <div class="spots-links"><a href="https://caltopo.com/map.html#ll=${lat},${lon}&z=15" target="_blank" rel="noopener">CalTopo</a>
         ${p ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Drive to parking</a>` : ''}
-        <a href="https://www.google.com/maps/@${lat},${lon},900m/data=!3m1!1e3" target="_blank" rel="noopener">Satellite photo</a></div></div>`;
+        <a href="https://www.google.com/maps/@${lat},${lon},900m/data=!3m1!1e3" target="_blank" rel="noopener">Satellite photo</a>${ctx.MINE ? '' : '<button type="button" class="link" data-act="report">Report this line</button>'}</div></div>`;
   }
 
   function card(s, i) {
@@ -126,7 +126,7 @@ export async function init(ctx) {
   function render() {
     const F = state.units === 'imperial', ft = (m, f) => (F ? f : `${m} m`);
     host.innerHTML = `<div class="spots"><h2>Find a new spot</h2>
-      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont from Killington north and the White Mountains, where tree spacing is a rougher estimate. Only lines at least 90% on public or open-access land.'}</p>
+      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont from Killington north and the White Mountains, where tree spacing is a rougher estimate. Only lines at least 90% on public or open-access land. <button type="button" class="link" data-act="about">Safety and sources</button>'}</p>
       <div class="spots-modes">${MODES.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
       <div class="spots-filters">
         ${sel('steep', 'Steepness', [['any', 'Any steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}
@@ -148,6 +148,8 @@ export async function init(ctx) {
     const b = e.target.closest('button'), id = e.target.closest('.spot')?.dataset.id, s = data?.spots.find(x => x.id === id);
     if (!b) return;
     if (b.dataset.look) { const k = b.dataset.look; ctx.setLayer(k, !ctx.isLayerOn(k)); render(); }
+    else if (b.dataset.act === 'about') ctx.about?.();
+    else if (b.dataset.act === 'report') ctx.about?.(s);
     else if (b.dataset.mode) { want.mode = b.dataset.mode; want.limit = 12; open = null; load(); }
     else if (b.matches('.spots-more')) { want.limit = Math.min(60, want.limit + 12); load(); }
     else if (b.dataset.act === 'snow') ctx.snowReport?.(s.line[s.line.length >> 1][1], s.line[s.line.length >> 1][0], (s.top + s.bottom) / 2, s.name);

@@ -4,7 +4,7 @@ Every GPS activity in one map: Garmin watch activities plus Strava/AllTrails GPX
 the `garmin_data` InfluxDB database. Tap a track for its stats, elevation/heart-rate/speed profile and heart
 rate zones; switch to 3D to see it draped over the terrain, or fly along it.
 
-Works on phone (bottom sheet) and desktop (side panel). Private over Tailscale: `http://nuc12:8090`.
+Works on phone (bottom sheet) and desktop (side panel). Private over Tailscale: port 8090.
 
 ## Features
 The layout: the panel on the left (F hides it, W makes it wide, or use the tab on its edge), round map buttons beside it, filter pills
@@ -160,3 +160,8 @@ routing data © OpenStreetMap contributors (ODbL), routed by [BRouter](https://g
 finder alone, with no activities, photos, routes, segments or stats, and no way to reach them. What it may show is an allow-list in
 `app/mode.py`; `tests/test_public.py` fails if anything personal gets through. `docker compose up -d --build` updates both. It is not
 ready for the internet yet: no rate limits, and some data licences still need checking.
+
+What people see it called is one setting: `APP_NAME` in `.env`, then `docker compose up -d --build`. `CONTACT_URL` (mailto: or https:) is the
+address on the public map's About page. Lines come off the public map with `spots/removed.json` in the map data folder:
+`{"ids": ["..."], "areas": [[west, south, east, north]]}`. Visitor limits are in `app/guard.py`; behind a proxy set `CLIENT_IP_HEADER`, or
+all visitors count as one.

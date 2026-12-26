@@ -18,11 +18,16 @@ walk = lambda rs: [x for r in rs for x in (walk(r.routes) if not hasattr(r, "pat
 api = sorted({(r.path, m) for r in main.app.routes if getattr(r, "path", "").startswith("/api") for m in getattr(r, "methods", None) or ()})
 out = {"routes": api, "page": c.get("/").text, "features": c.get("/api/features").json(), "zones": c.get("/api/zones").text,
        "private": {p: c.get("/api/" + p).status_code for p in json.loads(sys.argv[1])}, "own_zone": c.get("/api/zones/planted").status_code,
-       "loaded": sorted(m for m in sys.modules if m.startswith("app.")), "store": main.app.state.store is None}
+       "files": {f: c.get("/" + f).status_code for f in json.loads(sys.argv[2])}, "manifest": c.get("/manifest.webmanifest").text, "raw": c.get("/index.html").text,
+       "head": dict(c.get("/").headers), "loaded": sorted(m for m in sys.modules if m.startswith("app.")), "store": main.app.state.store is None}
 r = c.get("/api/spots?mode=terrain&private=true&skied=true&avalanche=true&limit=60")
 out["spots"] = r.json() if r.status_code == 200 else r.status_code
 print("RESULT" + json.dumps(out))
 """
+
+
+OWN_FILES = ["features/heatmap.js", "features/routes.js", "features/segments.js", "features/stats.js", "features/_routes_logic.js", "features/routes.css", "features/stats.css",
+             "features/../features/routes.js", "tiles/my-tracks.jpg", "tiles/heatmap.jpg", "tiles/photos.jpg", "tiles/planned-routes.jpg"]
 
 
 def line(name, access):
@@ -32,13 +37,13 @@ def line(name, access):
             "line": [[-72.8, 44.5], [-72.801, 44.501]], "profile": [[0, 900], [900, 600]]}
 
 
-def probe(tmp_path, public):
+def probe(tmp_path, public, **more):
     import gzip
     (tmp_path / "geo/spots").mkdir(parents=True, exist_ok=True); (tmp_path / "own").mkdir(exist_ok=True)
     (tmp_path / "geo/spots/spots.json.gz").write_bytes(gzip.compress(json.dumps({"spots": [line("Open line", {"1": .95}), line("Private line", {"1": .5, "4": .5})]}).encode()))
     (tmp_path / "own/my_zones.json").write_text(json.dumps({"zones": [{"id": "planted", "name": "SECRET-ZONE", "kind": "tour", "status": "open", "confidence": "high", "parking": None}]}))
-    env = {**os.environ, "GEO_DIR": str(tmp_path / "geo"), "DATA_DIR": str(tmp_path / "own"), "CACHE_DIR": str(tmp_path / "cache"), "PUBLIC": public, "PYTHONPATH": os.pathsep.join([str(ROOT), os.getenv("PYTHONPATH", "")])}
-    r = subprocess.run([sys.executable, "-c", PROBE, json.dumps(PRIVATE)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+    env = {**os.environ, "GEO_DIR": str(tmp_path / "geo"), "DATA_DIR": str(tmp_path / "own"), "CACHE_DIR": str(tmp_path / "cache"), "PUBLIC": public, "APP_NAME": "", **more, "PYTHONPATH": os.pathsep.join([str(ROOT), os.getenv("PYTHONPATH", "")])}
+    r = subprocess.run([sys.executable, "-c", PROBE, json.dumps(PRIVATE), json.dumps([*OWN_FILES, "openapi.json", "robots.txt", "tiles/powder.jpg", "features/spots.js", "features/_snow_text.js"])], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     assert "RESULT" in r.stdout, r.stderr[-2000:]
     return json.loads(r.stdout.split("RESULT")[1])
 
@@ -57,8 +62,43 @@ def test_public_map_has_nothing_personal(tmp_path):
     assert not {"skied", "been"} & set(s["spots"][0]) and "hidden_skied" not in s
 
 
+def test_public_map_hands_out_no_personal_files_and_has_its_own_name(tmp_path):
+    d = probe(tmp_path, "1", APP_NAME='Kv "&" ista')
+    assert {f: d["files"][f] for f in OWN_FILES} == dict.fromkeys(OWN_FILES, 404) and d["files"]["openapi.json"] == 404
+    assert all(d["files"][f] == 200 for f in ("robots.txt", "tiles/powder.jpg", "features/spots.js", "features/_snow_text.js"))
+    assert json.loads(d["manifest"])["name"] == 'Kv "&" ista' and "<title>Kv &quot;&amp;&quot; ista</title>" in d["page"]
+    for x in (d["page"], d["raw"], d["manifest"]):
+        assert "Track Map" not in x and "activities" not in x.lower()
+    assert d["head"]["x-content-type-options"] == "nosniff" and "frame-ancestors 'none'" in d["head"]["content-security-policy"]
+
+
+def test_lines_can_be_taken_off_the_public_map(tmp_path):
+    (tmp_path / "geo/spots").mkdir(parents=True)
+    listed = tmp_path / "geo/spots/removed.json"
+    listed.write_text(json.dumps({"ids": ["Open line"]}))
+    assert probe(tmp_path, "1")["spots"] == 503       # the only open line is gone
+    listed.write_text(json.dumps({"areas": [[-72.8006, 44.5004, -72.8004, 44.5006]]}))      # between two points of the line
+    assert probe(tmp_path, "1")["spots"] == 503
+    listed.write_text(json.dumps({"areas": [[-72.7, 44.5, -72.6, 44.6]]}))
+    assert len(probe(tmp_path, "1")["spots"]["spots"]) == 1
+
+
+def test_one_visitor_cannot_ask_for_everything():
+    from app.guard import RULES, Guard, visitor
+    now = [0.]
+    g = Guard(None, clock=lambda: now[0])
+    burst, rate = RULES[1][2:]
+    assert not any(g.wait("a", "/api/spots") for _ in range(burst)) and g.wait("a", "/api/here") > 0
+    assert g.wait("b", "/api/spots") == 0 and g.wait("a", "/api/land/info") == 0 and g.wait("a", "/app.js") == 0
+    now[0] += 1.01 / rate
+    assert g.wait("a", "/api/spots") == 0 and g.wait("a", "/api/spots") > 0
+    at = lambda ip: visitor({"type": "http", "client": (ip, 1), "headers": [(b"cf-connecting-ip", b"9.9.9.9")]})
+    assert at("1.2.3.4") == "1.2.3.4" and at("2001:db8::1") == at("2001:db8::2") != at("2001:db8:0:1::1")     # a made-up header changes nothing
+
+
 def test_own_map_still_has_it_all(tmp_path):
     d = probe(tmp_path, "0")
     assert "SECRET-ZONE" in d["zones"] and "data-public" not in d["page"] and "api/activities" in d["page"]
     assert {"heatmap", "routes", "segments", "stats"} <= set(d["features"]) and "app.mine" in d["loaded"]
     assert d["spots"]["checked"] == 2 and "skied" in d["spots"]["spots"][0]
+    assert set(d["files"][f] for f in OWN_FILES) == {200} and "<title>Track Map</title>" in d["page"] and "content-security-policy" not in d["head"]

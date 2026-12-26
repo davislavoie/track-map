@@ -31,6 +31,7 @@ from . import _snow_point as weather
 log = logging.getLogger("track-map")
 router = APIRouter(prefix="/spots")
 FILE = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data")) / "spots" / "spots.json.gz"
+REMOVED = FILE.with_name("removed.json")     # lines taken off the public map on request: {"ids": ["..."], "areas": [[west, south, east, north], ...]}
 WEATHER_TTL = 6 * 3600      # 278 grid cells at a time, so not too often
 CELL = 0.1
 SKIED_M = 150               # a line this close to one of your ski tracks...
@@ -63,12 +64,15 @@ def metres(lat, lon):
 def base() -> dict:
     global _base
     try:
-        stamp = FILE.stat().st_mtime_ns
+        stamp = (FILE.stat().st_mtime_ns, REMOVED.stat().st_mtime_ns if PUBLIC and REMOVED.exists() else 0)
     except OSError:
         return {"spots": []}
     with _lock:
         if _base["stamp"] != stamp:
             spots = [s for s in json.loads(gzip.decompress(FILE.read_bytes()))["spots"] if s["access"] and (not PUBLIC or on_open_land(s) >= OPEN_LAND)]
+            gone = removed() if stamp[1] else None
+            if gone:
+                spots = [s for s in spots if not gone(s)]
             seen = Counter()
             for s in spots:
                 for k, x in s.items():   # no data comes as NaN, which is not valid JSON
@@ -80,6 +84,20 @@ def base() -> dict:
                     s["name"] += f" {seen[s['name']]}"
             _base = {"stamp": stamp, "spots": spots, **arrays(spots)}
     return _base
+
+
+def removed():
+    """A test for lines somebody asked us to take off. A broken list raises: better no lines for a moment than one that should be gone."""
+    d = json.loads(REMOVED.read_text())
+    ids, areas = set(d.get("ids", [])), [tuple(map(float, a)) for a in d.get("areas", [])]
+    if any(len(a) != 4 or a[0] >= a[2] or a[1] >= a[3] for a in areas):
+        raise ValueError("removed.json: an area is [west, south, east, north]")
+
+    def crosses(line):      # also between its points
+        q = np.array(line, float)[:, :2]
+        q = np.concatenate([q[:-1] + (q[1:] - q[:-1]) * f for f in np.linspace(0, 1, 11)])
+        return any(((q >= a[:2]) & (q <= a[2:])).all(1).any() for a in areas)
+    return lambda s: s["id"] in ids or bool(areas) and crosses(s["line"])
 
 
 def on_open_land(s) -> float:

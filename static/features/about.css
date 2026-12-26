@@ -1,0 +1,12 @@
+/* The public map's safety and About page (about.js) */
+.about { width: min(560px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); overflow-y: auto; box-sizing: border-box; padding: 22px 24px; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); line-height: 1.45; }
+.about::backdrop { background: rgb(0 0 0 / .5); }
+.about h2 { margin: 0 0 10px; font-size: 22px; font-weight: 600; }
+.about ul { padding-left: 20px; margin: 12px 0; }
+.about li { margin: 7px 0; }
+.about a { color: inherit; }
+.about details { border-top: 1px solid var(--line); padding: 10px 0; }
+.about summary { cursor: pointer; font-weight: 600; }
+.about details p { margin: 8px 0 0; color: var(--text-2); }
+.about .action { width: 100%; margin-top: 14px; }
+.spots .link { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

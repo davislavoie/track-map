@@ -9,14 +9,17 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
 
 import requests
 
+from .mode import NAME
+
 CACHE = Path(os.getenv("CACHE_DIR", "./cache")) / "http"
-HEADERS = {"User-Agent": "track-map/1.0 (self-hosted map)"}   # generic on purpose: no names or contact details
+HEADERS = {"User-Agent": f"{re.sub('[^a-z0-9]+', '-', NAME.lower())}/1.0 (self-hosted map)"}   # generic on purpose: no names or contact details
 _locks = [threading.Lock() for _ in range(64)]   # by hash of the URL: one download at a time per URL, without a lock per URL forever
 KEEP_DAYS = 400                                   # longer than any ttl in use (365 days for snow-map tiles)
 

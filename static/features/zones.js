@@ -2,7 +2,7 @@
 // A layer in "Find your line": lines where OpenStreetMap has them, a pin for every zone, and a card on tap.
 // The same zones are the yardstick for the spot finder's computer-picked lines (private notes, not in this repo).
 
-const KIND = { glade: 'Glade zone', trail: 'Ski trail', ravine: 'Ravine', tour: 'Your guidebook tour' };
+const KIND = { glade: 'Glade zone', trail: 'Ski trail', ravine: 'Ravine', tour: 'Ski tour' };
 const COLOR = '#0d7d74', RAVINE = '#c2410c';
 const AVY = {
   forecast: 'Avalanche terrain. Read the Mount Washington Avalanche Center forecast the same morning, and carry beacon, shovel and probe with a partner who knows how to use them.',

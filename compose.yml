@@ -7,6 +7,7 @@ services:
     container_name: track-map
     restart: unless-stopped
     environment:
+      APP_NAME: ${APP_NAME:-}            # what people see the app called (app/mode.py); set it in .env
       INFLUX_URL: http://influxdb:8086   # sunset-code's InfluxDB, by its network alias
       INFLUX_DB: garmin_data
       REFRESH_SECONDS: "600"             # look for new activities every 10 minutes
@@ -40,6 +41,9 @@ services:
     restart: unless-stopped
     environment:
       PUBLIC: "1"
+      APP_NAME: ${APP_NAME:-}
+      CONTACT_URL: ${CONTACT_URL:-}      # mailto: or https:, shown on the About page
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}   # only behind a proxy that always sets it, e.g. CF-Connecting-IP: visitor limits count by it (app/guard.py)
       GEO_DIR: /data/geo
       GEO_READ_ONLY: "1"
       SNOW_DIR: /data/cache/snow

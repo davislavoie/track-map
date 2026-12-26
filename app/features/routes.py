@@ -47,6 +47,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from ..data import DATA_DIR, haversine, simplify
+from ..mode import NAME
 from .segments import guard
 
 log = logging.getLogger("track-map")
@@ -535,7 +536,7 @@ def to_gpx(name: str, profile: str, plan: dict) -> str:
     wpts = "".join(f'  <wpt lat="{pts[i][1]:.6f}" lon="{pts[i][0]:.6f}">{ele(pts[i])}<name>{label}</name></wpt>\n' for i, label in marks)
     trk = "".join(f'      <trkpt lat="{p[1]:.6f}" lon="{p[0]:.6f}">{ele(p)}</trkpt>\n' for p in pts)
     return f"""<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="track-map" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+<gpx version="1.1" creator="{escape(NAME, {chr(34): '&quot;'})}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
   <metadata><name>{n}</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
 {wpts}  <trk>
     <name>{n}</name>

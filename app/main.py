@@ -15,7 +15,8 @@ from fastapi.responses import Response
 
 from . import features, fetch
 from .delivery import Deliver, Static
-from .mode import PAGE, PUBLIC
+from .guard import Guard
+from .mode import NAME, PAGE, PUBLIC
 
 mine = None
 if not PUBLIC:
@@ -61,8 +62,10 @@ async def lifespan(_app):
         t.cancel()
 
 
-app = FastAPI(title="track-map", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title=NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(Deliver)
+if PUBLIC:
+    app.add_middleware(Guard)
 app.state.store = mine and mine.store   # features read activities from here: request.app.state.store. None on the public map
 if mine:
     app.include_router(mine.router)

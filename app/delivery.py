@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import html
 import json
 import logging
 import os
@@ -26,6 +27,8 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
+
+from .mode import CONTACT, NAME, OWN_PICTURES
 
 log = logging.getLogger("track-map")
 TEXT = ("text/", "application/json", "application/geo+json", "application/manifest+json", "application/vnd.mapbox-vector-tile", "image/svg+xml", "application/javascript", "application/gpx+xml")
@@ -124,6 +127,7 @@ class Deliver:
 # ---------------------------------------------------------------- static files
 CODE = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".webmanifest": "application/manifest+json"}
 IMPORT = re.compile(r"""(?:^|[;\s}])(?:import|export)(?:[^'"()]*?\sfrom)?\s*['"](\.{1,2}/[^'"]+)['"]""", re.M)     # static imports only
+SHARED = {"_sky_math", "_snow_text", "_spots_text"}       # helpers of public features
 RELEASE = re.compile(r"\d+\.\d+\.\d+")
 
 
@@ -140,6 +144,8 @@ class Static(StaticFiles):
         sig, old = (st.st_mtime_ns, st.st_size), self.seen.get(p)
         if not old or old[0] != sig:
             body = p.read_bytes()
+            if p.name in ("index.html", "manifest.webmanifest"):
+                body = self.named(p, body.decode()).encode()
             uses = []
             if p.suffix in (".js", ".mjs") and "vendor" not in p.parts:
                 for m in IMPORT.findall(body.decode("utf-8", "replace")):
@@ -149,8 +155,26 @@ class Static(StaticFiles):
             old = self.seen[p] = (sig, body, etag(body), uses)
         return old[1], old[2], old[3]
 
+    def named(self, p: Path, text: str) -> str:
+        """The app's name (mode.py) where the files say Track Map, and on the public map no words about activities."""
+        text = text.replace("Track Map", html.escape(NAME) if p.suffix == ".html" else json.dumps(NAME)[1:-1])
+        if self.only is not None and p.suffix == ".html":
+            for a, b in (('<html lang="en">', f'<html lang="en" data-public data-name="{html.escape(NAME)}" data-contact="{html.escape(CONTACT)}">'),
+                         ("Map of all activities", "Map"), ("Back to all activities", "Back"), ("All activities", "Back"), ("Loading activities…", ""), ("Search activities and places", "Search places"), ('aria-label="Activities"', 'aria-label="Details"')):
+                text = text.replace(a, b)
+        return text
+
+    def own(self, p: Path) -> bool:
+        """A file only the own map needs: the public map answers as if it were not there."""
+        if self.only is None or not p.is_relative_to(self.root):
+            return False
+        folder, stem = p.relative_to(self.root).parts[:1], p.stem
+        return folder == ("features",) and stem not in self.only and stem not in SHARED or folder == ("tiles",) and stem in OWN_PICTURES
+
     async def get_response(self, path: str, scope) -> Response:
         p = Path(os.path.normpath(self.root / path))
+        if self.own(p):
+            raise HTTPException(404)
         if p.suffix not in CODE or not p.is_relative_to(self.root) or not p.is_file():
             r = await super().get_response(path, scope)
             if r.status_code in (200, 304):
@@ -178,17 +202,16 @@ class Static(StaticFiles):
         return done
 
     def page(self) -> bytes:
-        html = self.root / "index.html"
+        home = self.root / "index.html"
         code = sorted(p for p in self.root.rglob("*") if p.suffix in (".js", ".mjs", ".css"))
-        sig = tuple((p, (s := p.stat()).st_mtime_ns, s.st_size) for p in [html, *code])
+        sig = tuple((p, (s := p.stat()).st_mtime_ns, s.st_size) for p in [home, *code])
         if self.made[0] != sig:
-            self.made = (sig, self.build(html.read_text(), [p.relative_to(self.root).as_posix() for p in code]))
+            self.made = (sig, self.build(self.load(home)[0].decode(), [p.relative_to(self.root).as_posix() for p in code]))
         return self.made[1]
 
     def build(self, text: str, code: list[str]) -> bytes:
         if self.only is not None:
-            text = text.replace('<html lang="en">', '<html lang="en" data-public>').replace("<title>Track Map</title>", "<title>Vermont ski lines (beta)</title>")
-            code = [c for c in code if not c.startswith("features/") or Path(c).stem in self.only or Path(c).stem.startswith("_")]
+            code = [c for c in code if not self.own(self.root / c)]
         scripts = [c for c in code if not c.endswith(".css")]
         main = [m for m in re.findall(r'<script type="module" src="([^"?]+)"', text) if m in scripts]
         text = re.sub(r'(<link rel="stylesheet" href="|<script type="module" src=")([^"?:]+)"', lambda m: f'{m[1]}{self.url(m[2])}"' if m[2] in code else m[0], text)
