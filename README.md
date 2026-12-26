@@ -137,6 +137,7 @@ INFLUX_URL=http://localhost:8086 .venv/bin/uvicorn app.main:app --reload --port 
 | `IMMICH_KEY_FILE` | `./secrets/immich-key` | `/secrets/immich-key` in Docker |
 | `PHOTO_REFRESH_SECONDS` | `1800` | how often to re-read the photo list |
 | `GEO_DIR` | `~/.cache/track-map-data` | public map data, rebuildable |
+| `MAP_DATA` (in `.env`) | `~/.cache/track-map-data` | where that folder is on the host, for Docker; the maps refuse to start if it is missing |
 | `DATA_DIR` | `./userdata` | your saved routes, segments and goals: back this up |
 | `BROUTER_URL` | `http://localhost:17777` | `http://brouter:17777` in Docker |
 | `PHOTO_CACHE_GB` | `2` | thumbnails kept on disk (private, only for allowed photos) |

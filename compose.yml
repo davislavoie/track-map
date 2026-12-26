@@ -24,7 +24,8 @@ services:
       - host.docker.internal:host-gateway
     volumes:
       - ./secrets:/secrets:ro
-      - ${HOME}/.cache/track-map-data:/data/geo   # terrain and other big public data, made by pipeline/; safe to delete
+      # terrain and other big public data, made by pipeline/. create_host_path: if the drive it is on is missing, stop instead of starting empty
+      - {type: bind, source: "${MAP_DATA:-${HOME}/.cache/track-map-data}", target: /data/geo, bind: {create_host_path: false}}
       - ${HOME}/track-map-userdata:/data/userdata    # saved routes, segments and goals: back this up
       - track-cache:/data/cache          # per-activity cache, so restarts are instant
     ports:
@@ -51,7 +52,7 @@ services:
       SNOW_DIR: /data/cache/snow
       OPEN_METEO_DAILY: "2500"
     volumes:
-      - ${HOME}/.cache/track-map-data:/data/geo:ro
+      - {type: bind, source: "${MAP_DATA:-${HOME}/.cache/track-map-data}", target: /data/geo, read_only: true, bind: {create_host_path: false}}
       - public-cache:/data/cache
     ports:
       - "${MAP_BIND:-127.0.0.1}:8092:8090"
@@ -69,7 +70,7 @@ services:
     container_name: track-map-brouter
     restart: unless-stopped
     volumes:
-      - ${HOME}/.cache/track-map-data/routes/segments4:/segments4:ro
+      - {type: bind, source: "${MAP_DATA:-${HOME}/.cache/track-map-data}/routes/segments4", target: /segments4, read_only: true, bind: {create_host_path: false}}
     networks: [routing]
     read_only: true
     tmpfs: [/tmp]
