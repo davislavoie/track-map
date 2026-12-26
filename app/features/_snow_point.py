@@ -43,21 +43,22 @@ LAPSE = 6.5e-3         # C per m, used outside the 925-850 hPa layer
 # ------------------------------------------------------------ Open-Meteo, politely
 DAILY = int(os.getenv("OPEN_METEO_DAILY", "5000"))   # two maps on one address share the free limit
 _calls: deque = deque()   # (time, weight) of the last day
-_lock = threading.Lock()
+_lock = threading.Lock()      # only for the count: never held while waiting or downloading, so a click doesn't queue behind the spot finder
 WEIGHT = (len(SURFACE) + len(ALOFT)) / 10 * (PAST_DAYS + AHEAD_DAYS) / 14   # how Open-Meteo counts one cell
 
 
 def _allow(weight: float) -> bool:
     """Stay below half of the free limits (600/min, 5,000/h, 10,000/day). Waits for the minute, refuses for the day."""
     while True:
-        now = time.time()
-        while _calls and _calls[0][0] < now - 86400:
-            _calls.popleft()
-        if sum(w for _, w in _calls) + weight > DAILY or sum(w for t, w in _calls if t > now - 3600) + weight > 2500:
-            return False
-        if sum(w for t, w in _calls if t > now - 60) + weight <= 300:
-            _calls.append((now, weight))
-            return True
+        with _lock:
+            now = time.time()
+            while _calls and _calls[0][0] < now - 86400:
+                _calls.popleft()
+            if sum(w for _, w in _calls) + weight > DAILY or sum(w for t, w in _calls if t > now - 3600) + weight > 2500:
+                return False
+            if sum(w for t, w in _calls if t > now - 60) + weight <= 300:
+                _calls.append((now, weight))
+                return True
         time.sleep(2)
 
 
@@ -81,36 +82,73 @@ def _load(c, max_age=None):
 def cells(wanted, ttl: float = TTL) -> dict[tuple, dict]:
     """{cell: hourly data}. Downloads the stale ones, 60 per request; falls back to an old copy (see 'fetched')."""
     wanted = sorted(set(wanted))
-    with _lock:
-        out = {c: d for c in wanted if (d := _load(c, ttl))}
-        todo = [c for c in wanted if c not in out]
-        for i in range(0, len(todo), 60):
-            part = todo[i:i + 60]
-            if not _allow(WEIGHT * len(part)):
-                log.warning("Open-Meteo budget used up, %d grid cells not refreshed", len(todo) - i)
-                break
-            try:
-                r = requests.get("https://api.open-meteo.com/v1/forecast", headers=HEADERS, timeout=60, params={
-                    "latitude": ",".join(f"{c[0]:.2f}" for c in part), "longitude": ",".join(f"{c[1]:.2f}" for c in part),
-                    "elevation": ",".join(["nan"] * len(part)),   # keep the model's own height; we correct for height ourselves
-                    "hourly": ",".join(SURFACE + ALOFT), "past_days": PAST_DAYS, "forecast_days": AHEAD_DAYS,
-                    "timezone": "America/New_York", "timeformat": "unixtime", "wind_speed_unit": "ms"})
-                r.raise_for_status()
-                res = r.json()
-            except (requests.RequestException, ValueError) as e:
-                log.warning("Open-Meteo: %s", e)
-                break
-            DIR.mkdir(parents=True, exist_ok=True)
-            for c, d in zip(part, res if isinstance(res, list) else [res]):
-                rec = {"fetched": time.time(), "elev": d["elevation"], "offset": d["utc_offset_seconds"], "hourly": d["hourly"]}
-                tmp = _path(c).with_suffix(".tmp")
-                tmp.write_text(json.dumps(rec))
-                tmp.replace(_path(c))
-                out[c] = rec
-        for c in todo:
-            if c not in out and (d := _load(c)):
-                out[c] = d
+    out = {c: d for c in wanted if (d := _load(c, ttl))}
+    todo = [c for c in wanted if c not in out]
+    for i in range(0, len(todo), 60):
+        part = todo[i:i + 60]
+        if not _allow(WEIGHT * len(part)):
+            log.warning("Open-Meteo budget used up, %d grid cells not refreshed", len(todo) - i)
+            break
+        try:
+            r = requests.get("https://api.open-meteo.com/v1/forecast", headers=HEADERS, timeout=60, params={
+                "latitude": ",".join(f"{c[0]:.2f}" for c in part), "longitude": ",".join(f"{c[1]:.2f}" for c in part),
+                "elevation": ",".join(["nan"] * len(part)),   # keep the model's own height; we correct for height ourselves
+                "hourly": ",".join(SURFACE + ALOFT), "past_days": PAST_DAYS, "forecast_days": AHEAD_DAYS,
+                "timezone": "America/New_York", "timeformat": "unixtime", "wind_speed_unit": "ms"})
+            r.raise_for_status()
+            res = r.json()
+        except (requests.RequestException, ValueError) as e:
+            log.warning("Open-Meteo: %s", e)
+            break
+        DIR.mkdir(parents=True, exist_ok=True)
+        for c, d in zip(part, res if isinstance(res, list) else [res]):
+            rec = {"fetched": time.time(), "elev": d["elevation"], "offset": d["utc_offset_seconds"], "hourly": d["hourly"]}
+            tmp = _path(c).with_suffix(f".{threading.get_ident()}.tmp")
+            tmp.write_text(json.dumps(rec))
+            tmp.replace(_path(c))
+            out[c] = rec
+    for c in todo:
+        if c not in out and (d := _load(c)):
+            out[c] = d
     return out
+
+
+USABLE = 24 * 3600        # weather this old still answers a click while a new copy is on its way
+_coming: set = set()       # cells being downloaded for a click
+
+
+def _fetch_soon(c):
+    with _lock:
+        if c in _coming:
+            return
+        _coming.add(c)
+
+    def go():
+        try:
+            cells([c])
+        except Exception as e:
+            log.warning("Open-Meteo: %s", e)
+        finally:
+            with _lock:
+                _coming.discard(c)
+    threading.Thread(target=go, daemon=True, name="weather").start()
+
+
+def at_once(c) -> tuple[dict | None, bool]:
+    """(weather for a cell, is it a stand-in?) without waiting when anything usable is on disk: its own copy, else the nearest cell within
+    about 10 km. A fresh one is fetched in the background; ask again a little later. Waits only when there is nothing near."""
+    d = _load(c, USABLE)
+    if d:
+        if time.time() - d["fetched"] > TTL:
+            _fetch_soon(c)
+        return d, False
+    near = sorted((math.hypot(i, j * .71), i, j) for i in range(-2, 3) for j in range(-2, 3) if i or j)       # a degree of longitude is shorter
+    for _, i, j in near:
+        d = _load(cell_of(c[0] + i * CELL, c[1] + j * CELL), USABLE)
+        if d:
+            _fetch_soon(c)
+            return d, True
+    return cells([c]).get(c), False
 
 
 # ------------------------------------------------------------ the weather at that height

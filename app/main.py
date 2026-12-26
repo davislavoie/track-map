@@ -15,7 +15,7 @@ from fastapi.responses import Response
 
 from . import features, fetch
 from .delivery import Deliver, Static
-from .guard import Guard
+from .guard import SAFE, Guard
 from .mode import NAME, PAGE, PUBLIC
 
 mine = None
@@ -88,7 +88,11 @@ if PUBLIC:
 
 @app.get("/")
 def index():
-    return Response(static.page(), media_type="text/html", headers={"Cache-Control": "no-cache"})
+    page = static.page()
+    head = {"Cache-Control": "no-cache"}
+    if PUBLIC:
+        head["Content-Security-Policy"] = f"{SAFE['Content-Security-Policy']}; script-src {static.scripts}; worker-src 'self' blob:"
+    return Response(page, media_type="text/html", headers=head)
 
 
 app.mount("/", static, name="static")

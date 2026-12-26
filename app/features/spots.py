@@ -47,6 +47,8 @@ SETTLED = .65               # new snow packs down to about this share of its hei
 
 _lock = threading.Lock()
 _base: dict = {"stamp": None}     # what never changes: the lines
+SAVED = Path(os.getenv("CACHE_DIR", "./cache")) / "spots-live.json.gz"      # the last snow and weather, so a restart has an answer at once
+SAVED_FOR = 12 * 3600
 _live: dict = {}                  # what changes: snow and weather
 _mine: dict = {"rev": None}       # where the user has skied
 
@@ -362,16 +364,43 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
             "updated": v and v["at"], "times": v and v["times"], "spots": out}
 
 
+def keep(v: dict):
+    try:
+        SAVED.parent.mkdir(parents=True, exist_ok=True)
+        tmp = SAVED.with_suffix(".tmp")
+        tmp.write_bytes(gzip.compress(json.dumps({k: {"array": x.tolist()} if isinstance(x, np.ndarray) else x for k, x in v.items()}).encode(), 5))
+        tmp.replace(SAVED)
+    except OSError as e:
+        log.warning("ski spots: not saved: %s", e)
+
+
+def kept(b: dict) -> dict:
+    """What keep() saved, if it is about these lines and not too old. The page says how old it is."""
+    try:
+        v = json.loads(gzip.decompress(SAVED.read_bytes()))
+        v = {k: np.array(x["array"], float) if isinstance(x, dict) and "array" in x else x for k, x in v.items()}
+        v["stamp"] = tuple(v["stamp"])
+        n = len(b["spots"])
+        return v if v["stamp"] == b["stamp"] and 0 <= time.time() - v["at"] < SAVED_FOR and len(v["state"]) == n and all(len(x) == n for x in v.values() if isinstance(x, np.ndarray)) else {}
+    except (OSError, EOFError, ValueError, KeyError, TypeError):
+        return {}
+
+
 async def background():
     global _live
-    await asyncio.to_thread(base)          # the first search shouldn't wait for the file
+    b = await asyncio.to_thread(base)          # the first search shouldn't wait for the file
+    if b["spots"]:
+        _live = await asyncio.to_thread(kept, b)
+    fresh = False
     await asyncio.sleep(20)      # let the snow layers load first
     while True:
         try:
             b = await asyncio.to_thread(base)
             if b["spots"]:
                 _live = await asyncio.to_thread(update, b)
+                fresh = True
+                await asyncio.to_thread(keep, _live)
                 log.info("ski spots scored: %s", readiness(b, _live))
         except Exception as e:
             log.warning("ski spots: %s: %s", type(e).__name__, e)
-        await asyncio.sleep(1800 if _live else 300)
+        await asyncio.sleep(1800 if fresh else 300)

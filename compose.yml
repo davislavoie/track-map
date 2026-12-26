@@ -6,6 +6,7 @@ services:
     image: track-map-track-map
     container_name: track-map
     restart: unless-stopped
+    ulimits: {nofile: 65536}      # every worker thread keeps the big map files open
     environment:
       APP_NAME: ${APP_NAME:-}            # what people see the app called (app/mode.py); set it in .env
       INFLUX_URL: http://influxdb:8086   # sunset-code's InfluxDB, by its network alias
@@ -39,6 +40,7 @@ services:
     image: track-map-track-map
     container_name: track-map-public
     restart: unless-stopped
+    ulimits: {nofile: 65536}
     environment:
       PUBLIC: "1"
       APP_NAME: ${APP_NAME:-}

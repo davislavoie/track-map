@@ -9,6 +9,12 @@ const FONT = ['Noto Sans Regular'], BOLD = ['Noto Sans Bold'], ITALIC = ['Noto S
 export const BASES = ['winter', 'satellite', 'topo'];
 // Vermont's leaf-off orthophotos (VCGI, flown in spring), by year: [label, deepest zoom with its own pixels]
 const VCGI = 'https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services';
+// Photos for everywhere else. Esri's fall under its licence agreement, with nothing found that allows a public site without an account, so the
+// public map uses the government's (free to use, but no closer than zoom 16) and Vermont's own spring photos from there on.
+const PUBLIC = 'public' in (globalThis.document?.documentElement?.dataset || {});
+const WORLD = PUBLIC
+  ? { tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'], maxzoom: 16, credit: 'USDA, <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>: Orthoimagery' }
+  : { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], maxzoom: 19, credit: '© Esri, Maxar, Earthstar Geographics' };
 export const PHOTOS = { 2024: ['2024, 30 cm', 19], 2023: ['2023, 15 cm', 20], 2022: ['2022, 30 cm', 19] };
 const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
@@ -107,8 +113,8 @@ export function style(base, o) {
   if (base === 'winter') {
     s.sources.base = { type: 'raster', tiles: [new URL('api/winter/', document.baseURI).href + '{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: 5, maxzoom: 18,   // 512 px pictures drawn at 256: sharp on every screen
       bounds: [-73.5, 43.6, -71, 45.02],
-      attribution: 'Winter: Copernicus Sentinel-2 (March 2025) · VCGI leaf-off photos 2011–2015 · NH GRANIT 2015' };
-    s.sources.beyond = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Outside VT and NH: © Esri, Maxar, Earthstar Geographics' };
+      attribution: 'Winter: contains modified Copernicus Sentinel data 2025 · VCGI leaf-off photos 2011–2015 · NH GRANIT 2015' };
+    s.sources.beyond = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Outside VT and NH: ${WORLD.credit}` };
     s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
       { id: 'beyond', type: 'raster', source: 'beyond', paint: { 'raster-saturation': -.9, 'raster-brightness-min': .35, 'raster-contrast': -.1 } },
       { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150 } });
@@ -118,8 +124,12 @@ export function style(base, o) {
       s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .2, 'raster-brightness-min': .03, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
     }
   } else if (base === 'satellite') {
-    s.sources.base = { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' };
+    s.sources.base = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Imagery ${WORLD.credit}` };
     s.layers.push({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': -.28, 'raster-brightness-max': .9 } });   // calmer, so tracks stand out
+    if (PUBLIC) {
+      s.sources.close = { type: 'raster', tiles: [`${VCGI}/IMG_VCGI_CLR2023_WM_CACHE/ImageServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: 16, maxzoom: PHOTOS[2023][1], bounds: [-73.44, 42.72, -71.46, 45.02], attribution: 'Close up: VCGI 2023' };
+      s.layers.push({ id: 'close', type: 'raster', source: 'close', minzoom: 16, paint: { 'raster-saturation': -.28, 'raster-brightness-max': .9, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 16.6, 1] } });
+    }
   } else {
     s.sources.relief = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14, tiles: [DEM], attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' };
     const fill = (id, layer, filter, color, opacity = 1) => ({ id, type: 'fill', source: 'osm', 'source-layer': layer, ...(filter && { filter }), paint: { 'fill-color': color, 'fill-opacity': opacity } });

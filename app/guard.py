@@ -70,7 +70,7 @@ class Guard:
             if message["type"] == "http.response.start":
                 head = MutableHeaders(scope=message)
                 for k, v in SAFE.items():
-                    head[k] = v
+                    head.setdefault(k, v)
             await send(message)
 
         s = self.wait(visitor(scope), scope["path"])

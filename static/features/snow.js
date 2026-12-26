@@ -42,6 +42,23 @@ export function init(ctx) {
     }
   }
 
+  const layerUrl = l => `api/snow/layer/${l.id}.png?units=${U()}&v=${encodeURIComponent(l.issued + l.valid_to)}`;
+  const arrowsUrl = l => `api/snow/wind/${l.id}?v=${encodeURIComponent(l.issued)}`;
+  const ahead = new Set();   // asked for before anybody needs it; the browser keeps it for ten minutes
+  function fetchAhead(l) {
+    for (const url of [layerUrl(l), ...(l.kind === 'wind' ? [arrowsUrl(l)] : [])]) if (!ahead.has(url)) { ahead.add(url); fetch(url, { priority: 'low' }).then(r => r.blob()).catch(() => ahead.delete(url)); }
+  }
+  /** Opening Map settings: get the weather layers ready while the user is still choosing. */
+  async function getReady() {
+    try {
+      await loadInfo();
+      Object.values(pick).map(layerInfo).filter(l => l && !l.missing).forEach(fetchAhead);
+      if (!radar.data || Date.now() - radar.at > 120e3) await radar.load();
+    } catch (e) { console.warn('snow layers ahead of time', e); }
+  }
+  document.getElementById('layers-btn')?.addEventListener('click', getReady);
+  setTimeout(() => loadInfo().catch(() => {}), 2500);
+
   let drawing = 0;
   async function draw() {
     if (!ready()) return;
@@ -55,10 +72,11 @@ export function init(ctx) {
       if (mine !== drawing || active() !== on || !ready()) return;
       ctx.refreshLegend();
       if (!l || l.missing) return clearPicture();
-      picture(`api/snow/layer/${l.id}.png?units=${U()}&v=${encodeURIComponent(l.issued + l.valid_to)}`, info.corners, l.id.startsWith('snodas') ? 'nearest' : 'linear');
+      picture(layerUrl(l), info.corners, l.id.startsWith('snodas') ? 'nearest' : 'linear');
       if (on === 'snow-wind') {
-        const data = await ctx.json(`api/snow/wind/${l.id}?v=${encodeURIComponent(l.issued)}`);
+        const data = await ctx.json(arrowsUrl(l));
         if (mine === drawing && active() === on && ready()) arrows(data);
+        info.layers.filter(x => x.kind === 'wind' && !x.missing).forEach(fetchAhead);   // the other hours: picking one is then instant
       }
     } catch (e) { failed = e.message; ctx.refreshLegend(); console.error('snow layer', e); }
   }
@@ -360,6 +378,13 @@ export function init(ctx) {
       if (mine !== request) return;
       shown = { d, name };
       renderReport();
+      for (let i = 0; i < 4 && shown.d.weather?.near; i++) {   // drawn from the next cell's weather; this one's own is on its way
+        await new Promise(r => setTimeout(r, 2500));
+        if (mine !== request) return;
+        const own = await ctx.json(`api/snow/point?${q}`).catch(() => null);
+        if (mine !== request) return;
+        if (own?.weather && !own.weather.near) { shown = { d: own, name }; renderReport(); }
+      }
     } catch (e) {
       if (mine !== request) return;
       shown = null;
@@ -382,7 +407,7 @@ export function init(ctx) {
         ${w.daily.map(x => dayRow(x, u, seen.get(x.date) ?? null)).join('')}</table></div>
       ${a.crusts.length ? `<p style="margin-top:8px"><b>Layers, newest first</b></p>${[...a.crusts].reverse().map(c => `<p>${c.kind[0].toUpperCase()}${c.kind.slice(1)} from ${T.dayHour(c.formed)}, now under ${T.snow(c.buried_cm, u)} of later snow (before settling).</p>`).join('')}` : ''}
       <p class="note">This is a model, not a snow pit: the weather is for a cell about 3 to 5 km wide, moved from ${T.height(w.model_elev, u)} to this height. Trees, sun, and small terrain change everything.
-        Wind is for open ground at this height; woods see far less. "Analysis" days end at 7 am. Weather fetched ${T.ago(w.fetched)}. <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>` : ''}</div>`;
+        Wind is for open ground at this height; woods see far less. "Analysis" days end at 7 am. Weather fetched ${T.ago(w.fetched)}${w.near ? ', for a place nearby: updating' : ''}. <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>` : ''}</div>`;
     box.querySelector('.close').addEventListener('click', () => { shown = null; request++; box.innerHTML = ''; marker?.remove(); marker = null; });
     if (w) drawHours(box.querySelector('#snow-hours'), w, u);
   }

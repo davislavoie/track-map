@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 import math
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 import numpy as np
 import requests
@@ -105,27 +107,49 @@ def colorize(v: np.ndarray, steps, palette) -> np.ndarray:
     return lut[np.digitize(np.nan_to_num(v, nan=-1), steps)]
 
 
-def png(rgba: np.ndarray, headers=None) -> Response:
+def png(rgba: np.ndarray) -> bytes:
     buf = io.BytesIO()
     Image.fromarray(rgba, "RGBA").save(buf, "PNG")
-    return Response(buf.getvalue(), media_type="image/png", headers=headers or {"Cache-Control": "max-age=600"})
+    return buf.getvalue()
+
+
+def picture(body: bytes, cache="max-age=600") -> Response:
+    return Response(body, media_type="image/png", headers={"Cache-Control": cache})
+
+
+def stamp(name: str) -> int:
+    """Changes when a layer's file does: part of the key of everything worked out from it."""
+    try:
+        return (grids.DIR / f"{name}.tif").stat().st_mtime_ns
+    except OSError:
+        return 0
 
 
 @router.get("/layer/{name}.png")
 def layer_png(name: str, units: str = Query("imperial", pattern="^(imperial|metric)$")):
-    r = grids.read(name) if name in LAYERS else None
-    if r is None:
+    at = name in LAYERS and stamp(name)
+    if not at:
         raise HTTPException(404, "No such layer, or not downloaded yet")
-    kind = LAYERS[name][1]
+    return picture(layer_picture(name, units, at))
+
+
+@lru_cache(maxsize=80)
+def layer_picture(name: str, units: str, _stamp: int) -> bytes:
+    r, kind = grids.read(name), LAYERS[name][1]
     return png(colorize(shown(name, r[0], units), SCALES[kind][units], WINDS if kind == "wind" else BLUES))
 
 
 @router.get("/wind/{name}")
 def wind_arrows(name: str, step: int = Query(14, ge=6, le=60)):
-    r = grids.read(name) if LAYERS.get(name, ("", ""))[1] == "wind" else None
-    if r is None:
+    at = LAYERS.get(name, ("", ""))[1] == "wind" and stamp(name)
+    if not at:
         raise HTTPException(404, "No such wind layer, or not downloaded yet")
-    (u, v, gust), tags = r
+    return Response(arrows(name, step, at), media_type="application/json", headers={"Cache-Control": "max-age=600"})
+
+
+@lru_cache(maxsize=40)
+def arrows(name: str, step: int, _stamp: int) -> bytes:
+    (u, v, gust), tags = grids.read(name)
     feats = []
     for i in range(step // 2, grids.SHAPE[0], step):
         for j in range(step // 2, grids.SHAPE[1], step):
@@ -136,7 +160,7 @@ def wind_arrows(name: str, step: int = Query(14, ge=6, le=60)):
                 round(math.degrees(x / grids._R), 4), round(math.degrees(2 * math.atan(math.exp(y / grids._R)) - math.pi / 2), 4)]},
                 "properties": {"ms": round(float(np.hypot(u[i, j], v[i, j])), 1), "gust": round(float(gust[i, j]), 1),
                                "from": round(float(point.direction(u[i, j], v[i, j])))}})
-    return JSONResponse({"type": "FeatureCollection", "features": feats, **{k: tags[k] for k in ("valid_to", "issued", "source")}}, headers={"Cache-Control": "max-age=600"})
+    return json.dumps({"type": "FeatureCollection", "features": feats, **{k: tags[k] for k in ("valid_to", "issued", "source")}}, separators=(",", ":")).encode()
 
 
 # ------------------------------------------------------------ radar
@@ -160,13 +184,31 @@ def _update_radar():
 
 
 def warm_up(_store):
-    """Read the snow layers once, so the first page doesn't wait for the files."""
+    """Read the snow layers and draw their pictures, so nobody waits for them."""
     layers("imperial")
+    for name in LAYERS:
+        if at := stamp(name):
+            layer_picture(name, "imperial", at)
+            if LAYERS[name][1] == "wind":
+                arrows(name, 14, at)
+
+
+async def keep_radar():
+    """Radar is ready before anybody asks: a frame is wanted every ten minutes, and those already here are not downloaded again."""
+    _radar["frames"] = await asyncio.to_thread(grids.radar_on_disk)      # after a restart: what is here already, then the newest
+    while True:
+        await asyncio.to_thread(_update_radar)
+        for t in list(_radar["frames"]):
+            try:
+                await asyncio.to_thread(radar_picture, t)
+            except Exception as e:
+                log.warning("radar picture %s: %s", t, e)
+        await asyncio.sleep(300)
 
 
 @router.get("/radar")
 def radar():
-    # Only runs while somebody is looking. Once there are frames, newer ones are fetched in the background: the page asks again soon.
+    # keep_radar() looks for new frames every five minutes; while somebody is watching, this does so sooner. Never waits once there are frames.
     if not _radar["frames"]:
         _update_radar()
     elif time.time() - _radar["at"] > 110 and not _radar_lock.locked():
@@ -186,12 +228,17 @@ def radar():
 def radar_png(t: str):
     if t not in _radar["frames"]:
         raise HTTPException(404, "No such frame")
+    return picture(radar_picture(t), "max-age=86400")
+
+
+@lru_cache(maxsize=30)
+def radar_picture(t: str) -> bytes:
     flag, rate = grids.radar_read(t)
     out = np.zeros((*flag.shape, 4), "uint8")
     for flags, colors in (((3,), SNOW_COLORS), (grids.RAIN_FLAGS, RAIN_COLORS)):
         m = np.isin(flag, flags)
         out[m] = colorize(rate, RATES, colors)[m]
-    return png(out, {"Cache-Control": "max-age=86400"})
+    return png(out)
 
 
 # ------------------------------------------------------------ for other features (the spot finder)
@@ -236,12 +283,30 @@ def transport_wind(lat: float, lon: float, elev: float, hours: int = 72) -> dict
 
 
 _stations = {"at": 0.0, "rows": []}
+_stations_lock = threading.Lock()
 
 
 def stations_now() -> list[dict]:
-    if time.time() - _stations["at"] > 1800 or not _stations["rows"]:
-        _stations.update(rows=obs.stations(local_today(), 10), at=time.time())
+    """Waits only the first time; after that an old list is answered while a new one is fetched."""
+    if not _stations["rows"]:
+        with _stations_lock:
+            if not _stations["rows"]:
+                _update_stations()
+    elif time.time() - _stations["at"] > 1800 and _stations_lock.acquire(blocking=False):
+        def go():
+            try:
+                _update_stations()
+            except Exception as e:
+                log.warning("stations: %s", e)
+                _stations["at"] = time.time() - 1500     # try again in five minutes
+            finally:
+                _stations_lock.release()
+        threading.Thread(target=go, daemon=True, name="stations").start()
     return _stations["rows"]
+
+
+def _update_stations():
+    _stations.update(rows=obs.stations(local_today(), 10), at=time.time())
 
 
 def local_today():
@@ -276,6 +341,14 @@ def _tile(z, x, y) -> np.ndarray:
 
 
 def ground(lat: float, lon: float) -> float:
+    """Height from our own terrain files; outside them, or without them, from the public tiles (a download for every new area)."""
+    try:
+        from . import terrain
+        d = terrain.describe(lat, lon)
+        if d and np.isfinite(d["elevation_m"]):
+            return float(d["elevation_m"])
+    except Exception as e:
+        log.warning("ground height: %s", e)
     z = 12
     x, y = (float(v) for v in grids.merc(lon, lat))
     n, half = 2 ** z * 256, math.pi * grids._R
@@ -312,16 +385,16 @@ def update_depth():
 
 
 # ------------------------------------------------------------ one spot
-def weather_at(lat, lon, elev):
+def weather_at(lat, lon, elev, at_once=False):
     c = point.cell_of(lat, lon)
-    d = point.cells([c]).get(c)
+    d, near = point.at_once(c) if at_once else (point.cells([c]).get(c), False)
     if d is None:
         return None
     w = point.at_height(d, elev)
     n = point.now_index(w)
     while n > 1 and not np.isfinite(w["temp"][n - 1]):
         n -= 1
-    return d, w, n
+    return ({**d, "near": True} if near else d), w, n
 
 
 @router.get("/point")
@@ -334,12 +407,13 @@ def spot(lat: float = Query(ge=grids.REGION[1], le=grids.REGION[3]), lon: float 
             raise HTTPException(503, f"Ground height unavailable ({e}); pass elev") from e
     f = {k: _round(v[0]) for k, v in fields([(lat, lon, elev)]).items()}
     out = {"lat": lat, "lon": lon, "elev": round(elev), "now": f, "info": field_info(), "observed_days": observed_days(lat, lon)}
-    got = weather_at(lat, lon, elev)
+    got = weather_at(lat, lon, elev, at_once=True)
     if got is None:
         out["weather"] = None   # say so in the page; don't fill in
         return out
     d, w, n = got
     out["weather"] = {"source": "Open-Meteo (HRRR, then GFS)", "fetched": d["fetched"], "model_elev": d["elev"], "offset": d["offset"], "now_index": n,
+                      "near": d.get("near", False),      # a neighbour's weather while this cell's own is being fetched
                       "hourly": {k: [_round(x, 2 if k in ("rain", "snow") else 1) for x in w[k]] for k in ("temp", "snow", "rain", "wind", "gust", "dir")} | {"time": w["time"].astype(int).tolist()},
                       "daily": point.daily(w, d["offset"], n)}
     out["analysis"] = point.analyze(w, n, f["depth_est_cm"] if f["depth_est_cm"] is not None else f["depth_cm"], depth_time())
@@ -510,9 +584,18 @@ def refresh():
 
 
 async def background():
+    radar_loop = asyncio.create_task(keep_radar())      # kept in a name: a task nobody holds may be thrown away
+    try:
+        await keep_snow()
+    finally:
+        radar_loop.cancel()
+
+
+async def keep_snow():
     while True:
         try:
             await asyncio.to_thread(refresh)
+            await asyncio.to_thread(warm_up, None)
             await asyncio.to_thread(rebuild_ski)
         except Exception as e:
             log.warning("snow: %s", e)

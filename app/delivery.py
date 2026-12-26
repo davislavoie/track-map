@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import html
@@ -137,6 +138,7 @@ class Static(StaticFiles):
         self.root, self.data = Path(directory), data       # data: API answers the page fetches at start, asked for at once
         self.seen: dict[Path, tuple] = {}       # path -> ((mtime, size), body, hash, files it imports)
         self.made: tuple = (None, b"")
+        self.scripts = "'self'"
         self.only = page       # the public map: only these features are on the page
 
     def load(self, p: Path) -> tuple[bytes, str, list[str]]:
@@ -223,7 +225,9 @@ class Static(StaticFiles):
         for f in features:
             self.needs(f, later)
         styles = [c for c in code if c.endswith(".css") and c.startswith("features/")]
-        head = ["<script type=\"importmap\">" + json.dumps({"imports": {f"./{c}": f"./{self.url(c)}" for c in scripts}}, separators=(",", ":")) + "</script>",
+        imports = json.dumps({"imports": {f"./{c}": f"./{self.url(c)}" for c in scripts}}, separators=(",", ":"))
+        self.scripts = f"'self' blob: 'sha256-{base64.b64encode(hashlib.sha256(imports.encode()).digest()).decode()}'"      # for a Content-Security-Policy: no other script may run
+        head = [f'<script type="importmap">{imports}</script>',
                 *(f'<link rel="modulepreload" href="{self.url(c)}">' for c in first),
                 *(f'<link rel="modulepreload" href="{self.url(c)}" fetchpriority="low">' for c in later if c not in first),
                 *(f'<link rel="preload" as="fetch" href="{d}" crossorigin>' for d in self.data),

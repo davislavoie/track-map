@@ -69,7 +69,7 @@ def test_public_map_hands_out_no_personal_files_and_has_its_own_name(tmp_path):
     assert json.loads(d["manifest"])["name"] == 'Kv "&" ista' and "<title>Kv &quot;&amp;&quot; ista</title>" in d["page"]
     for x in (d["page"], d["raw"], d["manifest"]):
         assert "Track Map" not in x and "activities" not in x.lower()
-    assert d["head"]["x-content-type-options"] == "nosniff" and "frame-ancestors 'none'" in d["head"]["content-security-policy"]
+    assert d["head"]["x-content-type-options"] == "nosniff" and "frame-ancestors 'none'" in d["head"]["content-security-policy"] and "script-src 'self' blob: 'sha256-" in d["head"]["content-security-policy"]
 
 
 def test_lines_can_be_taken_off_the_public_map(tmp_path):
@@ -81,6 +81,24 @@ def test_lines_can_be_taken_off_the_public_map(tmp_path):
     assert probe(tmp_path, "1")["spots"] == 503
     listed.write_text(json.dumps({"areas": [[-72.7, 44.5, -72.6, 44.6]]}))
     assert len(probe(tmp_path, "1")["spots"]["spots"]) == 1
+
+
+def test_snow_survives_a_restart(tmp_path, monkeypatch):
+    import time
+    import numpy as np
+    from app.features import spots
+    monkeypatch.setattr(spots, "SAVED", tmp_path / "c/live.json.gz")
+    b = {"stamp": (5, 0), "spots": [{}, {}]}
+    v = {"depth_cm": np.array([1.5, np.nan]), "state": [None, {"wet": True}], "times": {"cells": 1}, "stamp": (5, 0), "at": time.time()}
+    assert spots.kept(b) == {}
+    spots.keep(v)
+    got = spots.kept(b)
+    assert np.array_equal(got["depth_cm"], v["depth_cm"], equal_nan=True) and got["state"] == v["state"] and got["stamp"] == b["stamp"]
+    assert spots.kept({**b, "stamp": (6, 0)}) == {} and spots.kept({**b, "spots": [{}]}) == {}
+    spots.keep({**v, "at": time.time() - 13 * 3600})
+    assert spots.kept(b) == {}
+    spots.SAVED.write_bytes(b"half a file")
+    assert spots.kept(b) == {}
 
 
 def test_one_visitor_cannot_ask_for_everything():

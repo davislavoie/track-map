@@ -397,6 +397,12 @@ def radar_frames(minutes=120, step=10) -> list[str]:
         return out
 
 
+def radar_on_disk(minutes=130) -> list[str]:
+    """The frames already here that are still recent, oldest first."""
+    now = datetime.now(timezone.utc)
+    return sorted(p.stem for p in RADAR_DIR.glob("*.npz") if re.fullmatch(r"\d{8}-\d{6}", p.stem) and (now - radar_time(p.stem)).total_seconds() < minutes * 60)
+
+
 def radar_time(t: str) -> datetime:
     return datetime.strptime(t, "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
 
