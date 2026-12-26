@@ -26,6 +26,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse, Response
 
 from .. import fetch
+from ..mode import PUBLIC
 from . import _resorts_parse as parse
 from . import _resorts_roads as roads
 from . import _snow_point as point
@@ -207,7 +208,7 @@ def brief(r: dict) -> dict:
     reports = [aged(p, time.time()) if not p.get("error") else p for p in _state["reports"].get(r["id"], [])]   # age goes on between refreshes
     return {k: r[k] for k in ("id", "name", "state", "size", "lat", "lon")} | {
         "today": summary(reports), "readable": bool(r.get("live") or r.get("assoc")), "reports": reports, "analysis": _state["analysis"].get(r["id"]),
-        "uphill_rule": (r.get("uphill") or {}).get("allowed", "unknown"), "cams": len(r.get("cams", []))}
+        "uphill_rule": (r.get("uphill") or {}).get("allowed", "unknown"), "cams": 0 if PUBLIC else len(r.get("cams", []))}
 
 
 @router.get("")
@@ -215,7 +216,7 @@ def listing():
     wake()
     i = snow.field_info()
     return JSONResponse({"updated": _state["built"], "refreshing": _state["busy"], "checked": DATA["checked"], "resorts": [brief(r) for r in RESORTS.values()],
-                         "analysis_info": {k: i.get(k) for k in ("snow24_cm", "snow48_cm", "depth_est_cm", "season_cm")}, "summit_cams": DATA["summit_cams"]},
+                         "analysis_info": {k: i.get(k) for k in ("snow24_cm", "snow48_cm", "depth_est_cm", "season_cm")}, "summit_cams": {**DATA["summit_cams"], **({"cams": []} if PUBLIC else {})}},
                         headers={"Cache-Control": "no-cache"})
 
 
@@ -235,9 +236,10 @@ def detail(rid: str):
         log.warning("resorts, weather %s: %s", rid, e)
         w = None
     i = snow.field_info()
-    road_cams = [{"label": label, "url": f"api/resorts/{rid}/road/{n}.jpg"} for n, (_, _, label) in enumerate(r.get("roads", []))]
+    # the public map only links to the cam pages: showing the pictures takes each owner's permission
+    road_cams = [] if PUBLIC else [{"label": label, "url": f"api/resorts/{rid}/road/{n}.jpg"} for n, (_, _, label) in enumerate(r.get("roads", []))]
     static = {k: v for k, v in r.items() if k not in ("live", "assoc", "roads", "cams")}
-    return JSONResponse(static | brief(r) | {"cams": r.get("cams", []), "road_cams": road_cams, "weather": w, "in_region": in_region(r["lat"], r["lon"]),
+    return JSONResponse(static | brief(r) | {"cams": [] if PUBLIC else r.get("cams", []), "road_cams": road_cams, "weather": w, "in_region": in_region(r["lat"], r["lon"]),
                         "elevations": DATA["elevations"], "refreshing": _state["busy"], "analysis_info": {k: i.get(k) for k in ("snow24_cm", "snow48_cm", "depth_est_cm", "season_cm")}},
                         headers={"Cache-Control": "no-cache"})
 
@@ -250,7 +252,7 @@ def nearby_roads(rid: str):
 
 @router.get("/{rid}/road/{n}.jpg")
 def road_picture(rid: str, n: int):
-    cams = known(rid).get("roads", [])
+    cams = [] if PUBLIC else known(rid).get("roads", [])
     if not 0 <= n < len(cams):
         raise HTTPException(404, "No such camera")
     net, cam, _ = cams[n]

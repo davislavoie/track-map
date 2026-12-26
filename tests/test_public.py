@@ -19,7 +19,7 @@ api = sorted({(r.path, m) for r in main.app.routes if getattr(r, "path", "").sta
 out = {"routes": api, "page": c.get("/").text, "features": c.get("/api/features").json(), "zones": c.get("/api/zones").text,
        "private": {p: c.get("/api/" + p).status_code for p in json.loads(sys.argv[1])}, "own_zone": c.get("/api/zones/planted").status_code,
        "files": {f: c.get("/" + f).status_code for f in json.loads(sys.argv[2])}, "manifest": c.get("/manifest.webmanifest").text, "raw": c.get("/index.html").text,
-       "head": dict(c.get("/").headers), "loaded": sorted(m for m in sys.modules if m.startswith("app.")), "store": main.app.state.store is None}
+       "stowe": c.get("/api/resorts/stowe/road/0.jpg").status_code, "head": dict(c.get("/").headers), "loaded": sorted(m for m in sys.modules if m.startswith("app.")), "store": main.app.state.store is None}
 r = c.get("/api/spots?mode=terrain&private=true&skied=true&avalanche=true&limit=60")
 out["spots"] = r.json() if r.status_code == 200 else r.status_code
 print("RESULT" + json.dumps(out))
@@ -70,6 +70,10 @@ def test_public_map_hands_out_no_personal_files_and_has_its_own_name(tmp_path):
     for x in (d["page"], d["raw"], d["manifest"]):
         assert "Track Map" not in x and "activities" not in x.lower()
     assert d["head"]["x-content-type-options"] == "nosniff" and "frame-ancestors 'none'" in d["head"]["content-security-policy"] and "script-src 'self' blob: 'sha256-" in d["head"]["content-security-policy"]
+
+
+def test_public_map_shows_no_cams_of_others(tmp_path):
+    assert probe(tmp_path, "1")["stowe"] == 404
 
 
 def test_lines_can_be_taken_off_the_public_map(tmp_path):
