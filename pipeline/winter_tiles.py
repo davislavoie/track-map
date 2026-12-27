@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.features import terrain, winter as w  # noqa: E402
 
 HIGH = 420   # metres: closer than zoom 15 only where there is something to ski
-VT = (-73.45, 43.6, -71.46, 45.02)
+VT = w.VT_BOX
 
 
 def wanted(z, box, ok=None):
@@ -73,10 +73,10 @@ def job(a):
 
 
 if __name__ == "__main__":
-    border = lambda lat: -72.56 + max(0, lat - 43.6) * .72      # roughly the Connecticut River
+    border = lambda lat: -72.56 + (lat - 43.6) * .72 if lat > 43.6 else -72.44      # roughly the Connecticut River
     mid = lambda j: w.lonlat_box(w.tile_box(*j))
     run(wanted(15, VT, lambda j: mid(j)[0] < border(mid(j)[1]) + .05), 8, "Vermont photos, zoom 15")
-    run(wanted(14, (-72.4, 43.6, -71.0, 45.02), lambda j: mid(j)[2] > border(mid(j)[1])), 3, "New Hampshire photos, zoom 14")
+    run(wanted(14, (-72.56, *w.REGION[1:]), lambda j: mid(j)[2] > border(mid(j)[1])), 3, "New Hampshire photos, zoom 14")
     run(wanted(14, w.REGION), 8, "photos, zoom 14")
     subprocess.run([sys.executable, str(Path(__file__).with_name("winter_gain.py"))], check=True)
     for z in (15, 8, 13, 12, 11):

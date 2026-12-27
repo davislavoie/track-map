@@ -1,5 +1,6 @@
 // Land and forest: tree openness, forest type, public land, trails, ski lines, parking, seasonal notices.
 // Data comes from /api/land (app/features/land.py); a tap on the map with one of these layers on tells whose land it is.
+import { inArea } from '../area.js';
 
 const ACCESS = [['#2a78d6', 'Public, open'], ['#1baf7a', 'Conserved or private, public access'], ['#d03b3b', 'Restricted, closed or no public access on record'], ['transparent', 'Not colored: private or unknown. Check for posting, ask the owner']];
 const TYPES = [['#2a78d6', 'Federal'], ['#008c5a', 'State forest or park'], ['#eda100', 'Wildlife area or refuge'], ['#e87ba4', 'Town'], ['#6e5ad2', 'Conservation group'], ['#8c8c82', 'Private with an easement']];
@@ -192,7 +193,7 @@ export async function init(ctx) {
     const r = 8, box = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
     if (map.getLayer('tracks-hit') && map.queryRenderedFeatures(box, { layers: ['tracks-hit'] }).length) return false; // your own tracks win
     const { lng, lat } = e.lngLat, me = ++asked;
-    if (lng < -73.5 || lng > -71 || lat < 43.6 || lat > 45.02) return false;
+    if (!inArea(lng, lat)) return false;
     const hit = map.queryRenderedFeatures(box).find(f => f.source?.startsWith('land-') && f.properties.layer !== 'resort' && f.properties.name);
     popup?.remove();
     popup = new maplibregl.Popup({ maxWidth: '300px', className: 'land-popup' }).setLngLat(e.lngLat).setHTML('Looking this spot up…').addTo(map);

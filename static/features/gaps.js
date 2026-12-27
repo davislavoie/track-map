@@ -5,7 +5,7 @@ export async function init(ctx) {
   const draw = () => {
     if (!on || map.getSource(ID)) return;
     map.addSource(ID, { type: 'raster', tiles: [new URL('api/gaps/', document.baseURI).href + '{z}/{x}/{y}.png'], tileSize: devicePixelRatio > 1.4 ? 256 : 512, minzoom: 14, maxzoom: 18,
-      bounds: [-73.45, 43.6, -71.46, 45.02], attribution: 'Tree gaps: VCGI lidar 2023' });
+      bounds: [-73.45, 42.72, -71.46, 45.02], attribution: 'Tree gaps: VCGI lidar 2023' });
     map.addLayer({ id: ID, type: 'raster', source: ID, minzoom: 13.2, paint: { 'raster-opacity': .85, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, ctx.belowTracks());
   };
   ctx.onStyle(draw);

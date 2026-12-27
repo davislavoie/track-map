@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
 
-REGION = (-73.5, 43.6, -71.0, 45.02)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.area import REGION  # noqa: E402
 CORE = (-73.1, 44.2, -72.5, 44.75)
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
 LAND, GRID = GEO / "land", GEO / "grid"

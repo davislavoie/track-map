@@ -263,7 +263,9 @@ def rate_parking(rows):
 def state(g):
     """VT/NH state data does not reach into New York (lake and Poultney River border) or Maine."""
     x = g.centroid.x if g.geom_type != "Point" else g.x
-    return "NY" if x < -8168500 else "IN"   # west of about -73.38; ponytail: coarse, the strip is small
+    y = g.centroid.y if g.geom_type != "Point" else g.y
+    # the lake down to the Poultney River (43.58 N), then a land border near -73.265. shortcut: coarse, the strip is small
+    return "NY" if x < (-8168500 if y > 5400700 else -8155800) else "IN"
 
 
 # ------------------------------------------------------------ build

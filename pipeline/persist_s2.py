@@ -31,7 +31,7 @@ from land_common import GEO, GRID, HEADERS, REGION
 STAC = "https://earth-search.aws.element84.com/v1/search"
 DIR = GEO / "powder/persist"
 SCENES = DIR / "scenes"
-CODES = ("18TXQ", "18TXP", "18TYP", "18TYQ", "18TYR", "19TCJ", "19TCK")
+CODES = ("18TXQ", "18TXP", "18TYP", "18TYQ", "18TYR", "19TCJ", "19TCK", "18TXN", "18TYN", "19TCH")
 YEARS = range(2018, 2027)
 MIN_ELEV = 440
 N, B = 5490, 512      # 20 m pixels per tile side, COG block
@@ -169,6 +169,8 @@ def main():
     if sys.argv[1:]:
         todo = {k: v for k, v in todo.items() if k[:5] in sys.argv[1:]}
     todo = {k: v for k, v in todo.items() if not (SCENES / f"{k}.tif").exists() and not (SCENES / f"{k}.none").exists()}
+    if not sys.argv[1:]:       # a tile whose melt is worked out needs no scenes (they may have been deleted since)
+        todo = {k: v for k, v in todo.items() if not (DIR / f"melt_{k[:5]}.tif").exists()}
     print(len(todo), "scenes to fetch", flush=True)
     for code in {k[:5] for k in todo}:
         high(code, next(v for k, v in todo.items() if k[:5] == code)["scl"])

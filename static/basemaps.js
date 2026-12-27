@@ -1,6 +1,7 @@
 // The three base maps. Winter: bare trees on snow (app/features/winter.py). Satellite: Esri, in summer. Topo: our own quiet style.
 // Names, roads and trails come from OpenFreeMap (OpenStreetMap data), contours are worked out in the browser from height tiles.
 import mlcontour from './vendor/maplibre-contour.mjs';
+import { AREA } from './area.js';
 
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
@@ -112,7 +113,7 @@ export function style(base, o) {
   };
   if (base === 'winter') {
     s.sources.base = { type: 'raster', tiles: [new URL('api/winter/', document.baseURI).href + '{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: 5, maxzoom: 18,   // 512 px pictures drawn at 256: sharp on every screen
-      bounds: [-73.5, 43.6, -71, 45.02],
+      bounds: AREA,
       attribution: 'Winter: contains modified Copernicus Sentinel data 2025 · VCGI leaf-off photos 2011–2015 · NH GRANIT 2015' };
     s.sources.beyond = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Outside VT and NH: ${WORLD.credit}` };
     s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
