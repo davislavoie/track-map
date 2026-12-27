@@ -13,15 +13,16 @@ const SHELTER = {   // shelter kind: [label, colour, glyph]
 const PINS = {   // image: [colour, glyph]
   ...Object.fromEntries(Object.entries(SHELTER).map(([k, [, c, g]]) => [`poi-${k}`, [c, g]])),
   'poi-resort': ['#1d2a6e', 'peak'], 'poi-resort-open': ['#2563d8', 'peak'],
+  'poi-swim': ['#0a8fb8', 'waves'], 'poi-fall': ['#4a6fd0', 'fall'],
   'poi-trailhead': ['#2f7a3f', 'sign'], 'poi-parking': ['#1d5fb4', 'P'], 'poi-parking-maybe': ['#7f9fc7', 'P'],
 };
-const CATS = { huts: 'Huts and shelters', trailheads: 'Trailheads and parking', resorts: 'Ski resorts' };
+const CATS = { huts: 'Huts and shelters', trailheads: 'Trailheads and parking', swims: 'Swimming', falls: 'Waterfalls', resorts: 'Ski resorts' };
 
 export async function init(ctx) {
   const { map, maplibregl, esc, $ } = ctx;
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'features/pois.css' }));
-  const show = JSON.parse(localStorage.getItem('poi-cats') || '{"huts":true,"trailheads":true,"resorts":true}');
-  let on = false, shelters = null, resorts = null, landVersion = null, popup = null;
+  const show = { huts: true, trailheads: true, resorts: true, swims: true, falls: true, ...JSON.parse(localStorage.getItem('poi-cats') || '{}') };
+  let on = false, shelters = null, resorts = null, swims = null, landVersion = null, popup = null;
 
   // ------------------------------------------------------------ pins: a round badge on a short stem, drawn here (no icon font needed)
   function pin(name, [color, glyph]) {
@@ -38,6 +39,8 @@ export async function init(ctx) {
     else if (glyph === 'house') { g.moveTo(11, 21); g.lineTo(22, 11); g.lineTo(33, 21); g.closePath(); g.fill(); g.fillRect(15, 20, 14, 10); }
     else if (glyph === 'peak') { g.moveTo(10, 29); g.lineTo(19, 13); g.lineTo(24, 21); g.lineTo(27, 17); g.lineTo(34, 29); g.closePath(); g.fill(); }
     else if (glyph === 'sign') { g.moveTo(22, 12); g.lineTo(22, 31); g.stroke(); g.fillRect(14, 14, 16, 6); g.fillRect(14, 22, 13, 5); }
+    else if (glyph === 'waves') { for (const y of [15, 22, 29]) { g.moveTo(11, y); g.bezierCurveTo(15, y - 6, 18, y + 6, 22, y); g.bezierCurveTo(26, y - 6, 29, y + 6, 33, y); } g.stroke(); }
+    else if (glyph === 'fall') { g.moveTo(12, 13); g.lineTo(32, 13); for (const x of [16, 22, 28]) { g.moveTo(x, 14); g.lineTo(x, 27); } g.moveTo(12, 31); g.lineTo(32, 31); g.stroke(); }
     else { g.font = 'bold 22px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', 22, 22); }
     map.addImage(name, g.getImageData(0, 0, 44, 54), { pixelRatio: 2 });
   }
@@ -55,13 +58,15 @@ export async function init(ctx) {
       properties: { t: 'shelter', i, name: s.name, icon: `poi-${s.kind}`, rank: s.campground ? 4 : 1 } }));
     if (show.resorts && resorts) resorts.resorts.forEach((r, i) => f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
       properties: { t: 'resort', i, name: r.name, icon: r.today?.open ? 'poi-resort-open' : 'poi-resort', rank: 0 } }));
+    if (swims) swims.spots.forEach((s, i) => (s.kind === 'fall' ? show.falls : show.swims) && f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+      properties: { t: 'swim', i, name: s.name, icon: s.kind === 'fall' ? 'poi-fall' : 'poi-swim', rank: s.access ? 1 : 5 } }));
     return { type: 'FeatureCollection', features: f };
   }
   function draw() {
     if (!on) return;
     for (const [k, v] of Object.entries(PINS)) pin(k, v);
     if (!map.getSource('pois')) {
-      map.addSource('pois', { type: 'geojson', data: points(), attribution: 'Places: Green Mountain Club, ATC/NPS, USFS, Ski Vermont, © OpenStreetMap' });
+      map.addSource('pois', { type: 'geojson', data: points(), attribution: 'Places: Vermont River Conservancy, Green Mountain Club, ATC/NPS, USFS, Ski Vermont, © OpenStreetMap' });
       map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', layout: pinLayout(), paint: pinPaint });
     } else map.getSource('pois').setData(points());
     const park = show.trailheads && landVersion;
@@ -100,6 +105,25 @@ export async function init(ctx) {
     return card({ title: r.name, kind: 'Ski resort', color: t.open ? PINS['poi-resort-open'][0] : PINS['poi-resort'][0], lat: r.lat, lon: r.lon, facts: fx,
       actions: [`<button type="button" data-resort="${esc(r.id)}">Snow report and cams</button>`] });
   }
+  const SWIM = { swim: 'Swimming spot', beach: 'Beach', fall: 'Waterfall' }, DOGS = { no: 'no dogs', leash: 'dogs on a leash', yes: 'dogs allowed' };
+  function swimCard(s) {
+    const icon = s.kind === 'fall' ? 'poi-fall' : 'poi-swim', river = s.kind !== 'beach';
+    return card({ title: s.name, kind: SWIM[s.kind], color: PINS[icon][0], lat: s.lat, lon: s.lon, sources: [{ name: s.source, url: s.url }],
+      facts: [s.access && 'Open to the public', s.river && esc(s.river), s.town && esc(s.town), s.height && `${esc(s.height)} m high`, s.walk && 'trail', DOGS[s.dogs], s.fee && 'fee', s.nude && 'clothing optional'].filter(Boolean),
+      body: `${s.hazards ? `<p><b>Marked hazards:</b> ${s.hazards.map(esc).join(', ')}.</p>` : ''}${s.note ? `<p>${esc(s.note)}</p>` : ''}${river ? '<p data-water>Checking the river…</p>' : ''}
+        <p class="poi-mute">${s.access ? 'Read its page before you go: rules and parking change.' : 'From a public map: check that you may go there and swim.'}${river ? ' Rivers rise fast after rain.' : ''}</p>` });
+  }
+  const LEVEL = { low: ['Low for the date', '#8a6d1f'], normal: ['Normal for the date', '#1f7a3f'], high: ['High for the date: expect strong current', '#b4540a'], 'very high': ['Very high for the date: stay out', '#c02626'] };
+  async function water(s) {
+    const el = popup.getElement(), q = new URLSearchParams({ lat: s.lat, lon: s.lon, river: s.river || '' });
+    const w = await ctx.json(`api/swims/water?${q}`).catch(() => null), box = el.querySelector('[data-water]');
+    if (!box) return;
+    if (!w) { box.textContent = 'No river level to show here right now.'; return; }
+    const far = ctx.state.units === 'imperial' ? `${(w.km / 1.609).toFixed(0)} mi` : `${w.km.toFixed(0)} km`, [text, color] = LEVEL[w.level] || ['Flow', 'inherit'];
+    const flow = v => (v >= 10 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1));
+    box.innerHTML = `<b style="color:${color}">${text}</b><br>${flow(w.cfs)} cubic feet a second${w.usual_cfs != null ? `, usually ${flow(w.usual_cfs)}` : ''}${w.temp_c != null ? ` · water ${ctx.state.units === 'imperial' ? `${Math.round(w.temp_c * 1.8 + 32)}°F` : `${Math.round(w.temp_c)}°C`}` : ''}
+      <br><span class="poi-mute">${w.same_river ? 'Same river' : 'Nearest gauge, on other water'}, ${far} away: ${link(w.url, w.name)}</span>`;
+  }
   const VT = 'https://geodata.vermont.gov/datasets/', FROM = {   // who mapped it, when it was not OpenStreetMap
     vt_parking: ['Vermont ANR, state land parking', `${VT}7def0a00b4184a2d90ed896d65ee4c1a`], vt_recsites: ['Vermont ANR, recreation sites', `${VT}9f1607543b884d4590a0dbeb00deafa5`],
     usfs_recsites: ['US Forest Service recreation sites', 'https://data.fs.usda.gov/geodata/edw/datasets.php'] };
@@ -131,6 +155,7 @@ export async function init(ctx) {
     const d = f => { const q = map.project(f.geometry.coordinates); return (q.x - x) ** 2 + (q.y - 12 - y) ** 2; };
     const f = hits.reduce((a, b) => (d(a) <= d(b) ? a : b)), p = f.properties, ll = { lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] };
     if (p.t === 'shelter') open(shelterCard(shelters.shelters[p.i]), ll);
+    else if (p.t === 'swim') { const s = swims.spots[p.i]; open(swimCard(s), ll); if (s.kind !== 'beach') water(s); }
     else if (p.t === 'resort') open(resortCard(resorts.resorts[p.i]), ll);
     else open(parkCard(p, ll), ll);
     return true;
@@ -151,16 +176,17 @@ export async function init(ctx) {
     show[k] = !show[k]; localStorage.setItem('poi-cats', JSON.stringify(show)); renderChips(); load();
   });
   async function load() {
-    const [s, r, l] = await Promise.all([
+    const [s, r, l, w] = await Promise.all([
       show.huts && !shelters ? ctx.json('api/shelters').catch(() => null) : null,
       show.resorts && !resorts ? ctx.json('api/resorts').catch(() => null) : null,
       show.trailheads && !landVersion ? ctx.json('api/land/info').catch(() => null) : null,
+      (show.swims || show.falls) && !swims ? ctx.json('api/swims').catch(() => null) : null,
     ]);
-    shelters ??= s; resorts ??= r; landVersion ??= l?.version;
+    shelters ??= s; resorts ??= r; swims ??= w; landVersion ??= l?.version;
     draw(); ctx.refreshLegend();
   }
   ctx.addLayerToggle({
-    id: 'pois', group: 'On the ground', label: 'Places', desc: 'Huts and shelters, trailheads and parking, ski resorts', controls: chips,
+    id: 'pois', group: 'On the ground', label: 'Places', desc: 'Huts, trailheads and parking, swimming holes, waterfalls, ski resorts', controls: chips,
     show() { on = true; load(); },
     hide() { on = false; undraw(); popup?.remove(); },
   });

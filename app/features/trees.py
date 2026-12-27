@@ -43,8 +43,8 @@ def _vrt():
     return _tl.v[1]
 
 
-@lru_cache(2048)
-def render(z: int, x: int, y: int, _stamp: float) -> bytes | None:
+def cells(z: int, x: int, y: int) -> np.ndarray | None:
+    """The tile's 256 x 256 cells as groups.tif values (index in CLASSES + 1, 0 = no trees), or None off the data."""
     from rasterio.errors import WindowError
     from rasterio.windows import Window, from_bounds
     v = _vrt()
@@ -61,7 +61,13 @@ def render(z: int, x: int, y: int, _stamp: float) -> bytes | None:
     c1, r1 = round((full.col_off + full.width - win.col_off) * sx), round((full.row_off + full.height - win.row_off) * sy)
     if c1 > c0 and r1 > r0:
         a[r0:r1, c0:c1] = v.read(1, window=full, out_shape=(r1 - r0, c1 - c0))
-    return pictures.indexed(a, LUT) if a.any() else None
+    return a if a.any() else None
+
+
+@lru_cache(2048)
+def render(z: int, x: int, y: int, _stamp: float) -> bytes | None:
+    a = cells(z, x, y)
+    return None if a is None else pictures.indexed(a, LUT)
 
 
 @router.get("/info")

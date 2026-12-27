@@ -14,6 +14,7 @@ import gzip
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections import Counter
@@ -300,6 +301,54 @@ def readiness(b: dict, v: dict | None) -> dict | None:
             "storm_high_cm": round(float(np.nanmedian(v["fc48_cm"][high])), 1) if np.isfinite(v["fc48_cm"][high]).any() else None}
 
 
+def shown(b: dict, v: dict | None, i: int, total, parts: dict, mine=None, been=None) -> dict:
+    """One line as the page gets it. mine and been only on the own map: nothing about anyone's own skiing on the public one."""
+    num = lambda x: None if not np.isfinite(x) else round(float(x), 3)
+    s = b["spots"][i]
+    return {**{k: s[k] for k in ("id", "name", "top", "bottom", "drop", "length", "slope", "steep30", "max_near", "open", "open_lo", "src", "hectares", "aspect", "solar", "forest",
+                                 "cut", "access", "natural", "height", "parking", "ski_line", "trail_top", "land", "line", "profile", "trees") if k in s},
+            "score": round(float(total[i])), "parts": {k: num(x[i]) for k, x in parts.items()}, **({"skied": round(float(mine[i]), 2), "been": round(float(been[i]), 2)} if mine is not None else {}),
+            "known": bool(b["known"][i]),
+            "snow": v and {"depth_cm": num(v["depth_cm"][i]), "fc48_cm": num(v["fc48_cm"][i]),
+                           "snow72_cm": num(v["snow72_cm"][i]), "fresh_cm": num(v["fresh"][i]), **(v["state"][i] or {})}}
+
+
+MOVED_M = 150      # a line keeps its link when the lines are worked out again and its top moves less than this
+
+
+def index_of(b: dict, sid: str) -> int | None:
+    """Where a line is in base(): by its id, or the nearest top to the place the id names ("44.5439_72.8142")."""
+    ids = b.get("ids")
+    if ids is None:
+        ids = b["ids"] = {s["id"]: i for i, s in enumerate(b["spots"])}
+    if sid in ids:
+        return ids[sid]
+    m = re.fullmatch(r"(\d{1,2}\.\d{1,6})_(\d{1,3}\.\d{1,6})", sid)
+    if not m or not b["spots"]:
+        return None
+    tops = metres(*zip(*[(s["line"][0][1], s["line"][0][0]) for s in b["spots"]]))
+    d = np.hypot(*(tops - metres([float(m[1])], [-float(m[2])])).T)
+    return int(d.argmin()) if d.min() <= MOVED_M else None
+
+
+def one(sid: str, store=None) -> dict | None:
+    """One line, scored for today, or for the terrain alone while the snow is loading."""
+    b = base()
+    i = index_of(b, sid)
+    if i is None:
+        return None
+    v = _live if _live.get("stamp") == b["stamp"] else None
+    return shown(b, v, i, *score(b, v, "today" if v else "terrain"), *(yours(b, store) if store else ()))
+
+
+@router.get("/line/{sid}")
+def line(request: Request, sid: str):
+    s = one(sid, request.app.state.store)
+    if not s:
+        raise HTTPException(404, "That ski line is not on the map any more")
+    return s
+
+
 @router.get("")
 def find(request: Request, mode: str = Query("today", pattern="^(today|storm|terrain|powder)$"), steep: str = Query("any", pattern="^(any|mellow|medium|steep)$"),
          tree: str = Query("any", pattern="^(any|maple|birch|beech|conifer|glade)$"),
@@ -351,15 +400,7 @@ def find(request: Request, mode: str = Query("today", pattern="^(today|storm|ter
             picked.append(i)
         if len(picked) == limit:
             break
-    num = lambda x: None if not np.isfinite(x) else round(float(x), 3)
-    out = []
-    for i in picked:
-        s = b["spots"][i]
-        out.append({**{k: s[k] for k in ("id", "name", "top", "bottom", "drop", "length", "slope", "steep30", "max_near", "open", "open_lo", "src", "hectares", "aspect", "solar", "forest",
-                                         "cut", "access", "natural", "height", "parking", "ski_line", "trail_top", "land", "line", "profile", "trees") if k in s},
-                    "score": round(float(total[i])), "parts": {k: num(x[i]) for k, x in parts.items()}, **({"skied": round(float(mine[i]), 2), "been": round(float(been[i]), 2)} if store else {}), "known": bool(b["known"][i]),
-                    "snow": v and {"depth_cm": num(v["depth_cm"][i]), "fc48_cm": num(v["fc48_cm"][i]),
-                                   "snow72_cm": num(v["snow72_cm"][i]), "fresh_cm": num(v["fresh"][i]), **(v["state"][i] or {})}})
+    out = [shown(b, v, i, total, parts, *((mine, been) if store else ())) for i in picked]
     return {"mode": mode, "total": int(ok.sum()), "checked": len(b["spots"]), **own, "hidden_avalanche": steep_hidden, "readiness": readiness(b, v),
             "updated": v and v["at"], "times": v and v["times"], "spots": out}
 

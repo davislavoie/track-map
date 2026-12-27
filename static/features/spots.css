@@ -40,3 +40,10 @@
 .spot-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #c62828; color: #fff; font-size: 11px; font-style: normal; font-weight: 600; vertical-align: 1px; }
 .spot-tag.private { background: #6d4c41; }
 .spots-avy { display: flex; align-items: center; gap: 8px; margin: 10px 2px 0; font-size: 13px; }
+.spot-tag.saved { background: #2f7a3f; }
+.spot-note { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; font-size: 13px; }
+.spot-note > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.spot-note label { display: flex; align-items: center; gap: 7px; min-height: 36px; }
+.spot-note select, .spot-note textarea { font: inherit; font-size: 16px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.spot-note textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.spot-note .link { justify-self: start; }

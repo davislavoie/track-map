@@ -1,0 +1,301 @@
+{
+ "about": "Swimming spots with public access looked after by the Vermont River Conservancy: place, river, town and the hazards its pages mark. Read 27 Dec 2026 from vermontriverconservancy.org/sites; every card links to the page.",
+ "swims": [
+  {
+   "name": "Beard Recreation Park",
+   "lat": 44.636,
+   "lon": -72.671,
+   "town": "Johnson",
+   "river": "Gihon River",
+   "hazards": [
+    "other hazards, see the page"
+   ],
+   "dogs": "no",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/beard-recreation-park"
+  },
+  {
+   "name": "Big Falls Eddy",
+   "lat": 44.976,
+   "lon": -72.388,
+   "town": "North Troy",
+   "river": "Missisquoi River",
+   "hazards": [
+    "drowning",
+    "falls and slippery rock"
+   ],
+   "dogs": "yes",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/big-falls-eddy"
+  },
+  {
+   "name": "Bolton Potholes",
+   "lat": 44.37489,
+   "lon": -72.87675,
+   "town": "Bolton",
+   "river": "Joiner Brook",
+   "hazards": [
+    "drowning",
+    "falls and slippery rock",
+    "other hazards, see the page"
+   ],
+   "dogs": "no",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/bolton-potholes"
+  },
+  {
+   "name": "Buttermilk Falls",
+   "lat": 43.436,
+   "lon": -72.726,
+   "town": "Ludlow",
+   "river": "Branch Brook, Black River",
+   "hazards": [
+    "drowning"
+   ],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/buttermilk-falls"
+  },
+  {
+   "name": "Dog River \"Jacuzzi\" Natural Area",
+   "lat": 44.199,
+   "lon": -72.635,
+   "town": "Northfield",
+   "river": "Dog River",
+   "hazards": [
+    "drowning"
+   ],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/dog-river-jacuzzi-natural-area"
+  },
+  {
+   "name": "Enosburg Falls River Access Park",
+   "lat": 44.9,
+   "lon": -72.808,
+   "town": "Enosburg Falls",
+   "river": "Missisquoi River",
+   "hazards": [
+    "drowning"
+   ],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/enosburg-falls-river-access-park"
+  },
+  {
+   "name": "Green River Meadows",
+   "lat": 42.76606,
+   "lon": -72.6623,
+   "town": "Guilford",
+   "river": "Green River",
+   "hazards": [],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/green-river-meadows"
+  },
+  {
+   "name": "Hancock Brook Swimming Hole",
+   "lat": 44.403,
+   "lon": -72.558,
+   "town": "Worcester",
+   "river": "Hancock Brook, North Branch of the Winooski",
+   "hazards": [
+    "other hazards, see the page"
+   ],
+   "dogs": "leash",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/hancock-brook-swimming-hole"
+  },
+  {
+   "name": "Journey's End Swimming Hole",
+   "lat": 44.654,
+   "lon": -72.69,
+   "town": "Johnson",
+   "river": "Foote Brook",
+   "hazards": [
+    "falls and slippery rock"
+   ],
+   "dogs": "leash",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/journeys-end-swimming-hole"
+  },
+  {
+   "name": "Lower Clarendon Gorge State Forest",
+   "lat": 43.517,
+   "lon": -72.962,
+   "town": "Clarendon",
+   "river": "Mill River",
+   "hazards": [
+    "drowning"
+   ],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/lower-clarendon-gorge-state-forest"
+  },
+  {
+   "name": "Lyman Falls State Park",
+   "lat": 44.777,
+   "lon": -71.596,
+   "town": "Bloomfield",
+   "river": "Connecticut River",
+   "hazards": [
+    "other hazards, see the page"
+   ],
+   "dogs": "yes",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/lyman-falls-state-park"
+  },
+  {
+   "name": "North Branch Cascades Trail",
+   "lat": 44.451,
+   "lon": -72.545,
+   "town": "Worcester, Elmore",
+   "river": "North Branch of the Winooski",
+   "hazards": [],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/north-branch-cascades-trail"
+  },
+  {
+   "name": "North Branch Headwaters at C.C. Putnam State Forest",
+   "lat": 44.45416,
+   "lon": -72.54783,
+   "town": "Elmore",
+   "river": "North Branch of the Winooski",
+   "hazards": [],
+   "dogs": "yes",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/north-branch-headwaters-at-c-c-putnam-state-forest"
+  },
+  {
+   "name": "Pinch Rock River Access",
+   "lat": 43.826,
+   "lon": -72.536,
+   "town": "South Royalton",
+   "river": "White River",
+   "hazards": [],
+   "dogs": "leash",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/pinch-rock-river-access"
+  },
+  {
+   "name": "Poland Covered Bridge River Access",
+   "lat": 44.65201,
+   "lon": -72.81407,
+   "town": "Cambridge",
+   "river": "Lamoille River",
+   "hazards": [],
+   "dogs": "yes",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/poland-covered-bridge-river-access"
+  },
+  {
+   "name": "Rainbow Rock Swimming Hole",
+   "lat": 43.259,
+   "lon": -72.578,
+   "town": "Chester",
+   "river": "Williams River",
+   "hazards": [],
+   "dogs": "yes",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/rainbow-rock-swimming-hole"
+  },
+  {
+   "name": "Saxtons River Access",
+   "lat": 43.12483,
+   "lon": -72.44,
+   "town": "Westminster, Bellows Falls",
+   "river": "Saxtons River",
+   "hazards": [
+    "drowning",
+    "other hazards, see the page"
+   ],
+   "dogs": "leash",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/saxtons-river-access"
+  },
+  {
+   "name": "South Guildhall Campsite",
+   "lat": 44.523,
+   "lon": -71.585,
+   "town": "Guildhall",
+   "river": "Connecticut River",
+   "hazards": [],
+   "dogs": "leash",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/south-guildhall-campsite"
+  },
+  {
+   "name": "Stickney River Corridor Easement",
+   "lat": 43.13457,
+   "lon": -72.51808,
+   "town": "Rockingham",
+   "river": "Saxtons River",
+   "hazards": [],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/stickney-river-corridor-easement"
+  },
+  {
+   "name": "Terrill Gorge",
+   "lat": 44.568,
+   "lon": -72.621,
+   "town": "Morristown",
+   "river": "Kenfield Brook",
+   "hazards": [
+    "falls and slippery rock"
+   ],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/terrill-gorge"
+  },
+  {
+   "name": "Thunderhead View",
+   "lat": 43.91598,
+   "lon": -72.83936,
+   "town": "Hancock",
+   "river": "White River",
+   "hazards": [],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/thunderhead-view"
+  },
+  {
+   "name": "Twenty-Foot Hole",
+   "lat": 43.46,
+   "lon": -72.551,
+   "town": "Reading",
+   "river": "Black River",
+   "hazards": [
+    "drowning"
+   ],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/twenty-foot-hole"
+  },
+  {
+   "name": "Wells River Conservation Area",
+   "lat": 44.158,
+   "lon": -72.081,
+   "town": "Newbury",
+   "river": "Wells River",
+   "hazards": [],
+   "dogs": "leash",
+   "walk": true,
+   "url": "https://vermontriverconservancy.org/sites/wells-river-conservation-area"
+  },
+  {
+   "name": "Wyoming Dam Portage",
+   "lat": 44.564,
+   "lon": -71.561,
+   "town": "Guildhall",
+   "river": "Connecticut River",
+   "hazards": [
+    "other hazards, see the page"
+   ],
+   "dogs": "no",
+   "walk": false,
+   "url": "https://vermontriverconservancy.org/sites/wyoming-dam-portage"
+  }
+ ]
+}

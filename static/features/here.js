@@ -3,6 +3,7 @@
 // Data comes from /api/here (app/features/here.py). Other features can open it with:
 //   window.dispatchEvent(new CustomEvent('trackmap:here', { detail: { lat, lon, name } }))
 
+import { copy, placeHash, readHash, share } from './_share.js';
 import { snow as snowText, height, hour } from './_snow_text.js';
 import { opennessText } from './land.js';
 
@@ -118,6 +119,7 @@ export async function init(ctx) {
           <button type="button" data-act="snow" ${snowOk ? '' : 'disabled'}>Snow report</button>
           <button type="button" data-act="plan">Plan from here</button>
           <button type="button" data-act="copy">Copy</button>
+          <button type="button" data-act="share">Share</button>
           <a class="here-btn" href="https://www.google.com/maps/dir/?api=1&destination=${drive[0]},${drive[1]}" target="_blank" rel="noopener">Drive</a>
         </div>
       </div>`;
@@ -134,6 +136,8 @@ export async function init(ctx) {
       window.dispatchEvent(new CustomEvent('trackmap:plan', {
         detail: { name: name || 'From the map', profile: 'ski', points: [{ lat, lon, straight: false }] },
       }));
+    } else if (b.dataset.act === 'share') {
+      share(ctx, placeHash(lat, lon, map.getZoom()), name || 'A spot on the map');
     } else if (b.dataset.act === 'copy') {
       const ok = await copy(`${lat.toFixed(5)}, ${lon.toFixed(5)}`);
       b.textContent = ok ? 'Copied' : 'Copy failed';
@@ -141,22 +145,19 @@ export async function init(ctx) {
     }
   });
 
-  // Clipboard API is missing on plain http pages, so fall back to a hidden textarea.
-  async function copy(text) {
-    try {
-      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
-    } catch { /* fall through */ }
-    const t = document.createElement('textarea');
-    t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
-    document.body.append(t); t.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch { ok = false; }
-    t.remove();
-    return ok;
-  }
-
   // Units switch: re-draw the open card in the new units (the page changes state.units on the same click).
   $('units').addEventListener('click', () => setTimeout(() => { if (popup && cur) render(); }, 0));
+
+  // a shared link to a place: go there and open its card
+  const arrive = () => {
+    const at = readHash(location.hash)?.at;
+    if (!at) return;
+    const [lat, lon, zoom] = at;
+    map.jumpTo({ center: [lon, lat], zoom });
+    open(lat, lon);
+  };
+  addEventListener('hashchange', arrive);
+  map.loaded() ? arrive() : map.once('load', arrive);
 
   // ------------------------------------------------ triggers
   const visible = () => !busy();

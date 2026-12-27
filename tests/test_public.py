@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PREFIXES = {"features", "gaps", "here", "land", "places", "powder", "resorts", "shelters", "snow", "spots", "status", "terrain", "traces", "trees", "winter", "zones"}
-PRIVATE = ["activities", "activities/1", "activities/1/photos", "photos", "photos/x/preview", "heatmap", "routes", "routes/1", "routes/1/export.gpx", "routes/status",
+PREFIXES = {"features", "foliage", "gaps", "here", "land", "places", "powder", "resorts", "shelters", "snow", "spots", "status", "swims", "terrain", "traces", "trees", "winter", "zones"}
+PRIVATE = ["notes", "notes/x", "activities", "activities/1", "activities/1/photos", "photos", "photos/x/preview", "heatmap", "routes", "routes/1", "routes/1/export.gpx", "routes/status",
            "segments", "segments/1", "segments/suggestions", "stats"]
 PROBE = """
 import json, sys
@@ -124,3 +124,14 @@ def test_own_map_still_has_it_all(tmp_path):
     assert {"heatmap", "routes", "segments", "stats"} <= set(d["features"]) and "app.mine" in d["loaded"]
     assert d["spots"]["checked"] == 2 and "skied" in d["spots"]["spots"][0]
     assert set(d["files"][f] for f in OWN_FILES) == {200} and "<title>Track Map</title>" in d["page"] and "content-security-policy" not in d["head"]
+
+
+def test_public_pages_can_load_every_file_they_import():
+    from app.delivery import IMPORT, Static
+    from app.mode import PAGE
+    root = ROOT / "static"
+    files = Static(root, page=PAGE)
+    for name in PAGE:
+        page = root / "features" / f"{name}.js"
+        for other in IMPORT.findall(page.read_text()):
+            assert not files.own((page.parent / other).resolve()), f"{name}.js needs {other}"
