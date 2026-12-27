@@ -128,7 +128,7 @@ class Deliver:
 # ---------------------------------------------------------------- static files
 CODE = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".webmanifest": "application/manifest+json"}
 IMPORT = re.compile(r"""(?:^|[;\s}])(?:import|export)(?:[^'"()]*?\sfrom)?\s*['"](\.{1,2}/[^'"]+)['"]""", re.M)     # static imports only
-SHARED = {"_sky_math", "_snow_text", "_spots_text"}       # helpers of public features
+SHARED = {"_share", "_sky_math", "_snow_text", "_spots_text"}       # helpers of public features
 RELEASE = re.compile(r"\d+\.\d+\.\d+")
 
 

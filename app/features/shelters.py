@@ -129,16 +129,16 @@ def osm_keep(tags: dict, far_from_road: bool | None) -> tuple[str, int | None] |
     return ("shelter", None) if named or far_from_road else None
 
 
-def _overpass() -> list[tuple]:
+def _overpass(query: str = OSM_QUERY) -> list[tuple]:
     """(osm type, id, tags, lat, lon) from the live Overpass API."""
     for i, base in enumerate(OVERPASS):   # volunteer servers: the next one when one is down or busy
-        url = f"{base}?{urlencode({'data': OSM_QUERY})}"
+        url = f"{base}?{urlencode({'data': query})}"
         try:
             els = json.loads(fetch.get(url, TTL, timeout=180))["elements"]
             return [(e["type"], e["id"], e.get("tags", {}), e.get("lat", e.get("center", {}).get("lat")), e.get("lon", e.get("center", {}).get("lon")))
                     for e in els]
         except Exception as e:
-            log.info("shelters: %s: %s", base, e)
+            log.info("overpass: %s: %s", base, e)
             fetch._path(url).unlink(missing_ok=True)   # a busy server answers with a page, not data: don't keep it for a week
     raise OSError("no Overpass server answered")
 
