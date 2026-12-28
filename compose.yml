@@ -1,4 +1,4 @@
-# Reads the garmin_data database in the InfluxDB that the sunset-code stack runs.
+# Reads the garmin_data database in the shared InfluxDB (~/Documents/influxdb).
 #   docker compose up -d --build      ->  http://<nuc>:8090
 services:
   track-map:
@@ -9,7 +9,7 @@ services:
     ulimits: {nofile: 65536}      # every worker thread keeps the big map files open
     environment:
       APP_NAME: ${APP_NAME:-}            # what people see the app called (app/mode.py); set it in .env
-      INFLUX_URL: http://influxdb:8086   # sunset-code's InfluxDB, by its network alias
+      INFLUX_URL: http://influxdb:8086   # the shared InfluxDB (~/Documents/influxdb)
       INFLUX_DB: garmin_data
       REFRESH_SECONDS: "600"             # look for new activities every 10 minutes
       IMMICH_URL: http://host.docker.internal:2283   # photos, once setup_photos.py has been run
@@ -35,7 +35,7 @@ services:
       - routing
 
   # The same image as the base map alone, for everybody (app/mode.py). It gets nothing of yours: no InfluxDB, no photos, no saved routes,
-  # its own cache, and the map data read-only. Still only on MAP_BIND: do not open it to the internet before ~/PUBLIC-MAP-PLAN.md phase 2.
+  # its own cache, and the map data read-only. Still only on MAP_BIND: do not open it to the internet before ~/Documents/track-map/PUBLIC-MAP-PLAN.md phase 2.
   public:
     build: .
     image: track-map-track-map
@@ -86,7 +86,7 @@ networks:
   routing:
     internal: true
   sunset:
-    name: sunset-code_default
+    name: influx
     external: true
 
 volumes:

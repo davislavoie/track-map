@@ -33,7 +33,7 @@ services:
 
 networks:
   sunset:
-    name: sunset-code_default
+    name: influx
     external: true
   routing:
     internal: true                     # no way out to the internet

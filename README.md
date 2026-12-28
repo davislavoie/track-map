@@ -119,7 +119,7 @@ HTTP/2, brotli, service workers and your location dot; `tailscale serve` would t
 
 ## Run
 ```
-docker compose up -d --build          # joins the sunset-code_default network to reach InfluxDB
+docker compose up -d --build          # joins the influx network to reach InfluxDB
 ```
 Development:
 ```
