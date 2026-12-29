@@ -70,16 +70,19 @@ export function init(ctx) {
   // ---------------------------------------------------------- what each layer can show
   // steps: the slider, in time order. options: a choice that changes the steps (forecast model, wind height).
   // Snowfall: the season total, then one running total from a fixed start, in 6 h steps through the measured past into the forecast
-  // (fall_<model>_<i> from the server). A tick names each day; "now" sits after the last measured step.
+  // (fall_<model>_<i> from the server). Ticks count whole days from now; "now" sits after the last measured step.
   const fallLine = () => (info?.layers || []).filter(l => l.timeline === dock.s.model);
-  const dayTick = l => { const d = new Date(l.valid_to); return d.getHours() < 6 ? `${d.toLocaleDateString(undefined, { weekday: 'short' })}|${d.toLocaleDateString(undefined, { weekday: 'narrow' })}` : ''; };
+  const dayTick = (k, now) => {   // whole days from now: -2d, -1d, Now, +1d … (slider index k; 4 steps a day)
+    const d = (k - now) / 4;
+    return !Number.isInteger(d) ? '' : d === 0 ? 'Now' : `${d > 0 ? '+' : ''}${d} day${Math.abs(d) > 1 ? 's' : ''}|${d > 0 ? '+' : ''}${d}d`;
+  };
   const nowStep = () => { const f = fallLine(); return f.length ? f.filter(l => l.past).length : 0; };   // slider index of the last measured step (season is 0)
   const HOURS = [0, 6, 12, 24, 36, 48];
   const KINDS = {
     'snow-fall': {
       title: 'Snowfall', get now() { return nowStep() + .5; },
       options: [['nbm', 'NWS blend'], ['hrrr', 'HRRR']], optLabel: 'Forecast model', option: () => dock.s.model,
-      steps: () => [['obs_season', 'Season|Szn'], ...fallLine().map(l => [l.id, dayTick(l)])],
+      steps: () => [['obs_season', 'Season|Szn'], ...fallLine().map((l, i) => [l.id, dayTick(i + 1, nowStep())])],
       get play() { const n = fallLine().length; return n > 1 ? [1, n] : null; }, speed: 500,
     },
     'snow-depth': { title: 'Snow on the ground', steps: () => [['depth_est', 'Best estimate'], ['snodas_depth', 'Model only'], ['snodas_swe', 'Water in it']], chips: true },
