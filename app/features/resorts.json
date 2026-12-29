@@ -313,6 +313,40 @@
     "tickets": "https://www.sugarbush.com/plan-your-trip/lift-tickets",
     "road": "https://www.sugarbush.com/guest-services/directions"
    },
+   "cams": [
+    {
+     "label": "Heaven's Gate snow stake (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/gWPiruOopeE"
+    },
+    {
+     "label": "Allyn's Lodge snow stake (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/2Kjx9cnxRXA"
+    },
+    {
+     "label": "Heaven's Gate scenic (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/F5m1Ac9ZvKc"
+    },
+    {
+     "label": "Heaven's Gate lift cam (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/phmhwM0XWDw"
+    },
+    {
+     "label": "Gate House Plaza (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/jhCh3dsEv-M"
+    },
+    {
+     "label": "Walt's scenic (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/umsLot5kKUc"
+    },
+    {
+     "label": "Super Bravo lift cam (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/2QRI0htNYP0"
+    },
+    {
+     "label": "GMX lift cam (Mt. Ellen) (YouTube)",
+     "src": "https://www.youtube-nocookie.com/embed/-b5pqYeUu4o"
+    }
+   ],
    "uphill": {
     "allowed": "yes",
     "summary": "Free season-long uphill pass needed. Headlamp from half an hour after sunset. Using closed trails can cost you the privilege.",
