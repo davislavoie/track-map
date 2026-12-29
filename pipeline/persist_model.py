@@ -634,20 +634,26 @@ def spear(a, b, cap=200_000):
     return (round(float(stats.spearmanr(a[s], b[s]).statistic), 3), len(s)) if len(s) > 200 else (None, len(s))
 
 
+STEP = 2
+
+
 def check(bbox, tag):
     L, r0, c0 = everything(bbox, tag, ("slope", "aspect", "dem", "forest_type", "canopy", "solar_spring", "tpi", "tpi_300", "curv_plan", "curv_prof", *(f"sx_{k:03d}" for k in range(0, 360, 45))))
+    # every other pixel: all of southern Vermont at full size went past 61 GB (killed 28 Dec); a report needs no more
+    full_h, full_w = L["dem"].shape
+    L = {k: np.ascontiguousarray(v[..., ::STEP, ::STEP]) for k, v in L.items()}
     d, ft = L["days"].ravel(), np.nan_to_num(L["forest_type"]).ravel()
     with rasterio.open(DIR / f"{tag}resid.tif") as f:
-        R = f.read(window=Window(c0, r0, L["dem"].shape[1], L["dem"].shape[0])).astype("f4").reshape(len(YEARS), -1)
+        R = f.read(window=Window(c0, r0, full_w, full_h))[:, ::STEP, ::STEP].astype("f4").reshape(len(YEARS), -1)
     R[R == -128] = np.nan
     with rasterio.open(DIR / f"{tag}melt.tif") as f:
-        M = f.read(window=Window(c0, r0, L["dem"].shape[1], L["dem"].shape[0])).astype("f4").reshape(len(YEARS), -1)
+        M = f.read(window=Window(c0, r0, full_w, full_h))[:, ::STEP, ::STEP].astype("f4").reshape(len(YEARS), -1)
     M[M == 0] = np.nan
     ok = np.isfinite(d)
     up = L["dem"].ravel() >= MIN_ELEV
     groups = {"all": ok, "hardwood": ok & (ft == 1), "mixed": ok & (ft == 2), "softwood": ok & (ft == 3), "young": ok & (ft == 4), "open": ok & (ft == 5), "above 1000 m": ok & (L["dem"].ravel() > 1000),
               "steeper than 15": ok & (L["slope"].ravel() > 15)}
-    rep = {"cv": json.loads((DIR / f"{tag}cv.json").read_text())}
+    rep = {"cv": json.loads((DIR / f"{tag}cv.json").read_text()), "every_nth_pixel": STEP}
     rep["coverage"] = {k: {"pixels": int((up & (ft == i)).sum()), "can_tell": round(float((ok & (ft == i)).sum() / max(1, (up & (ft == i)).sum())), 3)} for i, k in ((1, "hardwood"), (2, "mixed"), (3, "softwood"), (4, "young"), (5, "open"))}
     rep["spread_days"] = {k: round(float(np.std(d[g])), 2) for k, g in groups.items() if g.sum() > 200}
     rep["spearman"] = {k: {n: spear(np.where(g, d, np.nan), L[n].ravel())[0] for n in ("sx_270", "sx_315", "sx_225", "sx_000", "sx_045", "sx_090", "sx_135", "sx_180", "tpi", "tpi_300", "curv_plan", "curv_prof", "solar_spring", "dem", "canopy")} for k, g in groups.items()}
@@ -676,8 +682,8 @@ def check(bbox, tag):
     for nm, (w, s, e, n) in PLACES.items():
         x0, y0 = tf.transform(w, s); x1, y1 = tf.transform(e, n)
         (ca, ra), (cb, rb) = ~t * (x0, y1), ~t * (x1, y0)
-        sl = np.s_[int(ra) - r0:int(rb) - r0, int(ca) - c0:int(cb) - c0]
-        if int(ra) < r0 or int(ca) < c0 or int(rb) - r0 > D.shape[0] or int(cb) - c0 > D.shape[1]:
+        sl = np.s_[(int(ra) - r0) // STEP:(int(rb) - r0) // STEP, (int(ca) - c0) // STEP:(int(cb) - c0) // STEP]
+        if int(ra) < r0 or int(ca) < c0 or int(rb) - r0 > full_h or int(cb) - c0 > full_w:
             continue
         v = D[sl]; q = v[np.isfinite(v)]
         if len(q):
