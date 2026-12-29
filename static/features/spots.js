@@ -148,7 +148,7 @@ export async function init(ctx) {
   function numbered(list) {
     const n = new Map(), k = new Map();
     for (const s of list) n.set(s.name, (n.get(s.name) || 0) + 1);
-    for (const s of list) { if (n.get(s.name) > 1) { k.set(s.name, (k.get(s.name) || 0) + 1); s.shown = `${s.name} (${k.get(s.name)})`; } else s.shown = s.name; }
+    for (const s of list) { k.set(s.name, (k.get(s.name) || 0) + 1); s.shown = n.get(s.name) > 1 && k.get(s.name) > 1 ? `${s.name} (${k.get(s.name)})` : s.name; }   // the best keeps the plain name
     return list;
   }
 

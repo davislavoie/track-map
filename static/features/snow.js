@@ -81,7 +81,7 @@ export function init(ctx) {
     'snow-depth': { title: 'Snow on the ground', steps: () => [['depth_est', 'Best estimate'], ['snodas_depth', 'Model only'], ['snodas_swe', 'Water in it']], chips: true },
     'snow-wind': {
       title: 'Wind', options: [['sfc', 'Ground gusts'], ['ridge', 'Ridge (~1,450 m)']], optLabel: 'Height', option: () => dock.s.level,
-      steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h` : 'Now']), play: [0, 5], speed: 1300,
+      steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h|+${h}` : 'Now']), play: [0, 5], speed: 1300,
     },
     'snow-radar': { title: 'Radar: snow and rain', steps: () => (radar.data?.frames || []).map((f, i, a) => [f.id, i === 0 || i === a.length - 1 ? clock(f.time) : '']), radar: true },
   };
@@ -90,8 +90,8 @@ export function init(ctx) {
   /** The layer id shown now for this switch. */
   function current(key) {
     if (key === 'snow-radar') return radar.data?.frames[radar.i]?.id;
-    const steps = KINDS[key].steps(), want = dock.s.at[key];
-    const hit = steps.find(([id]) => id && id === want) || steps.find(([id]) => id === startAt[key]) || steps.find(([id]) => id);
+    const st = steps(key), want = dock.s.at[key];
+    const hit = st.find(([id]) => id && id === want) || st.find(([id]) => id === startAt[key]) || st.find(([id]) => id);
     return hit?.[0];
   }
 
@@ -113,7 +113,8 @@ export function init(ctx) {
   };
   const $d = q => dock.el.querySelector(q);
 
-  function steps(key) { return KINDS[key].steps(); }
+  // a step whose layer the server doesn't have (ridge wind stops at +36 h, HRRR at 48 h) is struck through and skipped
+  function steps(key) { return KINDS[key].steps().map(([id, t]) => [id && (KINDS[key].radar || !info || layerInfo(id)) ? id : null, t]); }
   function index(key) {
     const id = current(key);
     return Math.max(0, steps(key).findIndex(([x]) => x === id));
@@ -144,7 +145,7 @@ export function init(ctx) {
       else if (document.visibilityState === 'visible') { i = last || i < a ? a : i + 1; while (i < b && !st[i][0]) i++; go(key, i); }
       dock.timer = setTimeout(tick, KINDS[key].radar ? (index(key) >= b ? 1600 : 450) : (index(key) >= b ? KINDS[key].speed * 1.8 : KINDS[key].speed));
     };
-    dock.timer = setTimeout(tick, 200);
+    dock.timer = setTimeout(tick, index(key) >= b ? (KINDS[key].radar ? 1600 : KINDS[key].speed) : 200);   // starting on the last step: show it a moment first
   }
 
   dock.el.addEventListener('click', e => {
