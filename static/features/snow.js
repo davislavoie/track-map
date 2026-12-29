@@ -3,8 +3,6 @@
 import * as T from './_snow_text.js';
 import { inArea } from '../area.js';
 
-const DEPTH = ['depth_est', 'snodas_depth', 'snodas_swe'];
-const FALL = ['obs_24h', 'obs_48h', 'obs_72h', 'obs_season', 'fc_24h', 'fc_48h', 'fc_72h', 'hrrr_24h', 'hrrr_48h'];
 const LAYERS = ['snow-depth', 'snow-fall', 'snow-wind', 'snow-radar'];   // only one picture at a time
 
 export function init(ctx) {
@@ -14,11 +12,15 @@ export function init(ctx) {
   const el = html => Object.assign(document.createElement('div'), { innerHTML: html });
 
   // ---------------------------------------------------------- map pictures
+  // One weather picture at a time. Its switch is in Map settings; its choices (which hours, which model), the time slider with
+  // play, and the colour scale live in a bar along the bottom of the map (the dock), like a weather app: pick the layer, the
+  // menu closes, and the bar is there to scrub through time.
   let info = null, infoUnits = null;                       // /api/snow/layers
-  const pick = { 'snow-depth': 'depth_est', 'snow-fall': 'obs_24h', 'snow-wind': 'wind_sfc_00' };
   const active = () => LAYERS.find(ctx.isLayerOn);
   const layerInfo = id => info?.layers.find(l => l.id === id);
   const ready = () => !!map.getSource('tracks');
+  const saved = JSON.parse(localStorage.getItem('snow-dock') || '{}');
+  const keep = () => localStorage.setItem('snow-dock', JSON.stringify(dock.s));
 
   async function loadInfo(force) {
     if (info && infoUnits === U() && !force) return;
@@ -27,12 +29,12 @@ export function init(ctx) {
     infoUnits = units;
   }
 
-  function picture(url, corners, resampling, attribution) {
+  function picture(url, corners, resampling) {
     const src = map.getSource('snow-img');
     if (src) src.updateImage({ url, coordinates: corners });
     else map.addSource('snow-img', { type: 'image', url, coordinates: corners });
     if (!map.getLayer('snow-img')) {
-      map.addLayer({ id: 'snow-img', type: 'raster', source: 'snow-img', paint: { 'raster-opacity': 0.62, 'raster-fade-duration': 0 } }, ctx.belowTracks());
+      map.addLayer({ id: 'snow-img', type: 'raster', source: 'snow-img', paint: { 'raster-opacity': dock.s.opacity, 'raster-fade-duration': 0 } }, ctx.belowTracks());
     }
     map.setPaintProperty('snow-img', 'raster-resampling', resampling);
   }
@@ -45,43 +47,211 @@ export function init(ctx) {
 
   const layerUrl = l => `api/snow/layer/${l.id}.png?units=${U()}&v=${encodeURIComponent(l.issued + l.valid_to)}`;
   const arrowsUrl = l => `api/snow/wind/${l.id}?v=${encodeURIComponent(l.issued)}`;
-  const ahead = new Set();   // asked for before anybody needs it; the browser keeps it for ten minutes
+  const ahead = new Map();   // asked for before anybody needs it, and kept: playing through the hours never waits on the network
   function fetchAhead(l) {
-    for (const url of [layerUrl(l), ...(l.kind === 'wind' ? [arrowsUrl(l)] : [])]) if (!ahead.has(url)) { ahead.add(url); fetch(url, { priority: 'low' }).then(r => r.blob()).catch(() => ahead.delete(url)); }
+    for (const url of [layerUrl(l), ...(l.kind === 'wind' ? [arrowsUrl(l)] : [])]) {
+      if (ahead.has(url)) continue;
+      const img = new Image(); img.src = url; ahead.set(url, img);
+      img.onerror = () => ahead.delete(url);
+    }
   }
   /** Opening Map settings: get the weather layers ready while the user is still choosing. */
   async function getReady() {
     try {
       await loadInfo();
-      Object.values(pick).map(layerInfo).filter(l => l && !l.missing).forEach(fetchAhead);
+      for (const key of ['snow-depth', 'snow-fall', 'snow-wind']) { const l = layerInfo(current(key)); if (l && !l.missing) fetchAhead(l); }
       if (!radar.data || Date.now() - radar.at > 120e3) await radar.load();
     } catch (e) { console.warn('snow layers ahead of time', e); }
   }
   document.getElementById('layers-btn')?.addEventListener('click', getReady);
   setTimeout(() => loadInfo().catch(() => {}), 2500);
 
-  let drawing = 0;
+  // ---------------------------------------------------------- what each layer can show
+  // steps: the slider, in time order. options: a choice that changes the steps (forecast model, wind height).
+  const FALL_STEPS = [['obs_season', 'Season|Szn'], ['obs_72h', '3 days|3d'], ['obs_48h', '2 days|2d'], ['obs_24h', '1 day|1d'], ['fc_24h', '+1 day|+1d'], ['fc_48h', '+2 days|+2d'], ['fc_72h', '+3 days|+3d']];   // tick label|on a phone
+  const HRRR = { fc_24h: 'hrrr_24h', fc_48h: 'hrrr_48h' };
+  const HOURS = [0, 6, 12, 24, 36, 48];
+  const KINDS = {
+    'snow-fall': {
+      title: 'Snowfall', now: 4,   // "now" sits between the last day measured and the first day forecast
+      options: [['nbm', 'NWS blend'], ['hrrr', 'HRRR']], optLabel: 'Forecast model', option: () => dock.s.model,
+      steps: () => FALL_STEPS.map(([id, t]) => [dock.s.model === 'hrrr' && id.startsWith('fc') ? HRRR[id] || null : id, t]),
+      play: [1, 6], speed: 1300,
+    },
+    'snow-depth': { title: 'Snow on the ground', steps: () => [['depth_est', 'Best estimate'], ['snodas_depth', 'Model only'], ['snodas_swe', 'Water in it']], chips: true },
+    'snow-wind': {
+      title: 'Wind', options: [['sfc', 'Ground gusts'], ['ridge', 'Ridge (~1,450 m)']], optLabel: 'Height', option: () => dock.s.level,
+      steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h` : 'Now']), play: [0, 5], speed: 1300,
+    },
+    'snow-radar': { title: 'Radar: snow and rain', steps: () => (radar.data?.frames || []).map((f, i, a) => [f.id, i === 0 || i === a.length - 1 ? clock(f.time) : '']), radar: true },
+  };
+  const clock = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const startAt = { 'snow-fall': 'obs_24h', 'snow-depth': 'depth_est', 'snow-wind': 'wind_sfc_00' };
+  /** The layer id shown now for this switch. */
+  function current(key) {
+    if (key === 'snow-radar') return radar.data?.frames[radar.i]?.id;
+    const steps = KINDS[key].steps(), want = dock.s.at[key];
+    const hit = steps.find(([id]) => id && id === want) || steps.find(([id]) => id === startAt[key]) || steps.find(([id]) => id);
+    return hit?.[0];
+  }
+
+  // ---------------------------------------------------------- the dock
+  const dock = {
+    s: { model: 'nbm', level: 'sfc', opacity: .62, at: {}, ...saved },
+    el: el(`<div class="wx-dock" role="region" aria-label="Weather layer">
+      <div class="wx-head"><div class="wx-name"><b></b><span class="wx-when"></span></div>
+        <button type="button" class="wx-icon" data-more aria-expanded="false" aria-label="About this layer" title="About this layer">i</button>
+        <button type="button" class="wx-icon" data-off aria-label="Turn this layer off" title="Turn off">×</button></div>
+      <div class="wx-opts"></div>
+      <div class="wx-time"><button type="button" class="wx-play" data-play aria-label="Play">▶</button><button type="button" class="wx-step" data-step="-1" aria-label="Back">‹</button><button type="button" class="wx-step" data-step="1" aria-label="Forward">›</button>
+        <div class="wx-track"><input type="range" min="0" value="0" step="1" aria-label="Time"><div class="wx-ticks"></div></div></div>
+      <div class="wx-chips"></div>
+      <div class="wx-scale"></div>
+      <div class="wx-more" hidden></div>
+    </div>`).firstElementChild,
+    timer: null, playing: false,
+  };
+  const $d = q => dock.el.querySelector(q);
+
+  function steps(key) { return KINDS[key].steps(); }
+  function index(key) {
+    const id = current(key);
+    return Math.max(0, steps(key).findIndex(([x]) => x === id));
+  }
+  function go(key, i) {   // show step i
+    const st = steps(key);
+    if (!st.length) return;
+    i = Math.max(0, Math.min(st.length - 1, i));
+    if (!st[i][0]) return;   // this model has no such hour
+    if (key === 'snow-radar') radar.i = i;
+    else { dock.s.at[key] = st[i][0]; keep(); }
+    draw();
+  }
+  function playRange(key) { return KINDS[key].radar ? [0, steps(key).length - 1] : KINDS[key].play; }
+  function stop() { clearTimeout(dock.timer); dock.timer = null; dock.playing = false; $d('[data-play]').textContent = '▶'; $d('[data-play]').setAttribute('aria-label', 'Play'); }
+  function play() {
+    const key = active();
+    if (!key || !playRange(key)) return;
+    dock.playing = true; $d('[data-play]').textContent = '❚❚'; $d('[data-play]').setAttribute('aria-label', 'Pause');
+    const st = steps(key), [a, end] = playRange(key);
+    let b = end; while (b > a && !st[b][0]) b--;   // HRRR has no third day: loop back after its last
+    for (const [id] of st.slice(a, b + 1)) { const l = layerInfo(id); if (l && !l.missing) fetchAhead(l); }
+    const tick = () => {
+      if (!dock.playing || active() !== key) return stop();
+      let i = index(key);
+      const last = i >= b;
+      if (KINDS[key].radar && last && Date.now() - radar.at > 120e3) { radar.load().then(() => { radar.i = 0; draw(); }).catch(() => {}); }
+      else if (document.visibilityState === 'visible') { i = last || i < a ? a : i + 1; while (i < b && !st[i][0]) i++; go(key, i); }
+      dock.timer = setTimeout(tick, KINDS[key].radar ? (index(key) >= b ? 1600 : 450) : (index(key) >= b ? KINDS[key].speed * 1.8 : KINDS[key].speed));
+    };
+    dock.timer = setTimeout(tick, 200);
+  }
+
+  dock.el.addEventListener('click', e => {
+    const key = active();
+    if (!key) return;
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.off !== undefined) { stop(); ctx.setLayer(key, false); return; }
+    if (b.dataset.more !== undefined) { const m = $d('.wx-more'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', `${!m.hidden}`); return; }
+    if (b.dataset.play !== undefined) { dock.playing ? stop() : play(); return; }
+    if (b.dataset.step) { stop(); let i = index(key) + +b.dataset.step; const st = steps(key); while (st[i] && !st[i][0]) i += +b.dataset.step; go(key, i); return; }
+    if (b.dataset.opt) {   // another forecast model or wind height: stay on the same time if it has it
+      const label = steps(key)[index(key)]?.[1];
+      if (key === 'snow-fall') dock.s.model = b.dataset.opt; else dock.s.level = b.dataset.opt;
+      const st = steps(key), same = st.find(([id, t]) => id && t === label);
+      dock.s.at[key] = (same || st.filter(([id]) => id).at(-1))[0];
+      keep(); draw(); return;
+    }
+    if (b.dataset.chip) { stop(); dock.s.at[key] = b.dataset.chip; keep(); draw(); }
+  });
+  $d('input[type=range]').addEventListener('input', e => { stop(); const key = active(); if (key) go(key, +e.target.value); });
+  dock.el.addEventListener('input', e => {
+    if (!e.target.matches('[data-opacity]')) return;
+    dock.s.opacity = +e.target.value; keep();
+    if (map.getLayer('snow-img')) map.setPaintProperty('snow-img', 'raster-opacity', dock.s.opacity);
+  });
+  dock.el.addEventListener('keydown', e => {   // arrow keys step through time when the bar has focus
+    const key = active();
+    if (!key || e.target.matches('input')) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stop(); go(key, index(key) + (e.key === 'ArrowRight' ? 1 : -1)); }
+    if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); dock.playing ? stop() : play(); }
+  });
+
+  // a continuous colour bar: each band as wide as the others, its lower bound under its left edge
+  const bar = (scale, unit) => `<div class="wx-bar">${scale.map(s => `<i style="background:${s.color}"></i>`).join('')}</div>
+    <div class="wx-bar-n">${scale.map(s => `<span>${s.from}</span>`).join('')}<span class="wx-unit">${esc(unit)}</span></div>`;
+
+  function renderDock() {
+    const key = active();
+    if (!key) { stop(); ctx.setDock?.(null, 'weather'); return; }
+    const K = KINDS[key], st = steps(key), i = index(key);
+    $d('.wx-name b').textContent = K.title;
+    const time = $d('.wx-time'), chips = $d('.wx-chips'), opts = $d('.wx-opts'), more = $d('.wx-more');
+    let l = null, when = '', scale = '', about = '';
+    if (K.radar) {
+      const d = radar.data, f = d?.frames[radar.i];
+      const newest = d && radar.i === d.frames.length - 1;
+      when = radar.error ? 'Not available' : f ? `${clock(f.time)}${newest ? (Date.now() - new Date(f.time) > 30 * 6e4 ? ` · newest frame, ${T.ago(f.time)}` : ' · latest') : ''}` : 'Loading…';
+      if (d) {
+        const imp = T.imp(U()), r = d.rates_mm_h.map(x => (imp ? +(x / 25.4).toFixed(x < 1 ? 3 : 2) : x));
+        scale = `<div class="wx-two"><div><small>Snow</small>${bar(d.snow.map((color, k) => ({ color, from: r[k] })), '')}</div><div><small>Rain</small>${bar(d.rain.map((color, k) => ({ color, from: r[k] })), '')}</div></div><small class="wx-sub">${imp ? 'in' : 'mm'} of water per hour${d.latest.snow_pct + d.latest.rain_pct === 0 ? ' · nothing falling in the latest frame' : ''}</small>`;
+        about = `${esc(d.source)}. Snow or rain is worked out from temperature near the ground. Mountains block the beam: low snow showers can be missed.`;
+      }
+    } else {
+      l = layerInfo(current(key));
+      if (failed && !info) when = `Not available: ${failed}`;
+      else if (!l) when = 'Loading…';
+      else if (l.missing) when = `No data${l.error ? `: ${l.error}` : ' yet'}`;
+      else {
+        when = l.valid_from === l.valid_to ? T.dayHour(l.valid_to) : `${T.dayHour(l.valid_from)} – ${T.dayHour(l.valid_to)}`;
+        scale = bar(l.scale, l.unit) + `<small class="wx-sub">${esc(l.label)} · most in the region ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}${l.old ? ` · <span class="snow-old">old data, ${T.ago(l.kind === 'wind' ? l.issued : l.valid_to)}</span>` : ''}</small>`;
+        about = `${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && dock.s.model === 'hrrr' ? ' HRRR runs every hour and reaches 48 hours.' : ''}`;
+      }
+    }
+    $d('.wx-when').textContent = when;
+    opts.innerHTML = K.options ? `<span class="wx-opt-l">${esc(K.optLabel)}</span>${K.options.map(([v, t]) => `<button type="button" data-opt="${v}" aria-pressed="${K.option() === v}">${esc(t)}</button>`).join('')}` : '';
+    opts.hidden = !K.options;
+    const slider = !K.chips && st.length > 1;
+    time.hidden = !slider; chips.hidden = !K.chips;
+    if (slider) {
+      const r = $d('input[type=range]'); r.max = st.length - 1; r.value = i;
+      r.setAttribute('aria-valuetext', `${(st[i]?.[1] || '').split('|')[0]} ${when}`.trim());
+      const tick = t => { const [long, short = long] = t.split('|'); return `<b class="wx-l">${esc(long)}</b><b class="wx-s">${esc(short)}</b>`; };
+      $d('.wx-ticks').innerHTML = st.map(([id, t], k) => `<span class="${id ? '' : 'off'}${k === i ? ' on' : ''}" style="left:${(k / (st.length - 1)) * 100}%">${tick(t)}</span>`).join('')
+        + (K.now ? `<i class="wx-now" style="left:${((K.now - .5) / (st.length - 1)) * 100}%"></i>` : '');
+      $d('[data-play]').hidden = !playRange(key);
+    }
+    if (K.chips) chips.innerHTML = st.map(([id, t]) => `<button type="button" data-chip="${id}" aria-pressed="${id === current(key)}">${esc(t)}</button>`).join('');
+    $d('.wx-scale').innerHTML = scale;
+    more.innerHTML = `${about}${K.radar ? '' : `<label class="wx-op">Opacity <input type="range" data-opacity min=".2" max="1" step=".05" value="${dock.s.opacity}"></label>`}`;
+    ctx.setDock?.(dock.el, 'weather');
+  }
+
+  let drawing = 0, failed = null;
   async function draw() {
-    if (!ready()) return;
-    const mine = ++drawing, on = active();
+    const on = active();
     if (on !== 'snow-wind' && map.getLayer('snow-arrows')) { map.removeLayer('snow-arrows'); map.removeSource('snow-arrows'); }
-    if (!on) return clearPicture();
-    if (on === 'snow-radar') return radar.show();
+    if (!on) { clearPicture(); renderDock(); return; }
+    renderDock();
+    if (!ready()) return;
+    const mine = ++drawing;
+    if (on === 'snow-radar') return radar.show(mine);
     try {
       await loadInfo();
-      const l = layerInfo(pick[on]);
+      const l = layerInfo(current(on));
       if (mine !== drawing || active() !== on || !ready()) return;
-      ctx.refreshLegend();
+      renderDock();
       if (!l || l.missing) return clearPicture();
       picture(layerUrl(l), info.corners, l.id.startsWith('snodas') ? 'nearest' : 'linear');
+      const st = steps(on), i = index(on);   // the neighbours: stepping or playing is then instant
+      for (const k of [i - 1, i + 1]) { const n = st[k] && layerInfo(st[k][0]); if (n && !n.missing) fetchAhead(n); }
       if (on === 'snow-wind') {
         const data = await ctx.json(arrowsUrl(l));
         if (mine === drawing && active() === on && ready()) arrows(data);
-        info.layers.filter(x => x.kind === 'wind' && !x.missing).forEach(fetchAhead);   // the other hours: picking one is then instant
       }
-    } catch (e) { failed = e.message; ctx.refreshLegend(); console.error('snow layer', e); }
+    } catch (e) { failed = e.message; renderDock(); console.error('snow layer', e); }
   }
-  let failed = null;
 
   function arrows(data) {
     if (!map.hasImage('snow-arrow')) {
@@ -104,95 +274,36 @@ export function init(ctx) {
     }, ctx.belowTracks());
   }
 
-  // ---------------------------------------------------------- legends
-  const scaleHtml = (scale, unit) => `<div class="snow-scale">${scale.map(s => `<span><i style="background:${s.color}"></i>${s.from}</span>`).join('')}</div>${esc(unit)} or more`;
-  function legend(key) {
-    if (failed && !info) return `Not available: ${esc(failed)}`;
-    const l = layerInfo(pick[key]);
-    if (!l) return 'Loading…';
-    if (l.missing) return `${esc(l.label)}: no data${l.error ? ` (${esc(l.error)})` : ' yet'}`;
-    const span = l.valid_from === l.valid_to ? `At ${T.dayHour(l.valid_to)}` : `${T.dayHour(l.valid_from)} – ${T.dayHour(l.valid_to)}`;
-    return `${esc(l.label)}<br>${span}${l.old ? `<br><span class="snow-old">Old data: ${T.ago(l.id.startsWith('wind') ? l.issued : l.valid_to)}</span>` : ''}
-      ${scaleHtml(l.scale, l.unit)}<br>Most in the region: ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}
-      <br><small>${esc(l.source)}</small>`;
-  }
-  const NAMES = { depth_est: 'Best estimate (model + stations)', snodas_depth: 'SNODAS model', snodas_swe: 'Water in the snow (SNODAS)', obs_24h: 'Last 24 hours', obs_48h: 'Last 48 hours',
-    obs_72h: 'Last 72 hours', obs_season: 'Season so far', fc_24h: 'Forecast: next 24 hours', fc_48h: 'Forecast: next 48 hours', fc_72h: 'Forecast: next 72 hours',
-    hrrr_24h: 'HRRR forecast: 24 hours', hrrr_48h: 'HRRR forecast: to 48 hours' };
-  function chooser(key, ids, names) {
-    const box = el(`<select aria-label="What to show">${ids.map(i => `<option value="${i}">${esc(names(i))}</option>`).join('')}</select>`);
-    box.firstChild.addEventListener('change', e => { pick[key] = e.target.value; ctx.refreshLegend(); draw(); });
-    return box;
-  }
-  const add = (id, label, desc, controls, extra = {}) => ctx.addLayerToggle({ id, group: 'Snow and weather', label, desc, controls, exclusive: 'snow-picture', show: draw, hide: draw, legend: () => legend(id), ...extra });
-  const windIds = [['sfc', [0, 6, 12, 24, 36, 48]], ['ridge', [0, 6, 12, 24, 36]]].flatMap(([l, hs]) => hs.map(h => `wind_${l}_${String(h).padStart(2, '0')}`));
-  add('snow-depth', 'Snow depth', 'What is on the ground', chooser('snow-depth', DEPTH, i => NAMES[i]));
-  add('snow-fall', 'Snowfall', 'Measured and forecast', chooser('snow-fall', FALL, i => NAMES[i]));
-  add('snow-wind', 'Wind', 'Arrows point where it blows to', chooser('snow-wind', windIds, i => {
-    const [, l, h] = i.split('_');
-    return `${l === 'sfc' ? 'Ground: gusts' : 'Ridge height (~1,450 m)'}, ${+h ? `in ${+h} h` : 'now'}`;
-  }));
-
-  // ---------------------------------------------------------- radar loop
+  // ---------------------------------------------------------- radar frames
   const radar = {
-    data: null, i: 0, timer: null, playing: true,
-    box: el('<div class="snow-radar"><button type="button">Pause</button><input type="range" min="0" value="0" aria-label="Radar time"><output></output></div>'),
+    data: null, i: 0, at: 0, error: null, started: false,   // started: since it was turned on
     async load() {
       this.data = await ctx.json('api/snow/radar');
       this.at = Date.now();
       this.data.frames.forEach(f => { new Image().src = this.url(f); });   // so the loop doesn't blink
-      this.box.querySelector('input').max = this.data.frames.length - 1;
     },
     url: f => `api/snow/radar/${f.id}.png`,
-    async show() {
-      const mine = drawing;
-      try { if (!this.data || Date.now() - this.at > 120e3) await this.load(); } catch (e) { this.error = e.message; ctx.refreshLegend(); return; }
+    async show(mine) {
+      const fresh = !this.data || Date.now() - this.at > 120e3;
+      try { if (fresh) await this.load(); } catch (e) { this.error = e.message; renderDock(); return; }
+      if (!this.started) this.i = this.data.frames.length - 1;
       this.error = null;
       if (mine !== drawing || active() !== 'snow-radar' || !ready()) return;
-      this.i = this.data.frames.length - 1;
-      ctx.refreshLegend();
-      this.frame();
-      this.run();
-    },
-    frame() {
-      const f = this.data?.frames[this.i];
-      if (!f || active() !== 'snow-radar' || !ready()) return;
+      this.i = Math.min(this.i, this.data.frames.length - 1);
+      const f = this.data.frames[this.i];
       picture(this.url(f), this.data.corners, 'nearest');
-      this.box.querySelector('input').value = this.i;
-      this.box.querySelector('output').textContent = new Date(f.time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-      const t = document.getElementById('snow-radar-time');
-      if (t) t.textContent = this.box.querySelector('output').textContent;
-    },
-    run() {
-      clearTimeout(this.timer);
-      if (active() !== 'snow-radar') return;
-      const last = this.i === this.data.frames.length - 1;
-      this.timer = setTimeout(() => {
-        if (document.visibilityState === 'visible' && this.playing) {
-          if (last && Date.now() - this.at > 120e3) return draw();   // newer frames
-          this.i = (this.i + 1) % this.data.frames.length;
-          this.frame();
-        }
-        this.run();
-      }, last ? 1600 : 450);
-    },
-    legend() {
-      if (this.error) return `No radar: ${esc(this.error)}`;
-      if (!this.data) return 'Loading…';
-      const d = this.data, imp = T.imp(U()), r = d.rates_mm_h.map(x => (imp ? +(x / 25.4).toFixed(x < 1 ? 3 : 2) : x));
-      const bar = c => scaleHtml(c.map((color, i) => ({ color, from: r[i] })), '').replace(/<\/div>.*$/, '</div>');
-      const f = d.frames[d.frames.length - 1], dry = d.latest.snow_pct + d.latest.rain_pct === 0;
-      return `<span id="snow-radar-time"></span><br>Snow${bar(d.snow)}Rain${bar(d.rain)}${imp ? 'in' : 'mm'} of water per hour
-        ${dry ? '<br>Nothing falling in the region in the latest frame.' : ''}${Date.now() - new Date(f.time) > 30 * 6e4 ? `<br><span class="snow-old">Latest frame ${T.ago(f.time)}</span>` : ''}
-        <br><small>${esc(d.source)}. Snow or rain is worked out from temperature near the ground. Mountains block the beam: low snow showers can be missed.</small>`;
+      renderDock();
+      if (!this.started) { this.started = true; if (!dock.playing) play(); }   // a radar loop plays by itself
     },
   };
-  radar.box.querySelector('button').addEventListener('click', e => { radar.playing = !radar.playing; e.target.textContent = radar.playing ? 'Pause' : 'Play'; });
-  radar.box.querySelector('input').addEventListener('input', e => {
-    radar.playing = false; radar.box.querySelector('button').textContent = 'Play';
-    radar.i = +e.target.value; radar.frame();
-  });
-  add('snow-radar', 'Radar: snow and rain', 'The last 2 hours', radar.box, { legend: () => radar.legend(), hide: () => { clearTimeout(radar.timer); draw(); } });
+
+  // The switches: no choices or legend in the menu any more (they are in the dock); turning one on closes the menu so the bar shows.
+  const add = (id, label, desc) => ctx.addLayerToggle({ id, group: 'Snow and weather', label, desc, exclusive: 'snow-picture',
+    show: () => { draw(); if (document.readyState === 'complete' && performance.now() > 4000) ctx.closeSettings?.(); }, hide: () => { stop(); radar.started = false; draw(); } });
+  add('snow-depth', 'Snow depth', 'What is on the ground');
+  add('snow-fall', 'Snowfall', 'Measured, and forecast up to 3 days');
+  add('snow-wind', 'Wind', 'Gusts and ridge wind, now to 48 h');
+  add('snow-radar', 'Radar: snow and rain', 'The last 2 hours, looping');
 
   // ---------------------------------------------------------- stations (drawn labels: raster base maps have no fonts)
   let stations = null;

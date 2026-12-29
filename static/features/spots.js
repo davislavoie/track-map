@@ -30,7 +30,7 @@ export async function init(ctx) {
 
   // ------------------------------------------------------------ data
   async function load() {
-    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, tree: want.tree, min_drop: want.drop, max_walk: want.walk, private: !!ctx.MINE, skied: !!ctx.MINE, avalanche: ctx.MINE || !!want.avalanche,   // always shown; their cards and tags say so
+    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, tree: want.tree, min_drop: want.drop, max_walk: want.walk, private: true, skied: !!ctx.MINE, avalanche: ctx.MINE || !!want.avalanche,   // always shown; their cards and tags say so
       limit: want.limit });
     { const b = map.getBounds(); q.set('bbox',   // always the map view: zoom out to find more
        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }
@@ -104,6 +104,7 @@ export async function init(ctx) {
   function body(s) {
     const storm = want.mode === 'storm', av = T.avalancheText(s), mid = s.line[s.line.length >> 1];
     const rows = [
+      T.isPrivate(s) && ['Private', `<span class="warn">${esc(T.privateWarning(s))}</span>`],
       want.mode !== 'terrain' && s.snow && ['Cover', esc(T.coverText(s.snow.depth_cm, s.forest['5'] || 0, h))],
       want.mode !== 'terrain' && ['New snow', esc(T.freshText(s, storm, h) || 'Unknown right now.')],
       want.mode !== 'terrain' && T.windText(s, storm) && ['Wind', esc(T.windText(s, storm))],
@@ -143,17 +144,25 @@ export async function init(ctx) {
     } catch (e) { ctx.toast(`Not saved: ${e.message}`); }
   }
 
+  // lines on the same face often share a name (pipeline/spot_names.py): number them only within the list shown, best first
+  function numbered(list) {
+    const n = new Map(), k = new Map();
+    for (const s of list) n.set(s.name, (n.get(s.name) || 0) + 1);
+    for (const s of list) { if (n.get(s.name) > 1) { k.set(s.name, (k.get(s.name) || 0) + 1); s.shown = `${s.name} (${k.get(s.name)})`; } else s.shown = s.name; }
+    return list;
+  }
+
   function card(s, i) {
     const on = s.id === open, a = T.access(s), p = a?.p, n = noteOf(s), mark = n && [n.skied && 'Skied', RATINGS.find(([k]) => k && k === n.rating)?.[1]].filter(Boolean).join(' · ');
     return `<div class="spot ${on ? 'on' : ''}" data-id="${esc(s.id)}"><button type="button" class="spot-head" aria-expanded="${on}"><span class="spot-n">${i + 1}</span>
-      <span><b>${esc(s.name)}</b>${T.avalancheText(s).level === 2 ? '<em class="spot-tag">Avalanche terrain</em>' : ''}${T.isPrivate(s) ? '<em class="spot-tag private">Private land</em>' : ''}${n ? `<em class="spot-tag saved">${mark || 'Saved'}</em>` : ''}<small>${h.elev(s.drop)} down over ${h.dist(s.length)} · ${Math.round(s.slope[1])}° · faces ${esc(T.facing(s.aspect) || 'mixed')}${p ? ` · ${h.dist(p.distance_m)} from parking${a.top ? ' to the top' : ''}` : ''}</small></span>
+      <span><b>${esc(s.shown || s.name)}</b>${T.avalancheText(s).level === 2 ? '<em class="spot-tag">Avalanche terrain</em>' : ''}${T.isPrivate(s) ? '<em class="spot-tag private">Private land</em>' : ''}${n ? `<em class="spot-tag saved">${mark || 'Saved'}</em>` : ''}<small>${h.elev(s.drop)} down over ${h.dist(s.length)} · ${Math.round(s.slope[1])}° · faces ${esc(T.facing(s.aspect) || 'mixed')}${p ? ` · ${h.dist(p.distance_m)} from parking${a.top ? ' to the top' : ''}` : ''}</small></span>
       <span class="spot-score">${s.score}<small>of 100</small></span></button>${on ? body(s) : ''}</div>`;
   }
 
   function render() {
     const F = state.units === 'imperial', ft = (m, f) => (F ? f : `${m} m`);
     host.innerHTML = `<div class="spots"><h2>Find a new spot</h2>
-      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont and the White Mountains, where tree spacing is a rougher estimate. Only lines at least 90% on public or open-access land. <button type="button" class="link" data-act="about">Safety and sources</button>'}</p>
+      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont and the White Mountains, where tree spacing is a rougher estimate. Lines mostly on private land are marked: ask the owner before you go. <button type="button" class="link" data-act="about">Safety and sources</button>'}</p>
       <div class="spots-modes">${modes.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
       <div class="spots-filters">
         ${sel('steep', 'Steepness', [['any', 'Any steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}
@@ -166,7 +175,7 @@ export async function init(ctx) {
       ${state0()}
       ${error ? `<div class="spots-note">${esc(error)}.</div>` : !data ? '<p class="sub">Looking…</p>' : data.spots.length ? `
         <p class="sub" aria-live="polite">${waiting ? 'Looking…' : data.shared ? 'The line from your link. Pick a list above for more.' : want.mode === 'saved' ? `${fmt0(data.total)} saved, newest first.` : `${fmt0(data.total)} in this map view. Zoom out for more. Best first.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>
-        <div class="spots-cards">${data.spots.map(card).join('')}</div>
+        <div class="spots-cards">${numbered(data.spots).map(card).join('')}</div>
         ${want.mode !== 'saved' && data.spots.length === want.limit && want.limit < 60 ? '<button type="button" class="action spots-more">Show more</button>' : ''}` : `<div class="spots-note">${want.mode === 'saved' ? 'Nothing saved yet. Open a ski line and press Save this line.' : 'Nothing matches. Loosen a filter or move the map.'}</div>`}
       </div>`;
   }

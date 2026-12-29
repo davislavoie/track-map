@@ -74,16 +74,17 @@ def closures(root, kind) -> list[dict]:
     return out
 
 
-def pictures(root) -> dict[str, dict]:
-    out = {}
-    for e in root.iter("cctvSnapshot"):
-        try:
-            jpg = base64.b64decode(e.findtext("snippet") or "", validate=True)
-        except (binascii.Error, ValueError):
-            continue
-        if jpg[:2] == b"\xff\xd8" and len(jpg) < 2_000_000:
-            out[e.get("id")] = jpg
-    return out
+def pictures_one(e) -> bytes | None:
+    """One camera's JPEG from the snapshot file, or None."""
+    try:
+        jpg = base64.b64decode(e.findtext("snippet") or "", validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    return jpg if jpg[:2] == b"\xff\xd8" and len(jpg) < 2_000_000 else None
+
+
+def pictures(root) -> dict[str, bytes]:
+    return {e.get("id"): jpg for e in root.iter("cctvSnapshot") if (jpg := pictures_one(e))}
 
 
 def near(at, radius=25) -> dict:

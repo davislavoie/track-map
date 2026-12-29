@@ -38,7 +38,7 @@ CELL = 0.1
 SKIED_M = 150               # a line this close to one of your ski tracks...
 SKIED_SHARE = .3            # ...for this much of its length is a place you know
 STEEP = {"mellow": (0, 16), "medium": (14, 22), "steep": (20, 90)}   # median degrees; they overlap on purpose
-OPEN_LAND = .9             # this much of a line on public or open-access land; the public map has no others at all
+OPEN_LAND = .9             # this much of a line on public or open-access land, or it counts as private (shown on both maps, with a warning: Davis, 28 Dec)
 PER_PEAK = 2
 PER_FACE = 3               # lines on one side of one mountain, also zoomed in (else a whole list on one face)
 APART_M = 200              # a line shown must not run mostly within this of another one shown
@@ -72,19 +72,14 @@ def base() -> dict:
         return {"spots": []}
     with _lock:
         if _base["stamp"] != stamp:
-            spots = [s for s in json.loads(gzip.decompress(FILE.read_bytes()))["spots"] if s["access"] and (not PUBLIC or on_open_land(s) >= OPEN_LAND)]
+            spots = [s for s in json.loads(gzip.decompress(FILE.read_bytes()))["spots"] if s["access"]]
             gone = removed() if stamp[1] else None
             if gone:
                 spots = [s for s in spots if not gone(s)]
-            seen = Counter()
             for s in spots:
                 for k, x in s.items():   # no data comes as NaN, which is not valid JSON
                     if isinstance(x, float) and x != x:
                         s[k] = None
-            for s in spots:     # best first: "Bear Head, west side", "Bear Head, west side (2)", ... (a bare " 2" read as part of the drop)
-                seen[s["name"]] += 1
-                if seen[s["name"]] > 1:
-                    s["name"] += f" ({seen[s['name']]})"
             _base = {"stamp": stamp, "spots": spots, **arrays(spots)}
     return _base
 

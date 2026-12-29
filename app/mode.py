@@ -10,7 +10,7 @@ PUBLIC = os.getenv("PUBLIC") == "1"
 NAME = os.getenv("APP_NAME", "").strip() or ("Vermont ski lines" if PUBLIC else "Track Map")
 CONTACT = os.getenv("CONTACT_URL", "").strip()      # mailto: or https: address shown on the About page, for questions and landowners
 # app/features/<name>.py and static/features/<name>.js
-SERVER = {"foliage", "gaps", "here", "land", "places", "powder", "resorts", "shelters", "snow", "spots", "swims", "terrain", "traces", "trees", "winter", "zones"}
-PAGE = {"foliage", "gaps", "here", "land", "places", "pois", "powder", "resorts", "sky", "snow", "spots", "terrain", "traces", "trails", "trees", "zones", "about"}
+SERVER = {"cams", "foliage", "gaps", "here", "land", "places", "powder", "resorts", "shelters", "snow", "spots", "swims", "terrain", "traces", "trees", "winter", "zones"}
+PAGE = {"cams", "foliage", "gaps", "here", "land", "places", "pois", "powder", "resorts", "sky", "snow", "spots", "terrain", "traces", "trails", "trees", "zones", "about"}
 # pictures for layers only the own map has: the public map does not hand them out
 OWN_PICTURES = {"my-tracks", "heatmap", "photos", "planned-routes"}

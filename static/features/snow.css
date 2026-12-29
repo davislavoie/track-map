@@ -50,3 +50,53 @@
 .snow-radar { display: flex; align-items: center; gap: 8px; }
 .snow-radar button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 4px 10px; min-width: 62px; }
 .snow-radar output { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Weather dock: the bar along the bottom of the map while a snow, wind or radar picture is on (snow.js renderDock) */
+.wx-dock { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text); }
+.wx-head { display: flex; align-items: center; gap: 6px; }
+.wx-name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.wx-name b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.wx-when { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wx-icon { width: 32px; height: 32px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--text-2); font-size: 16px; font-weight: 700; line-height: 1; display: grid; place-items: center; flex: none; }
+.wx-icon[data-more] { font-family: Georgia, serif; font-style: italic; font-size: 15px; }
+.wx-icon:hover, .wx-icon[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.wx-opts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wx-opt-l { color: var(--text-2); font-size: 12px; margin-right: 2px; }
+.wx-opts button, .wx-chips button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 12px; }
+.wx-opts button[aria-pressed="true"], .wx-chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.wx-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.wx-time { display: flex; align-items: flex-start; gap: 6px; }
+.wx-play, .wx-step { flex: none; width: 34px; height: 34px; border: 0; border-radius: 17px; display: grid; place-items: center; font-size: 15px; line-height: 1; }
+.wx-play { background: var(--accent); color: var(--on-accent); font-size: 13px; }
+.wx-step { background: var(--surface-2); color: var(--text); font-size: 20px; padding-bottom: 2px; }
+.wx-play[hidden] { display: none; }
+.wx-track { flex: 1; min-width: 0; position: relative; padding: 0 6px 18px; }
+.wx-track input[type=range] { width: 100%; margin: 9px 0 0; accent-color: var(--accent); }
+.wx-ticks { position: absolute; left: 6px; right: 6px; bottom: 0; height: 16px; pointer-events: none; }
+.wx-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wx-ticks span:first-child { transform: none; }
+.wx-ticks span:last-child { transform: translateX(-100%); }
+.wx-ticks b { font-weight: inherit; }
+.wx-ticks .wx-s { display: none; }
+.wx-ticks span.on { color: var(--text); font-weight: 700; }
+.wx-ticks span.off { opacity: .35; text-decoration: line-through; }
+.wx-now { position: absolute; top: -27px; height: 14px; border-left: 2px solid var(--sun); }
+.wx-now::after { content: 'now'; position: absolute; top: -13px; left: -10px; font-size: 9px; font-weight: 700; color: var(--sun); font-style: normal; letter-spacing: .03em; }
+.wx-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
+.wx-bar i { flex: 1; }
+.wx-bar-n { display: flex; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.wx-bar-n span { flex: 1; min-width: 0; }
+.wx-bar-n .wx-unit { flex: none; margin-left: 4px; font-weight: 600; }
+.wx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wx-two small { color: var(--text-2); font-size: 11px; }
+.wx-sub { display: block; color: var(--text-2); font-size: 11px; margin-top: 4px; }
+.wx-more { color: var(--text-2); font-size: 12px; line-height: 1.4; border-top: 1px solid var(--line); padding-top: 8px; }
+.wx-op { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--text); }
+.wx-op input { flex: 1; accent-color: var(--accent); }
+@media (max-width: 720px) {
+  .wx-dock { padding: 8px 12px 10px; gap: 6px; }
+  .wx-name b { font-size: 15px; }
+  .wx-ticks span { font-size: 11px; }
+  .wx-ticks .wx-l { display: none; }
+  .wx-ticks .wx-s { display: inline; }
+}

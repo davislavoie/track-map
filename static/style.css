@@ -279,6 +279,7 @@ body.panel-hidden #panel-handle { left: 0; }
 body.panel-hidden #mini-search { display: inline-flex; }
 
 #dock { position: fixed; z-index: 2; left: calc(var(--left) + 14px); right: 14px; bottom: 14px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); transition: left .25s var(--ease); }
+.dock-gap { margin: 0; border: 0; border-top: 1px solid var(--line, rgba(127,127,127,.25)); }
 .maplibregl-ctrl-bottom-right { bottom: var(--dock); }
 .maplibregl-ctrl-bottom-left { left: calc(var(--left) + 4px); bottom: var(--dock); transition: left .25s var(--ease); }
 .maplibregl-ctrl-top-right { display: none; }

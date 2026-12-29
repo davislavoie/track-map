@@ -56,6 +56,7 @@ must trees 2 "$PY" -m pipeline.tree_species build
 must spots 2 "$PY" pipeline/spots.py
 must spots-tops 2 "$PY" pipeline/spots.py tops
 must spots-trees 2 "$PY" -m pipeline.tree_species spots
+must spots-names 1 "$PY" pipeline/spot_names.py
 say "LINES READY: everything but the winter photos"
 must photos 3 "$PY" pipeline/winter_tiles.py
 [ -f "$B/traces.done" ] || say "note: the ski traces layer is missing, run this again"

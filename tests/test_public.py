@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PREFIXES = {"features", "foliage", "gaps", "here", "land", "places", "powder", "resorts", "shelters", "snow", "spots", "status", "swims", "terrain", "traces", "trees", "winter", "zones"}
+PREFIXES = {"cams", "features", "foliage", "gaps", "here", "land", "places", "powder", "resorts", "shelters", "snow", "spots", "status", "swims", "terrain", "traces", "trees", "winter", "zones"}
 PRIVATE = ["notes", "notes/x", "activities", "activities/1", "activities/1/photos", "photos", "photos/x/preview", "heatmap", "routes", "routes/1", "routes/1/export.gpx", "routes/status",
            "segments", "segments/1", "segments/suggestions", "stats"]
 PROBE = """
@@ -20,6 +20,8 @@ out = {"routes": api, "page": c.get("/").text, "features": c.get("/api/features"
        "private": {p: c.get("/api/" + p).status_code for p in json.loads(sys.argv[1])}, "own_zone": c.get("/api/zones/planted").status_code,
        "files": {f: c.get("/" + f).status_code for f in json.loads(sys.argv[2])}, "manifest": c.get("/manifest.webmanifest").text, "raw": c.get("/index.html").text,
        "stowe": c.get("/api/resorts/stowe/road/0.jpg").status_code, "head": dict(c.get("/").headers), "loaded": sorted(m for m in sys.modules if m.startswith("app.")), "store": main.app.state.store is None}
+from app.features import cams
+out["own_cams"] = len(cams.OWN)       # resort and summit cams: their owners' permission is needed to show them publicly
 r = c.get("/api/spots?mode=terrain&private=true&skied=true&avalanche=true&limit=60")
 out["spots"] = r.json() if r.status_code == 200 else r.status_code
 print("RESULT" + json.dumps(out))
@@ -30,17 +32,17 @@ OWN_FILES = ["features/heatmap.js", "features/routes.js", "features/segments.js"
              "features/../features/routes.js", "tiles/my-tracks.jpg", "tiles/heatmap.jpg", "tiles/photos.jpg", "tiles/planned-routes.jpg"]
 
 
-def line(name, access):
+def line(name, access, at=(-72.8, 44.5)):
     return {"id": name, "name": name, "peak": name, "top": 900., "bottom": 600., "drop": 300., "length": 900., "slope": [10., 18., 25.], "steep30": .01, "max_near": 25., "open": .8,
             "open_lo": .6, "thick": 0., "src": 1, "tree_q": .9, "hectares": 9., "aspect": 40., "solar": 1., "sx": [0.] * 8, "forest": {"1": 1.}, "cut": None, "access": access,
             "mapped": 0., "natural": 0., "height": 15., "parking": [], "parking_top": [], "ski_line": None, "trail_top": None, "land": [],
-            "line": [[-72.8, 44.5], [-72.801, 44.501]], "profile": [[0, 900], [900, 600]]}
+            "line": [[at[0], at[1]], [at[0] - .001, at[1] + .001]], "profile": [[0, 900], [900, 600]]}
 
 
 def probe(tmp_path, public, **more):
     import gzip
     (tmp_path / "geo/spots").mkdir(parents=True, exist_ok=True); (tmp_path / "own").mkdir(exist_ok=True)
-    (tmp_path / "geo/spots/spots.json.gz").write_bytes(gzip.compress(json.dumps({"spots": [line("Open line", {"1": .95}), line("Private line", {"1": .5, "4": .5})]}).encode()))
+    (tmp_path / "geo/spots/spots.json.gz").write_bytes(gzip.compress(json.dumps({"spots": [line("Open line", {"1": .95}), line("Private line", {"1": .5, "4": .5}, (-72.6, 44.7))]}).encode()))
     (tmp_path / "own/my_zones.json").write_text(json.dumps({"zones": [{"id": "planted", "name": "SECRET-ZONE", "kind": "tour", "status": "open", "confidence": "high", "parking": None}]}))
     env = {**os.environ, "GEO_DIR": str(tmp_path / "geo"), "DATA_DIR": str(tmp_path / "own"), "CACHE_DIR": str(tmp_path / "cache"), "PUBLIC": public, "APP_NAME": "", **more, "PYTHONPATH": os.pathsep.join([str(ROOT), os.getenv("PYTHONPATH", "")])}
     r = subprocess.run([sys.executable, "-c", PROBE, json.dumps(PRIVATE), json.dumps([*OWN_FILES, "openapi.json", "robots.txt", "tiles/powder.jpg", "features/spots.js", "features/_snow_text.js"])], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
@@ -58,7 +60,7 @@ def test_public_map_has_nothing_personal(tmp_path):
     assert not {"heatmap", "routes", "segments", "stats"} & set(d["features"]) and {"spots", "trails", "land"} <= set(d["features"])
     assert "data-public" in d["page"] and not any(x in d["page"] for x in ("api/activities", "api/photos", "features/routes.js", "features/heatmap.js"))
     s = d["spots"]
-    assert [x["name"] for x in s["spots"]] == ["Open line"] and s["checked"] == 1      # asked for private land: still not there
+    assert sorted(x["name"] for x in s["spots"]) == ["Open line", "Private line"]      # private land is shown on the public map too (marked, with a warning)
     assert not {"skied", "been"} & set(s["spots"][0]) and "hidden_skied" not in s
 
 
@@ -73,18 +75,19 @@ def test_public_map_hands_out_no_personal_files_and_has_its_own_name(tmp_path):
 
 
 def test_public_map_shows_no_cams_of_others(tmp_path):
-    assert probe(tmp_path, "1")["stowe"] == 404
+    d = probe(tmp_path, "1")
+    assert d["stowe"] == 404 and d["own_cams"] == 0     # road cameras (New England 511, free to share) are all the public map has
 
 
 def test_lines_can_be_taken_off_the_public_map(tmp_path):
     (tmp_path / "geo/spots").mkdir(parents=True)
     listed = tmp_path / "geo/spots/removed.json"
-    listed.write_text(json.dumps({"ids": ["Open line"]}))
-    assert probe(tmp_path, "1")["spots"] == 503       # the only open line is gone
-    listed.write_text(json.dumps({"areas": [[-72.8006, 44.5004, -72.8004, 44.5006]]}))      # between two points of the line
-    assert probe(tmp_path, "1")["spots"] == 503
-    listed.write_text(json.dumps({"areas": [[-72.7, 44.5, -72.6, 44.6]]}))
-    assert len(probe(tmp_path, "1")["spots"]["spots"]) == 1
+    listed.write_text(json.dumps({"ids": ["Open line", "Private line"]}))
+    assert probe(tmp_path, "1")["spots"] == 503       # both lines are gone
+    listed.write_text(json.dumps({"areas": [[-72.8006, 44.5004, -72.8004, 44.5006]]}))      # between two points of the open line
+    assert [x["name"] for x in probe(tmp_path, "1")["spots"]["spots"]] == ["Private line"]
+    listed.write_text(json.dumps({"areas": [[-72.7, 44.55, -72.65, 44.6]]}))     # touches neither
+    assert len(probe(tmp_path, "1")["spots"]["spots"]) == 2
 
 
 def test_snow_survives_a_restart(tmp_path, monkeypatch):

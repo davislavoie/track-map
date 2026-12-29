@@ -338,7 +338,7 @@ export async function init(ctx) {
   const root = document.documentElement, fit = new ResizeObserver(() => root.style.setProperty('--down-h', `${$('handle').offsetHeight + dock.offsetHeight}px`));
   function dockGraph(on) {
     const phone = ctx.PHONE.matches;
-    ctx.setDock(on && !phone ? dock : null);
+    ctx.setDock(on && !phone ? dock : null, 'sky');
     document.body.classList.toggle('sky-card', on && phone);
     if (on && phone) { $('handle').after(dock); fit.observe(dock); ctx.setSheet?.('down'); }
     else { fit.disconnect(); root.style.removeProperty('--down-h'); if (dock.parentNode === $('panel')) { dock.remove(); ctx.setSheet?.('peek'); } }

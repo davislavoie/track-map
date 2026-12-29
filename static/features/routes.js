@@ -181,7 +181,7 @@ export async function init(ctx) {
     build.hidden = view !== 'build'; mine.hidden = view !== 'list';
     document.body.classList.toggle('rt-building', on);
     ctx.setToolbar?.(on ? bar : null);
-    ctx.setDock?.(on ? dock : null);
+    ctx.setDock?.(on ? dock : null, 'routes');
     setHits(); draw(); drawSaved();
     if (!onPage()) return;
     if (view === 'build') renderBuild(); else renderList();

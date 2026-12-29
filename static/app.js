@@ -296,7 +296,7 @@ const flyer = createFlight({
   map, color, fmt: { dist: m => fmt.dist(m), elev: m => fmt.elev(m) },
   terrain: () => ({ source: 'dem', exaggeration: 1.3 }),
   phone: () => PHONE.matches,
-  mount: el => ui.setDock(el), unmount: () => ui.setDock(null),
+  mount: el => ui.setDock(el, 'flight'), unmount: () => ui.setDock(null, 'flight'),
   onState(s, { line, finished }) {
     flight = s === 'stopped' ? null : flyer;
     if (s === 'preparing') { panelBefore = ui.panelSize(); ui.setPanel('hidden'); }
@@ -1135,7 +1135,7 @@ const ctx = {
   },
   setLayer, refreshLegend: renderLayers,
   /** Pills along the top, a floating bar instead of them, a bar along the bottom, a short message, the panel's size. See ui.js. */
-  addPill: o => ui.addPill(o), closeMenu: () => ui.closeMenu(), setToolbar: el => ui.setToolbar(el), setDock: el => ui.setDock(el), toast: t => ui.toast(t), setPanel: v => ui.setPanel(v), panelSize: () => ui.panelSize(), reveal, ICONS,
+  addPill: o => ui.addPill(o), closeMenu: () => ui.closeMenu(), setToolbar: el => ui.setToolbar(el), setDock: (el, key) => ui.setDock(el, key), closeSettings: () => { if (!$('settings').hidden) ui.openSettings(false); }, toast: t => ui.toast(t), setPanel: v => ui.setPanel(v), panelSize: () => ui.panelSize(), reveal, ICONS,
   isLayerOn: id => !!layers.find(l => l.id === id)?.on,
   async json(url, opts) {
     const r = await fetch(url, opts);

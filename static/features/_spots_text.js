@@ -55,6 +55,12 @@ export function accessText(s) {
   return `${pub > .1 ? `Only ${Math.round(pub * 100)}% is` : 'None of it is'} public land on record. Look for posted signs and ask the owner.`;
 }
 
+/** The warning on a line that is mostly private land (both maps show them). */
+export function privateWarning(s) {
+  const pub = (s.access['1'] || 0) + (s.access['2'] || 0);
+  return `${pub > .1 ? `About ${Math.round((1 - pub) * 100)}% of this line` : 'This line'} crosses private land or land with unknown access. Ask the owner before you go, respect posted signs, and park legally.`;
+}
+
 /** The shorter way in: parking near the bottom, or near the top (skin up the front, ski this side, skin back up). {p, top} or null. */
 export function access(s) {
   const b = s.parking[0], t = s.parking_top?.[0];

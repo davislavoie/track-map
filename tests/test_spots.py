@@ -1,8 +1,10 @@
 """Spot finder: scoring, filters and "skied before", on made-up lines (no real places)."""
 import gzip
 import json
+import sys
 import threading
 import types
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -79,9 +81,20 @@ def test_filters(client):
     assert ids(client.get("/api/spots?mode=terrain&tree=glade")) == ["s1"]   # s3 has too much conifer, the rest have no tree mix
 
 
-def test_names_are_told_apart(client):
-    names = [s["name"] for s in client.get("/api/spots?mode=terrain&skied=true&private=true&limit=60").json()["spots"]]
-    assert len(names) == len(set(names))
+def test_names_say_where_a_line_goes(monkeypatch):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
+    import spot_names as N
+    s = {"name": "Bald Mountain, east side", "peak": "Bald Mountain", "trail_top": {"name": "Long Trail", "distance_m": 40}, "land": [{"name": "Groton State Forest"}], "line": [[0, 0], [0, 0]]}
+    monkeypatch.setattr(N, "stream_below", lambda s: "Jail Branch")
+    assert N.qualifier(s, "Bald Mountain") == "above Jail Branch"
+    monkeypatch.setattr(N, "stream_below", lambda s: None)
+    assert N.qualifier(s, "Bald Mountain") == "from the Long Trail"
+    s["trail_top"]["distance_m"] = 900
+    assert N.qualifier(s, "Bald Mountain") == "Groton State Forest"
+    monkeypatch.setattr(N, "stream_below", lambda s: "Bald Mountain Brook")     # named after the peak, but it still tells sides apart
+    assert N.qualifier(s, "Bald Mountain") == "above Bald Mountain Brook"
+    monkeypatch.setattr(N, "stream_below", lambda s: "Mad River")
+    assert N.qualifier(s, "Mad River Glen") == "Groton State Forest"           # says nothing the name doesn't
 
 
 def test_no_snow_means_zero(client):
