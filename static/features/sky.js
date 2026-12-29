@@ -179,14 +179,14 @@ export async function init(ctx) {
     if (!s.on || map.getSource('sky')) return;
     map.addSource('sky', { type: 'geojson', data: EMPTY });
     map.addLayer({ id: 'sky-casing', type: 'line', source: 'sky', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round' },
-      paint: { 'line-color': 'rgba(20,24,28,.55)', 'line-width': ['case', ['get', 'thick'], 7, 4.5] } });
+      paint: { 'line-color': 'rgba(20,24,28,.55)', 'line-width': ['case', ['to-boolean', ['get', 'thick']], 7, 4.5] } });
     map.addLayer({ id: 'sky-lines', type: 'line', source: 'sky', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['get', 'thick'], 4.5, 2.2], 'line-opacity': ['case', ['get', 'below'], .45, 1] } });
+      paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['to-boolean', ['get', 'thick']], 4.5, 2.2], 'line-opacity': ['case', ['to-boolean', ['get', 'below']], .45, 1] } });
     map.addLayer({ id: 'sky-ends', type: 'circle', source: 'sky', filter: ['==', ['geometry-type'], 'Point'],
-      paint: { 'circle-radius': ['case', ['get', 'spot'], 10, ['get', 'thick'], 4, 7], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['get', 'spot'], 2, 1.5], 'circle-opacity': ['case', ['get', 'below'], .45, 1] } });
+      paint: { 'circle-radius': ['case', ['to-boolean', ['get', 'spot']], 10, ['to-boolean', ['get', 'thick']], 4, 7], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['to-boolean', ['get', 'spot']], 2, 1.5], 'circle-opacity': ['case', ['to-boolean', ['get', 'below']], .45, 1] } });
     map.addLayer({ id: 'sky-labels', type: 'symbol', source: 'sky', filter: ['==', ['geometry-type'], 'Point'],
-      layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': ['case', ['get', 'spot'], ['literal', [0, 0]], ['literal', [0, 1.2]]], 'text-anchor': ['case', ['get', 'spot'], 'center', 'top'], 'text-allow-overlap': true },
-      paint: { 'text-color': '#ffffff', 'text-halo-color': ['case', ['get', 'spot'], 'rgba(0,0,0,0)', 'rgba(20,24,28,.85)'], 'text-halo-width': 1.6 } });
+      layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': ['case', ['to-boolean', ['get', 'spot']], ['literal', [0, 0]], ['literal', [0, 1.2]]], 'text-anchor': ['case', ['to-boolean', ['get', 'spot']], 'center', 'top'], 'text-allow-overlap': true },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': ['case', ['to-boolean', ['get', 'spot']], 'rgba(0,0,0,0)', 'rgba(20,24,28,.85)'], 'text-halo-width': 1.6 } });
     viewUrl = null; showView();
     drawLines();
   };

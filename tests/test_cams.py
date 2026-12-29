@@ -21,6 +21,7 @@ def test_road_names_read_well():
     assert cams.tidy("WATERBURY I-89 North") == "Waterbury I-89 North"
     assert cams.tidy("Springfield VT-11 NH Border CCTV") == "Springfield VT-11 NH Border"
     assert cams.tidy("I-89 South Burlington Exit-14 CCTV-3") == "I-89 South Burlington Exit-14"
+    assert cams.tidy("Waterbury 1-89 Exit 10") == "Waterbury I-89 Exit 10"
 
 
 def test_still_is_small(tmp_path):

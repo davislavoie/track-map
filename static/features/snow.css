@@ -99,4 +99,5 @@
   .wx-ticks span { font-size: 11px; }
   .wx-ticks .wx-l { display: none; }
   .wx-ticks .wx-s { display: inline; }
+  .wx-two { grid-template-columns: 1fr; gap: 4px; }   /* radar: snow and rain scales one above the other, so their numbers don't touch */
 }

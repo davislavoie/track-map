@@ -110,8 +110,10 @@ def road_cams() -> list[dict]:
                     continue
                 cid = "road-" + slug(e.get("id"))[:60] + "-" + hashlib.sha1(e.get("id").encode()).hexdigest()[:4]
                 ids[cid] = (net, e.get("id"))
-                road, way = e.findtext("equipLoc/roadway"), e.findtext("equipLoc/direction")
-                cams.append({"id": cid, "group": cid, "place": tidy(e.findtext("name") or e.get("id")), "label": " ".join(x for x in (road, f"looking {way.lower()}" if way and way != "Unknown" else None) if x) or "Road camera",
+                road, way, name = e.findtext("equipLoc/roadway"), e.findtext("equipLoc/direction"), tidy(e.findtext("name") or e.get("id"))
+                if re.search(r"\b(North|South|East|West)\b", name):   # the name says which way it looks (the feed's direction field sometimes disagrees)
+                    way = None
+                cams.append({"id": cid, "group": cid, "place": name, "label": " ".join(x for x in (road, f"looking {way.lower()}" if way and way != "Unknown" else None) if x) or "Road camera",
                              "lat": at[0], "lon": at[1], "kind": "road", "still": True, "player": None, "page": "https://newengland511.org/", "by": roads.CREDIT})
         _road.update(at=time.time(), cams=cams, ids=ids)
         return cams
@@ -120,6 +122,7 @@ def road_cams() -> list[dict]:
 def tidy(name: str) -> str:
     """'WATERBURY I-89 North' -> 'Waterbury I-89 North', 'Springfield VT-11 NH Border CCTV' -> 'Springfield VT-11 NH Border'."""
     name = re.sub(r"\s*\bCCTV\b(-?\d+)?", "", name).strip()
+    name = re.sub(r"\b1-(89|91|93|95)\b", r"I-\1", name)                      # "Waterbury 1-89 Exit 10"
     return re.sub(r"\b([A-Z][A-Z.']{2,})\b", lambda m: m.group(1).title() if not re.fullmatch(r"(RWIS|US|VT|NH|NB|SB|EB|WB)", m.group(1)) else m.group(1), name)
 
 
