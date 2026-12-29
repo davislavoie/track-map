@@ -102,6 +102,8 @@ def test_trail_joins_its_pieces_and_no_others(world):
     assert t["name"] == "Ridge" and t["length_m"] == pytest.approx(2990 * L.ground(LAT), rel=.005)   # over the 10 m gap, not the far one
     assert L.trail(*at(1000, -1700))["name"] is None
     assert L.trail(*at(1000, 3000)) is None
+    s = L.trail(*at(500, -1995), shape=True)   # the hover glow: the same line, no profile
+    assert s["name"] == "Ridge" and s["length_m"] == t["length_m"] and "profile" not in s and len(s["geometry"]["coordinates"]) == len(t["geometry"]["coordinates"])
 
 
 def test_river_joins_its_pieces_and_prefers_the_river_to_a_brook(world, monkeypatch):

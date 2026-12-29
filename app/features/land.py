@@ -276,7 +276,7 @@ def point(lat: float, lon: float) -> dict:
 
 
 @router.get("/point")
-def api_point(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=-70)):
+def api_point(lat: float = Query(ge=REGION[1] - .05, le=46), lon: float = Query(ge=-74.5, le=-70)):
     if _db() is None:
         raise HTTPException(503, "Land data has not been built yet")
     return point(lat, lon)
@@ -326,8 +326,15 @@ def _climb(line, k) -> dict:
             "profile": [[round(a), round(b, 1)] for a, b in zip(at.tolist(), np.interp(at, u, v).tolist())]}
 
 
-def trail(lat: float, lon: float, reach: float = 30, roads: bool = False) -> dict | None:
-    """The trail or ski run within reach metres of a point, all of it. A named one is preferred over a slightly closer nameless one."""
+def _shape(pieces, k, tol_m: float = 3) -> dict:
+    """The pieces as GeoJSON, simplified to within tol_m: a glow needs no more, and the whole Long Trail drops from ~20,000 points."""
+    lines = [[[round(float(v), 6) for v in to_lonlat(*c)] for c in shapely.simplify(q, tol_m / k).coords] for q in pieces]
+    return {"type": "MultiLineString", "coordinates": lines}
+
+
+def trail(lat: float, lon: float, reach: float = 30, roads: bool = False, shape: bool = False) -> dict | None:
+    """The trail or ski run within reach metres of a point, all of it. A named one is preferred over a slightly closer nameless one.
+    shape: only the line, a little simplified, for the hover glow (the profile is what takes the time on a long trail)."""
     x, y = (float(v) for v in to_merc(lon, lat))
     k, p = ground(lat), shapely.Point(x, y)
     m = reach / k
@@ -353,14 +360,17 @@ def trail(lat: float, lon: float, reach: float = 30, roads: bool = False) -> dic
            "difficulty": a.get("difficulty"), "operator": a.get("operator"), "osm": a.get("osm"), "routes": sorted(n for n in on if n != name)}
     (w, s), (e, n) = to_lonlat(*line.bounds[:2]), to_lonlat(*line.bounds[2:])
     out["cut"] = w < EDGE[0] or s < EDGE[1] or e > EDGE[2] or n > EDGE[3]
+    if shape:
+        return out | {"geometry": _shape(pieces, k)}
     if metres(main) >= .9 * total:   # one line, give or take a spur: a profile makes sense
         out |= _climb(main, k)
     lines = [[[round(float(v), 6) for v in to_lonlat(*c)] for c in q.coords] for q in pieces]
     return out | {"geometry": {"type": "MultiLineString", "coordinates": lines}}
 
 
-def river(lat: float, lon: float, reach: float = 30, streams: bool = True) -> dict | None:
-    """The river or stream within reach metres of a point: every connected piece with its name, its length and how far it drops."""
+def river(lat: float, lon: float, reach: float = 30, streams: bool = True, shape: bool = False) -> dict | None:
+    """The river or stream within reach metres of a point: every connected piece with its name, its length and how far it drops.
+    shape: only the line, as for trail()."""
     x, y = (float(v) for v in to_merc(lon, lat))
     k, p = ground(lat), shapely.Point(x, y)
     m = reach / k
@@ -376,6 +386,8 @@ def river(lat: float, lon: float, reach: float = 30, streams: bool = True) -> di
     out = {"name": name or None, "kind": kind, "length_m": round(total), "intermittent": a.get("intermittent") == "yes", "osm": a.get("osm")}
     (w, s), (e, n) = to_lonlat(*line.bounds[:2]), to_lonlat(*line.bounds[2:])
     out["cut"] = w < EDGE[0] or s < EDGE[1] or e > EDGE[2] or n > EDGE[3]
+    if shape:
+        return out | {"geometry": _shape(pieces, k)}
     c = _climb(main, k) if metres(main) >= .8 * total else {}
     if c:   # water runs down: the profile from the source, and the drop rather than climb and descent (which are only noise here)
         end = c["profile"][-1][0]
@@ -393,16 +405,16 @@ def river(lat: float, lon: float, reach: float = 30, streams: bool = True) -> di
 
 
 @router.get("/river")
-def api_river(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=-70), reach: float = Query(30, ge=5, le=800), streams: bool = True):
-    found = river(lat, lon, reach, streams)
+def api_river(lat: float = Query(ge=REGION[1] - .05, le=46), lon: float = Query(ge=-74.5, le=-70), reach: float = Query(30, ge=5, le=800), streams: bool = True, shape: bool = False):
+    found = river(lat, lon, reach, streams, shape)
     if found is None:
         raise HTTPException(404, "No river here")
     return found
 
 
 @router.get("/trail")
-def api_trail(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=-70), reach: float = Query(30, ge=5, le=800), roads: bool = False):
-    found = trail(lat, lon, reach, roads)
+def api_trail(lat: float = Query(ge=REGION[1] - .05, le=46), lon: float = Query(ge=-74.5, le=-70), reach: float = Query(30, ge=5, le=800), roads: bool = False, shape: bool = False):
+    found = trail(lat, lon, reach, roads, shape)
     if found is None:
         raise HTTPException(404, "No trail here")
     return found

@@ -2,7 +2,8 @@
 // Click a river or stream: all of it with that name lights up blue, with its length, drop and how high it runs now (GET api/land/river,
 // then api/swims/water). Your own tracks win where both are under the click, and a trail wins over the water it crosses.
 // With a mouse, the line under the pointer glows a little, so you can see what can be clicked: the piece under it at once, then,
-// if the pointer rests there, all of that trail or river (the same lookup as the click, remembered for the next time).
+// if the pointer rests there, all of that trail or river (its shape only, which is quick; remembered for the next time, and drawn at
+// once when that line is then clicked). The card has a button that zooms the map out to the whole trail or river.
 import { waterHtml } from './_water_text.js';
 
 const LINES = ['n-trail', 'land-trails', 'land-ski', 'winter-ski', 'w-river', 'w-stream'];   // sources or layers whose lines can be clicked
@@ -67,8 +68,10 @@ export function init(ctx) {
       ${t.cut ? '<p>It runs off the edge of this map: only the part on it is counted</p>' : ''}
       ${t.routes.length ? `<p>Also part of ${t.routes.map(esc).join(', ')}</p>` : ''}
       ${t.private ? '<p><b>Marked private: ask first</b></p>' : ''}${t.operator ? `<p>Looked after by ${esc(t.operator)}</p>` : ''}
+      ${zoomBtn('trail')}
       ${t.osm ? `<small>From <a href="https://www.openstreetmap.org/${esc(t.osm)}" target="_blank" rel="noopener">OpenStreetMap</a></small>` : ''}</div>`;
   }
+  const zoomBtn = what => `<div class="poi-actions"><button type="button" data-zoom>Zoom to ${what}</button></div>`;
 
   function riverHtml(t) {
     const kind = t.kind === 'river' ? 'River' : t.intermittent ? 'Stream, dries up at times' : 'Stream';
@@ -78,6 +81,7 @@ export function init(ctx) {
       ${t.profile ? `<p class="poi-mute">From its source. Highest ${fmt.elev(t.high_m)}, lowest ${fmt.elev(t.low_m)}</p>` : ''}
       ${t.cut ? '<p>It runs off the edge of this map: only the part on it is counted</p>' : ''}
       <p data-flow class="poi-mute">Checking the river…</p>
+      ${zoomBtn(t.kind === 'river' ? 'river' : 'stream')}
       ${t.osm ? `<small>From <a href="https://www.openstreetmap.org/${esc(t.osm)}" target="_blank" rel="noopener">OpenStreetMap</a></small>` : ''}</div>`;
   }
   async function flow(t, lat, lon, p, me) {
@@ -97,16 +101,27 @@ export function init(ctx) {
     const reach = Math.min(800, Math.max(15, r * 1.5 * 40075017 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom())));
     const p = popup = new maplibregl.Popup({ maxWidth: '310px', className: 'poi-pop', focusAfterOpen: false, closeOnClick: false }).setLngLat(e.lngLat).setHTML(water ? 'Looking up this river…' : 'Looking up this trail…').addTo(map);
     p.on('close', () => { if (popup === p) clear(); });
+    p.getElement().addEventListener('click', ev => {
+      if (!ev.target.closest('[data-zoom]') || popup !== p || !shown) return;
+      const b = bbox(shown.geometry);
+      ctx.fitTo(b[2] - b[0] < 1e-4 && b[3] - b[1] < 1e-4 ? [b[0] - .002, b[1] - .002, b[2] + .002, b[3] + .002] : b);
+    });
+    const known = cached(hits[0], e.lngLat);   // the hover already has its shape: light it up now
+    if (known) { shown = { geometry: known.geometry, water }; draw(); }
+    const early = g => { if (me === asked && shown?.length_m == null && g) { shown = { geometry: g, water }; draw(); } };   // until the card's full answer
+    const quick = (url) => { if (!known) ctx.json(url + '&shape=true').then(t => early(t?.geometry)).catch(() => {}); };
     if (water) {
-      const streams = hits.some(f => f.layer.id === 'w-stream');
-      ctx.json(`api/land/river?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&reach=${reach.toFixed(0)}&streams=${streams}`).then(t => {
+      const streams = hits.some(f => f.layer.id === 'w-stream'), url = `api/land/river?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&reach=${reach.toFixed(0)}&streams=${streams}`;
+      quick(url);
+      ctx.json(url).then(t => {
         if (me !== asked) return;
         shown = { ...t, water: true }; draw(); p.setHTML(riverHtml(t)); flow(t, lat, lng, p, me);
       }).catch(() => { if (me === asked) p.setHTML('No details about this river.'); });
       return true;
     }
-    const roads = hits.some(f => f.properties.k === 'track');
-    ctx.json(`api/land/trail?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&reach=${reach.toFixed(0)}&roads=${roads}`).then(t => {
+    const roads = hits.some(f => f.properties.k === 'track'), url = `api/land/trail?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&reach=${reach.toFixed(0)}&roads=${roads}`;
+    quick(url);
+    ctx.json(url).then(t => {
       if (me !== asked) return;
       shown = t; draw(); p.setHTML(html(t));
     }).catch(() => { if (me === asked) p.setHTML('No details about this trail.'); });
@@ -115,11 +130,12 @@ export function init(ctx) {
 
   // With a mouse: the line under the pointer glows and the hand shows. Unless another tool has set its own cursor, or a page that
   // uses clicks for itself is open. The piece glows at once; after REST_MS on it, all of the named line (cached, by name and where it is).
-  const canvas = map.getCanvas(), none = { type: 'FeatureCollection', features: [] }, REST_MS = 150, whole = new Map();
+  const canvas = map.getCanvas(), none = { type: 'FeatureCollection', features: [] }, REST_MS = 40, whole = new Map(), pieces = new Map();   // pieces: what a nameless piece turned out to be part of (the base map leaves names off some, e.g. stretches of the Long Trail)
   let hand = false, glowKey = null, frame = 0, last = null, rest = 0;
   const bbox = g => g.coordinates.flat().reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]);
   const inside = (b, { lng, lat }, pad = .002) => lng >= b[0] - pad && lng <= b[2] + pad && lat >= b[1] - pad && lat <= b[3] + pad;
-  const cached = (f, ll) => [...(whole.get(`${isWater(f)}|${f.properties.name}`) || [])].find(w => inside(w.box, ll));
+  const pieceKey = f => `${f.layer.id}|${JSON.stringify(f.geometry.coordinates[0])}`;
+  const cached = (f, ll) => f.properties.name ? [...(whole.get(`${isWater(f)}|${f.properties.name}`) || [])].find(w => inside(w.box, ll)) : pieces.get(pieceKey(f));
   function paint(f, geometry) {
     map.getSource('line-glow')?.setData({ type: 'Feature', properties: isWater(f) ? { color: '#9fd3ff', op: .7 } : { color: ORANGE, op: .4 }, geometry });   // blue on blue needs a paler, stronger glow
   }
@@ -127,12 +143,16 @@ export function init(ctx) {
     if (key !== glowKey) return;
     const water = isWater(f), { lat, lng } = ll, mpp = 40075017 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
     const q = `lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&reach=${Math.min(800, Math.max(15, 9 * mpp)).toFixed(0)}`;
-    const url = water ? `api/land/river?${q}&streams=${f.layer.id === 'w-stream'}` : `api/land/trail?${q}&roads=${f.properties.k === 'track'}`;
+    const url = water ? `api/land/river?${q}&streams=${f.layer.id === 'w-stream'}&shape=true` : `api/land/trail?${q}&roads=${f.properties.k === 'track'}&shape=true`;
     ctx.json(url).then(t => {
-      if (!t?.geometry || t.name !== f.properties.name) return;   // found another line than the one under the pointer
-      const k = `${water}|${t.name}`, list = whole.get(k) || [];
-      list.push({ box: bbox(t.geometry), geometry: t.geometry }); whole.set(k, list.slice(-4));
-      if (whole.size > 300) whole.delete(whole.keys().next().value);
+      if (!t?.geometry || (f.properties.name && t.name !== f.properties.name)) return;   // found another line than the one under the pointer
+      const got = { box: bbox(t.geometry), geometry: t.geometry };
+      if (!f.properties.name) { pieces.set(pieceKey(f), got); if (pieces.size > 300) pieces.delete(pieces.keys().next().value); }
+      if (t.name) {
+        const k = `${water}|${t.name}`, list = whole.get(k) || [];
+        list.push(got); whole.set(k, list.slice(-4));
+        if (whole.size > 300) whole.delete(whole.keys().next().value);
+      }
       if (key === glowKey) paint(f, t.geometry);
     }).catch(() => {});
   }
@@ -146,8 +166,8 @@ export function init(ctx) {
   }
   ctx.onStyle(glowLayer);
   function glow(f, ll) {
-    const known = f?.properties.name ? cached(f, ll) : null;
-    const key = !f ? null : known ? `whole|${f.properties.name}|${known.box}` : `${f.layer.id}|${f.properties.name ?? ''}|${JSON.stringify(f.geometry.coordinates[0])}`;
+    const known = f ? cached(f, ll) : null;
+    const key = !f ? null : known ? `whole|${known.box}` : `${f.properties.name ?? ''}|${pieceKey(f)}`;
     if (key === glowKey) return;
     glowKey = key;
     clearTimeout(rest);
@@ -155,7 +175,7 @@ export function init(ctx) {
     if (!f) map.getSource('line-glow')?.setData(none);
     else {
       paint(f, known ? known.geometry : f.geometry);
-      if (!known && f.properties.name) rest = setTimeout(rested, REST_MS, f, key, ll);   // nameless: the piece is all there is to show
+      if (!known) rest = setTimeout(rested, REST_MS, f, key, ll);   // a nameless piece too: it may be a stretch of a signed route
     }
     if (f && !canvas.style.cursor) { canvas.style.cursor = 'pointer'; hand = true; }
     else if (!f && hand) { canvas.style.cursor = ''; hand = false; }
