@@ -331,13 +331,17 @@ async def keep_radar():
 
 
 @router.get("/radar")
-def radar():
+def radar(hours: int = Query(6, ge=1, le=72)):
     # keep_radar() looks for new frames every five minutes; while somebody is watching, this does so sooner. Never waits once there are frames.
     if not _radar["frames"]:
         _update_radar()
     elif time.time() - _radar["at"] > 110 and not _radar_lock.locked():
         threading.Thread(target=_update_radar, daemon=True, name="radar").start()
-    frames = [{"id": t, "time": grids.iso(grids.radar_time(t))} for t in _radar["frames"]]
+    step = next(m for h, m in grids.RADAR_STEPS if hours <= h)
+    have = _radar["frames"]
+    last = grids.radar_time(have[-1]) if have else None
+    frames = [{"id": t, "time": grids.iso(grids.radar_time(t))} for t in have
+              if t == have[-1] or ((last - grids.radar_time(t)).total_seconds() <= hours * 3600 and grids.radar_time(t).minute % step == 0)]
     if not frames:
         raise HTTPException(503, f"No radar: {_radar['error']}")
     flag, _ = grids.radar_read(frames[-1]["id"])
@@ -355,7 +359,7 @@ def radar_png(t: str):
     return picture(radar_picture(t), "max-age=86400")
 
 
-@lru_cache(maxsize=30)
+@lru_cache(maxsize=140)
 def radar_picture(t: str) -> bytes:
     flag, rate = grids.radar_read(t)
     out = np.zeros((*flag.shape, 4), "uint8")

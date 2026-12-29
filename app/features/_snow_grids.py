@@ -408,15 +408,31 @@ RAIN_FLAGS = (1, 6, 7, 10, 91, 96)
 _radar_lock = threading.Lock()
 
 
-def radar_frames(minutes=120, step=10) -> list[str]:
-    """Download missing frames of the last two hours; returns their times (YYYYmmdd-HHMMSS), oldest first."""
+MRMS_ARCHIVE = "https://mtarchive.geol.iastate.edu/{0:%Y/%m/%d}/mrms/ncep/{1}/{1}_00.00_{2}.grib2.gz"   # Iowa State keeps every MRMS file; NCEP ~27 h
+RADAR_STEPS = ((6, 10), (24, 30), (72, 60))   # (hours back, minutes between frames): the loops offered on the page
+
+
+def radar_wanted(t: datetime, last: datetime) -> bool:
+    back = (last - t).total_seconds() / 3600
+    return t == last or any(back <= h and t.minute % m == 0 and t.second == 0 for h, m in RADAR_STEPS)
+
+
+def radar_frames(minutes=72 * 60, step=10) -> list[str]:
+    """Download missing frames: every 10 min for 6 h, 30 min for 24 h, hourly for 72 h; their times (YYYYmmdd-HHMMSS), oldest first.
+    What NCEP no longer lists comes from the Iowa State archive."""
     with _radar_lock:
         names = [set(re.findall(r"_(\d{8}-\d{6})\.grib2\.gz", _get(f"{MRMS}{p}/").text)) for p in ("PrecipFlag", "PrecipRate")]
         times = sorted(names[0] & names[1])
         if not times:
             raise RuntimeError("no radar frames listed")
         last = radar_time(times[-1])
-        want = [t for t in times if radar_time(t) == last or ((radar_time(t).minute % step == 0) and (last - radar_time(t)).total_seconds() <= minutes * 60)]
+        want = [t for t in times if radar_wanted(radar_time(t), last) and (last - radar_time(t)).total_seconds() <= minutes * 60]
+        h = (last - timedelta(minutes=minutes)).replace(minute=0, second=0)   # older than NCEP's list: whole hours from the archive
+        while h < radar_time(times[0]):
+            if h >= last - timedelta(minutes=minutes):
+                want.insert(0, h.strftime("%Y%m%d-%H%M%S"))
+            h += timedelta(hours=1)
+        want.sort()
         RADAR_DIR.mkdir(parents=True, exist_ok=True)
 
         def have(t):
@@ -431,12 +447,12 @@ def radar_frames(minutes=120, step=10) -> list[str]:
         with ThreadPoolExecutor(4) as pool:
             out = [t for t, ok in zip(want, pool.map(have, want)) if ok]
         for p in RADAR_DIR.glob("*.npz"):
-            if p.stem not in out and (last - radar_time(p.stem)).total_seconds() > 4 * 3600:
+            if p.stem not in out and (last - radar_time(p.stem)).total_seconds() > minutes * 60 + 2 * 3600:
                 p.unlink()
         return out
 
 
-def radar_on_disk(minutes=130) -> list[str]:
+def radar_on_disk(minutes=72 * 60 + 10) -> list[str]:
     """The frames already here that are still recent, oldest first."""
     now = datetime.now(timezone.utc)
     return sorted(p.stem for p in RADAR_DIR.glob("*.npz") if re.fullmatch(r"\d{8}-\d{6}", p.stem) and (now - radar_time(p.stem)).total_seconds() < minutes * 60)
@@ -449,7 +465,10 @@ def radar_time(t: str) -> datetime:
 def _radar_frame(t: str, p: Path):
     a = {}
     for prod in ("PrecipFlag", "PrecipRate"):
-        raw = gzip.decompress(_get(f"{MRMS}{prod}/MRMS_{prod}_00.00_{t}.grib2.gz").content)
+        try:
+            raw = gzip.decompress(_get(f"{MRMS}{prod}/MRMS_{prod}_00.00_{t}.grib2.gz").content)
+        except requests.HTTPError:
+            raw = gzip.decompress(_get(MRMS_ARCHIVE.format(radar_time(t), prod, t)).content)
         with MemoryFile(raw) as mf, mf.open() as d:
             w = rasterio.windows.from_bounds(REGION[0] - .05, REGION[1] - .05, REGION[2] + .05, REGION[3] + .05, d.transform).round_offsets().round_lengths()
             v = d.read(1, window=w)

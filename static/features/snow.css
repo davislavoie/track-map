@@ -65,14 +65,14 @@
 .wx-opts button, .wx-chips button { min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 12px; }
 .wx-opts button[aria-pressed="true"], .wx-chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .wx-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.wx-time { display: flex; align-items: flex-start; gap: 6px; }
+.wx-time { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 8px; }   /* the day ticks belong to the slider, not the colour bar below */
 .wx-play, .wx-step { flex: none; width: 34px; height: 34px; border: 0; border-radius: 17px; display: grid; place-items: center; font-size: 15px; line-height: 1; }
 .wx-play { background: var(--accent); color: var(--on-accent); font-size: 13px; }
 .wx-step { background: var(--surface-2); color: var(--text); font-size: 20px; padding-bottom: 2px; }
 .wx-play[hidden] { display: none; }
-.wx-track { flex: 1; min-width: 0; position: relative; padding: 0 6px 18px; }
+.wx-track { flex: 1; min-width: 0; position: relative; padding: 0 6px 14px; }
 .wx-track input[type=range] { width: 100%; margin: 9px 0 0; accent-color: var(--accent); }
-.wx-ticks { position: absolute; left: 6px; right: 6px; bottom: 0; height: 16px; pointer-events: none; }
+.wx-ticks { position: absolute; left: 6px; right: 6px; bottom: 0; height: 13px; line-height: 13px; pointer-events: none; }
 .wx-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .wx-ticks span:first-child { transform: none; }
 .wx-ticks span:last-child { transform: translateX(-100%); }
@@ -80,7 +80,7 @@
 .wx-ticks .wx-s { display: none; }
 .wx-ticks span.on { color: var(--text); font-weight: 700; }
 .wx-ticks span.off { opacity: .35; text-decoration: line-through; }
-.wx-now { position: absolute; top: -27px; height: 14px; border-left: 2px solid var(--sun); }
+.wx-now { position: absolute; top: -26px; height: 14px; border-left: 2px solid var(--sun); }
 .wx-now::after { content: 'now'; position: absolute; top: -13px; left: -10px; font-size: 9px; font-weight: 700; color: var(--sun); font-style: normal; letter-spacing: .03em; }
 .wx-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
 .wx-bar i { flex: 1; }

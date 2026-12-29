@@ -90,7 +90,17 @@ export function init(ctx) {
       title: 'Wind', get options() { return [['sfc', 'Ground gusts'], ['ridge', U() === 'imperial' ? 'Ridge (~4,750 ft)' : 'Ridge (~1,450 m)']]; }, optLabel: 'Height', option: () => dock.s.level,
       steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h|+${h}` : 'Now']), play: [0, 5], speed: 1300,
     },
-    'snow-radar': { title: 'Radar: snow and rain', steps: () => (radar.data?.frames || []).map((f, i, a) => [f.id, i === 0 || i === a.length - 1 ? clock(f.time) : '']), radar: true },
+    'snow-radar': {
+      title: 'Radar: snow and rain', radar: true,
+      options: [['6', '6 h'], ['24', '24 h'], ['72', '72 h']], optLabel: 'Loop', option: () => radarHours(),
+      steps: () => {   // the newest frame's clock, and ticks back from it: every hour (6 h), 6 hours (24 h) or day (72 h)
+        const H = +radarHours(), every = { 6: 1, 24: 6, 72: 24 }[H], half = { 6: 1 / 12, 24: 1 / 4, 72: 1 / 2 }[H] / every;
+        return (radar.data?.frames || []).map((f, i, a) => {
+          const k = (new Date(a.at(-1).time) - new Date(f.time)) / 36e5 / every, n = Math.round(k);
+          return [f.id, i === a.length - 1 ? clock(f.time) : n >= 1 && Math.abs(k - n) < half ? (H === 72 ? `-${n}d` : `-${n * every}h`) : ''];
+        });
+      },
+    },
   };
   const clock = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const startAt = { 'snow-fall': 'obs_24h', 'snow-depth': 'depth_est', 'snow-wind': 'wind_sfc_00' };
@@ -151,7 +161,7 @@ export function init(ctx) {
       const last = i >= b;
       if (KINDS[key].radar && last && Date.now() - radar.at > 120e3) { radar.load().then(() => { radar.i = 0; draw(); }).catch(() => {}); }
       else if (document.visibilityState === 'visible') { i = last || i < a ? a : i + 1; while (i < b && !st[i][0]) i++; go(key, i); }
-      dock.timer = setTimeout(tick, KINDS[key].radar ? (index(key) >= b ? 1600 : 450) : (index(key) >= b ? KINDS[key].speed * 1.8 : KINDS[key].speed));
+      dock.timer = setTimeout(tick, KINDS[key].radar ? (index(key) >= b ? 1600 : 250) : (index(key) >= b ? KINDS[key].speed * 1.8 : KINDS[key].speed));
     };
     dock.timer = setTimeout(tick, index(key) >= b ? (KINDS[key].radar ? 1600 : KINDS[key].speed) : 200);   // starting on the last step: show it a moment first
   }
@@ -167,6 +177,7 @@ export function init(ctx) {
     if (b.dataset.step) { stop(); let i = index(key) + +b.dataset.step; const st = steps(key); while (st[i] && !st[i][0]) i += +b.dataset.step; go(key, i); return; }
     if (b.dataset.opt) {   // another forecast model or wind height: stay on the same time if it has it
       const label = steps(key)[index(key)]?.[1], was = index(key);
+      if (key === 'snow-radar') { stop(); dock.s.radarH = b.dataset.opt; keep(); radar.data = null; radar.started = false; draw(); return; }   // a longer loop: load it, start at the newest frame
       if (key === 'snow-fall') dock.s.model = b.dataset.opt; else dock.s.level = b.dataset.opt;
       const st = steps(key), same = key === 'snow-fall' ? (st[was]?.[0] ? st[was] : null) : st.find(([id, t]) => id && t === label);
       dock.s.at[key] = (same || st.filter(([id]) => id).at(-1))[0];
@@ -284,10 +295,11 @@ export function init(ctx) {
   }
 
   // ---------------------------------------------------------- radar frames
+  const radarHours = () => (['6', '24', '72'].includes(dock.s.radarH) ? dock.s.radarH : '6');
   const radar = {
     data: null, i: 0, at: 0, error: null, started: false,   // started: since it was turned on
     async load() {
-      this.data = await ctx.json('api/snow/radar');
+      this.data = await ctx.json(`api/snow/radar?hours=${radarHours()}`);
       this.at = Date.now();
       this.data.frames.forEach(f => { new Image().src = this.url(f); });   // so the loop doesn't blink
     },
@@ -312,7 +324,7 @@ export function init(ctx) {
   add('snow-depth', 'Snow depth', 'What is on the ground');
   add('snow-fall', 'Snowfall', 'Measured, and forecast up to 3 days');
   add('snow-wind', 'Wind', 'Gusts and ridge wind, now to 48 h');
-  add('snow-radar', 'Radar: snow and rain', 'The last 2 hours, looping');
+  add('snow-radar', 'Radar: snow and rain', 'The last 6, 24 or 72 hours, looping');
 
   // ---------------------------------------------------------- stations (drawn labels: raster base maps have no fonts)
   let stations = null;
