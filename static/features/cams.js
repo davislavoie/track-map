@@ -47,6 +47,7 @@ export function init(ctx) {
       const n = +(img.dataset.tries || 0) + 1;
       img.dataset.tries = n;
       if (n < 6) setTimeout(() => { if (on && img.isConnected && g.face) img.src = `${stillUrl(g.face)}&r=${n}`; }, 8000 * n);
+      else { g.face = g.cams.find(c => c.still && c !== g.face) || null; if (!g.face) b.classList.add('dead'); place(); }   // this cam is down: another of the place's, or a dot
     };
     b.addEventListener('click', e => { e.stopPropagation(); view(g); });
     return b;
@@ -108,8 +109,13 @@ export function init(ctx) {
     } else if (c.still) {
       const img = new Image();
       img.alt = c.label;
+      let tries = 0;
       img.onload = () => { if (mine === ticket) stage.replaceChildren(img); };
-      img.onerror = () => { if (mine === ticket) stage.innerHTML = '<p class="cam-none">No picture from this camera right now.</p>'; };
+      img.onerror = () => {   // a road still not read yet answers 503 for a few seconds: wait and ask again, as the map does
+        if (mine !== ticket) return;
+        if (++tries < 6) { stage.innerHTML = `<p class="cam-none">${c.kind === 'road' ? 'Getting the newest pictures from the DOTs…' : 'Loading…'}</p>`; setTimeout(() => { if (mine === ticket) img.src = `${stillUrl(c, 'large')}&r=${tries}`; }, 4000 * tries); }
+        else stage.innerHTML = '<p class="cam-none">No picture from this camera right now.</p>';
+      };
       stage.innerHTML = '<p class="cam-none">Loading…</p>';
       img.src = stillUrl(c, 'large');
     } else stage.innerHTML = `<p class="cam-none">This cam can't be shown here. ${c.page ? `<a href="${esc(c.page)}" target="_blank" rel="noopener">Open its page</a>` : ''}</p>`;

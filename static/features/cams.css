@@ -39,3 +39,9 @@
   .cam-view { padding: 8px 12px 10px; }
   .cam-stage { max-height: 26vh; }
 }
+
+/* a phone with a weather bar and the viewer up: the weather bar folds to its title row, so both fit */
+@media (max-width: 720px) {
+  #dock:has(.cam-view:not(:empty)) .wx-dock :is(.wx-opts, .wx-time, .wx-chips, .wx-scale, .wx-more) { display: none; }
+  #dock:has(.wx-dock) .cam-view .cam-by { display: none; }
+}
