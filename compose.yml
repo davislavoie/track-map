@@ -26,7 +26,7 @@ services:
       - ./secrets:/secrets:ro
       # terrain and other big public data, made by pipeline/. create_host_path: if the drive it is on is missing, stop instead of starting empty
       - {type: bind, source: "${MAP_DATA:-${HOME}/.cache/track-map-data}", target: /data/geo, bind: {create_host_path: false}}
-      - ${HOME}/track-map-userdata:/data/userdata    # saved routes, segments and goals: back this up
+      - ../userdata:/data/userdata    # saved routes, segments and goals: back this up
       - track-cache:/data/cache          # per-activity cache, so restarts are instant
     ports:
       - "${MAP_BIND:-127.0.0.1}:8090:8090"   # set MAP_BIND in .env to the Tailscale address: the map has no login and shows where you live. Needs net.ipv4.ip_nonlocal_bind=1 so it can start before Tailscale is up at boot
@@ -35,7 +35,7 @@ services:
       - routing
 
   # The same image as the base map alone, for everybody (app/mode.py). It gets nothing of yours: no InfluxDB, no photos, no saved routes,
-  # its own cache, and the map data read-only. Still only on MAP_BIND: do not open it to the internet before ~/Documents/track-map/PUBLIC-MAP-PLAN.md phase 2.
+  # its own cache, and the map data read-only. Still only on MAP_BIND: do not open it to the internet before ~/Documents/track-map-project/track-map/PUBLIC-MAP-PLAN.md phase 2.
   public:
     build: .
     image: track-map-track-map
