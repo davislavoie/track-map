@@ -395,7 +395,7 @@ ASPECTS = {"N": 0, "E": 90, "S": 180, "W": 270}
 def typical_sun(n=400000, seed=1):
     """Median clear-sky beam (kWh/m2/day, Dec-Feb and spring) on 20-35 degree slopes facing N, E, S, W, from the solar layers."""
     rng = np.random.default_rng(seed)
-    lat, lon = rng.uniform(43.7, 45.0, n), rng.uniform(-73.3, -71.1, n)
+    lat, lon = rng.uniform(L.REGION[1] + .02, L.REGION[3] - .02, n), rng.uniform(L.REGION[0] + .2, L.REGION[2] - .1, n)   # the whole area (it once stopped at 43.7)
     v = T.sample(["slope", "aspect", "solar_winter", "solar_spring"], lat, lon)
     out = {}
     for k, a in ASPECTS.items():

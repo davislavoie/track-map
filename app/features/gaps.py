@@ -96,6 +96,15 @@ def render(z, x, y) -> bytes:
     return buf.getvalue()
 
 
+WAIT = 30   # s a request waits for a tile being drawn (the browser asks again when the map moves)
+
+
+def render_kept(z, x, y, p):
+    data = render(z, x, y)
+    winter.keep(p, data)
+    return data
+
+
 @router.get("/{z}/{x}/{y}.png")
 def tile(z: int, x: int, y: int):
     if not 14 <= z <= winter.MAX_ZOOM or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
@@ -107,16 +116,17 @@ def tile(z: int, x: int, y: int):
     if not p.exists():
         key = (z, x, y)
         try:
-            with _lock:                 # one render per tile, however many people ask
-                job = _busy.get(key)
+            with _lock:                 # one render per tile, however many people ask; it keeps the tile itself, so a request
+                job = _busy.get(key)    # that stops waiting doesn't throw the work away
                 if job is None:
-                    job = _busy[key] = _pool.submit(render, z, x, y)
+                    job = _busy[key] = _pool.submit(render_kept, z, x, y, p)
                     job.add_done_callback(lambda _: _busy.pop(key, None))
-            data = job.result(90)
+            data = job.result(WAIT)
+        except TimeoutError:
+            return Response(status_code=503, headers={"Retry-After": "10", "Cache-Control": "no-store"}, content=b"still drawing this tile")
         except Exception as e:
             log.warning("tree gaps %s/%s/%s: %s", z, x, y, e)
             raise HTTPException(502, "Vermont's lidar files did not answer")
-        winter.keep(p, data)
     else:
         data = p.read_bytes()
     return Response(data, media_type="image/webp", headers={"Cache-Control": "max-age=604800"})
