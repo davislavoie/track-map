@@ -1,4 +1,5 @@
 """Place search on a small made-up land store: matching, ranking, merging, coordinates, rebuilds. No real data needed."""
+import json
 import math
 import sqlite3
 
@@ -71,6 +72,7 @@ def places(tmp_path, monkeypatch):
     db = tmp_path / "land.sqlite"
     make_db(db)
     monkeypatch.setattr(P, "DB", db)
+    monkeypatch.setattr(P, "SPOTS", tmp_path / "spots.json.gz")     # none unless a test writes it
     monkeypatch.setitem(P._state, "stamp", None)
     monkeypatch.setitem(P._state, "index", None)
     return db
@@ -228,3 +230,13 @@ def test_real_data_timing():
     res = P.search("camels hump")
     assert (time.perf_counter() - t) < 0.05
     assert res and res[0]["name"] in ("Camels Hump", "Camel's Hump") and res[0]["kind"] == "peak"
+
+
+def test_finder_lines_are_found_and_open_their_best(places, tmp_path):
+    import gzip
+    line = lambda sid, score, lon: {"id": sid, "name": "Dewey Mountain, east side, above Ranch Brook", "score": score, "access": {"1": 1}, "top": 900.,
+                                    "line": [[lon, 44.5], [lon + .002, 44.501]]}
+    (tmp_path / "spots.json.gz").write_bytes(gzip.compress(json.dumps({"spots": [line("worse", 40, -72.80), line("best", 70, -72.801)]}).encode()))
+    P._state["stamp"] = None
+    got = [r for r in P.search("above ranch brook") if r["kind"] == "line"]
+    assert len(got) == 1 and got[0]["line"] == "best" and got[0]["bbox"]      # neighbours with one name: one result, the best line

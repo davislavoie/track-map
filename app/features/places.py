@@ -3,12 +3,14 @@
   GET /api/places?q=...&lat=&lon=   {"places": [{"name", "kind", "label", "lat", "lon", "ele_m"?, "bbox"?}]}, at most 8
 
 Names come from the land store (GEO_DIR/land/land.sqlite, table feat: peaks, named trails, ski runs, parking, huts, lakes,
-trailheads, resorts) and from resorts.json. Segments of one name that are near each other are one place with a bbox.
+trailheads, resorts), from resorts.json, and from the finder's ski lines (GEO_DIR/spots/spots.json.gz: "above Ranch Brook" finds
+them; a result carries "line", the id the page opens like a share link). Segments of one name that are near each other are one place with a bbox.
 The index is built on first use and rebuilt when the sqlite file changes. A missing file gives no places, not an error.
 """
 from __future__ import annotations
 
 import bisect
+import gzip
 import heapq
 import json
 import logging
@@ -29,6 +31,7 @@ log = logging.getLogger("track-map")
 router = APIRouter()
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
 DB = GEO / "land" / "land.sqlite"
+SPOTS = GEO / "spots" / "spots.json.gz"
 RESORTS = json.loads(Path(__file__).with_name("resorts.json").read_text())["resorts"]
 R = 6378137.0
 MERGE_M = 2000            # same name and kind this close: one place
@@ -44,8 +47,8 @@ SKI = {"glade": "Glade", "skitour": "Backcountry ski line", "backcountry": "Back
 HUT = {"shelter": "Shelter", "alpine_hut": "Hut", "wilderness_hut": "Hut"}
 WATER = {"lake", "pond", "reservoir", "water", "pool", "quarry_lake", "lagoon", "cove", "basin"}
 # how much a kind matters when names tie (lower first)
-IMPORTANCE = {"peak": 0, "resort": 1, "saddle": 2, "trail": 3, "ski": 4, "parking": 5, "trailhead": 5, "hut": 6, "water": 7}
-LINE = {"trail", "ski"}   # these get a bbox
+IMPORTANCE = {"peak": 0, "resort": 1, "saddle": 2, "trail": 3, "ski": 4, "parking": 5, "trailhead": 5, "hut": 6, "water": 7, "line": 8}
+LINE = {"trail", "ski", "line"}   # these get a bbox
 LAYERS = ("peak", "trail", "route", "piste", "parking", "hut", "water", "resort", "trailhead")
 
 
@@ -158,6 +161,7 @@ def _build(path: Path) -> _Index:
         items.append(_item(fid, name, k, label, [lo0, la0, lo1, la1], ele))
     for r in RESORTS:
         items.append(_item(-1 - len(items), r["name"], "resort", f"Ski resort, {r['state']}", [r["lon"], r["lat"], r["lon"], r["lat"]], None))
+    items += _lines()
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for it in items:
         groups[(it["nname"], it["kind"])].append(it)
@@ -170,6 +174,23 @@ def _build(path: Path) -> _Index:
             entries.append(e)
     log.info("places: %d from %d rows", len(entries), len(rows))
     return _Index(entries)
+
+
+def _lines() -> list[dict]:
+    """The finder's ski lines, best first (so a group of neighbours with one name opens its best line)."""
+    try:
+        spots = json.loads(gzip.decompress(SPOTS.read_bytes()))["spots"]
+    except (OSError, ValueError, KeyError):
+        return []
+    out = []
+    for rank, sp in enumerate(sorted(spots, key=lambda x: -x.get("score", 0))):
+        if not sp.get("name") or not sp.get("access"):
+            continue
+        xs, ys = [p[0] for p in sp["line"]], [p[1] for p in sp["line"]]
+        it = _item(-10_000_000 + rank, sp["name"], "line", "Ski line the finder picked", [min(xs), min(ys), max(xs), max(ys)], round(sp["top"]))
+        it["line"] = sp["id"]
+        out.append(it)
+    return out
 
 
 def _item(fid, name, kind, label, b, ele) -> dict:
@@ -188,7 +209,11 @@ def _index() -> _Index | None:
         st = DB.stat()
     except OSError:
         return None
-    stamp = (st.st_mtime_ns, st.st_size)
+    try:
+        sp = SPOTS.stat().st_mtime_ns
+    except OSError:
+        sp = None
+    stamp = (st.st_mtime_ns, st.st_size, sp)
     if _state["stamp"] == stamp:
         return _state["index"]
     with _lock:
@@ -289,6 +314,8 @@ def search(q: str, lat: float | None = None, lon: float | None = None, limit: in
             r["ele_m"] = e["ele"]
         if "b" in e:
             r["bbox"] = [round(v, 6) for v in e["b"]]
+        if e.get("line"):
+            r["line"] = e["line"]
         out.append(r)
     return out
 

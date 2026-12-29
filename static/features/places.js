@@ -8,7 +8,7 @@ const ICON = {
   water: '<path d="M10 3.2c-2.6 3.4-5.2 6.4-5.2 9a5.2 5.2 0 0 0 10.4 0c0-2.6-2.6-5.6-5.2-9z" />',
   pin: '<path d="M10 17.5c-.5-.6-5.5-6.1-5.5-9.3a5.5 5.5 0 0 1 11 0c0 3.2-5 8.7-5.5 9.3z" /><circle cx="10" cy="8.2" r="1.9" class="fill" />',
 };
-const ICON_OF = { peak: 'peak', saddle: 'peak', trail: 'trail', ski: 'ski', resort: 'ski', parking: 'parking', trailhead: 'pin', hut: 'hut', water: 'water' };
+const ICON_OF = { peak: 'peak', saddle: 'peak', trail: 'trail', ski: 'ski', line: 'ski', resort: 'ski', parking: 'parking', trailhead: 'pin', hut: 'hut', water: 'water' };
 const svg = kind => `<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">${ICON[ICON_OF[kind]] || ICON.pin}</svg>`;
 
 const DEBOUNCE = 180;
@@ -124,6 +124,11 @@ export function init(ctx) {
     if (!p) return;
     hide();
     input.blur();
+    if (p.line) {   // a finder's line: the Ski tab opens it, as from a share link
+      const h = `#/line/${encodeURIComponent(p.line)}`;
+      if (location.hash === h) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h;
+      return;
+    }
     if (PHONE.matches) ctx.setSheet('peek');
     // on phones the sheet is still moving to peek: let it settle before the map looks at the panel
     setTimeout(() => {
