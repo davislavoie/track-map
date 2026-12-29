@@ -332,13 +332,13 @@ export function init(ctx) {
     if (!ready() || !ctx.isLayerOn('snow-stations')) return;
     const data = { type: 'FeatureCollection', features: stations.map((s, i) => [s, i]).filter(([s]) => s.depth_cm != null).map(([s, i]) => ({
       type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
-      properties: { i, depth: s.depth_cm, icon: label(s.depth_cm ? T.snow(s.depth_cm, U(), false) : s.trace ? 'T' : '0', !s.depth_cm) } })) };
+      properties: { i, depth: s.depth_cm, icon: label(s.depth_cm ? `${T.snow(s.depth_cm, 'imperial', false)}"` : s.trace ? 'T' : '0"', !s.depth_cm) } })) };   // stations: always inches (Davis)
     if (map.getSource('snow-stations')) return map.getSource('snow-stations').setData(data);
     map.addSource('snow-stations', { type: 'geojson', data });
     map.addLayer({ id: 'snow-stations', type: 'symbol', source: 'snow-stations', layout: { 'icon-image': ['get', 'icon'], 'symbol-sort-key': ['-', 0, ['get', 'depth']], 'icon-padding': 1 } });
   }
   ctx.addLayerToggle({ id: 'snow-stations', group: 'Snow and weather', label: 'Measured snow depth', desc: 'Stations and volunteers; tap one', show: drawStations, hide: drawStations,
-    legend: () => `Latest reading, ${T.imp(U()) ? 'inches' : 'cm'}. T = trace.<br><small>NWS co-op, airports, CoCoRaHS via ACIS</small>` });
+    legend: () => `Latest reading, in inches. T = trace.<br><small>NWS co-op, airports, CoCoRaHS via ACIS</small>` });
 
   ctx.onStyle(() => { draw(); drawStations(); });
   setInterval(() => { if (document.visibilityState !== 'visible') return; stations = null; loadInfo(true).then(() => { if (active() !== 'snow-radar') draw(); drawStations(); }, () => {}); }, 20 * 6e4);
@@ -351,8 +351,8 @@ export function init(ctx) {
     if (!f) return false;
     const s = stations[f.properties.i];
     new ctx.maplibregl.Popup({ closeButton: false }).setLngLat(f.geometry.coordinates).setHTML(
-      `<b>${esc(title(s.name))}</b>, ${T.height(s.elev, U())}<br>${s.trace && !s.depth_cm ? 'Trace' : T.snow(s.depth_cm, U())} on the ground, ${T.day(s.depth_date)}
-       <br>${s.snow_cm == null ? 'Snowfall not reported' : `${T.snow(s.snow_cm, U())} fell in the last 10 days${s.missing_days ? ` (${s.missing_days} days not reported)` : ''}`}`).addTo(map);
+      `<b>${esc(title(s.name))}</b>, ${T.height(s.elev, U())}<br>${s.trace && !s.depth_cm ? 'Trace' : T.snow(s.depth_cm, 'imperial')} on the ground, ${T.day(s.depth_date)}
+       <br>${s.snow_cm == null ? 'Snowfall not reported' : `${T.snow(s.snow_cm, 'imperial')} fell in the last 10 days${s.missing_days ? ` (${s.missing_days} days not reported)` : ''}`}`).addTo(map);
     return true;
   });
   const title = s => s.toLowerCase().replace(/(^|[\s.-])\w/g, c => c.toUpperCase()).replace(/\b([NSEW]{1,3})\b/gi, c => (/^[nsew]+$/i.test(c) && c.length < 4 && !/^(see|new)$/i.test(c) ? c.toUpperCase() : c));
