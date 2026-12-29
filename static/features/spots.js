@@ -153,7 +153,7 @@ export async function init(ctx) {
   function render() {
     const F = state.units === 'imperial', ft = (m, f) => (F ? f : `${m} m`);
     host.innerHTML = `<div class="spots"><h2>Find a new spot</h2>
-      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont from Killington north and the White Mountains, where tree spacing is a rougher estimate. Only lines at least 90% on public or open-access land. <button type="button" class="link" data-act="about">Safety and sources</button>'}</p>
+      <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont and the White Mountains, where tree spacing is a rougher estimate. Only lines at least 90% on public or open-access land. <button type="button" class="link" data-act="about">Safety and sources</button>'}</p>
       <div class="spots-modes">${modes.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
       <div class="spots-filters">
         ${sel('steep', 'Steepness', [['any', 'Any steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}

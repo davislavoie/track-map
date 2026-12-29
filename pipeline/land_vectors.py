@@ -94,8 +94,12 @@ def download(name):
 
 
 if __name__ == "__main__":
+    bad = []
     for n in sys.argv[1:] or SOURCES:
         try:
             download(n)
         except Exception as e:
+            bad.append(n)
             print(n, "FAILED", e, flush=True)
+    if bad:
+        sys.exit(f"{len(bad)} layers failed, run again: {', '.join(bad)}")

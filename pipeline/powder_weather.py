@@ -37,7 +37,7 @@ log = logging.getLogger("powder")
 OUT = GEO / "powder"
 WX = OUT / "wx"
 ZARR = "https://hrrrzarr.s3.amazonaws.com/sfc/{0:%Y%m%d}/{0:%Y%m%d_%H}z_{1}.zarr/{2}/{3}/{2}/{3}/{4}"
-J0, J1, I0, I1 = 801, 874, 1524, 1606     # HRRR rows and columns that cover REGION; all inside chunk 5.10 (rows 750-899, columns 1500-1649)
+J0, J1, I0, I1 = 768, 874, 1524, 1616     # HRRR rows and columns that cover REGION; all inside chunk 5.10 (rows 750-899, columns 1500-1649)
 X0, Y0, DX = -2697520.1425, -1587306.1526, 3000.0
 ANL = {"t2m": ("2m_above_ground", "TMP"), "t925": ("925mb", "TMP"), "t850": ("850mb", "TMP"), "z850": ("850mb", "HGT"),
        "u10": ("10m_above_ground", "UGRD"), "v10": ("10m_above_ground", "VGRD"), "u80": ("80m_above_ground", "UGRD"), "v80": ("80m_above_ground", "VGRD"),

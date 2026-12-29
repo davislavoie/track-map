@@ -2,12 +2,14 @@
 import json
 import math
 import os
+import sys
 from pathlib import Path
 
 from pyproj import Transformer
 
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
-REGION = (-73.5, 43.6, -71.0, 45.02)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.area import REGION  # noqa: E402
 RES = 10
 
 

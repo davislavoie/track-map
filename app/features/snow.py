@@ -439,6 +439,7 @@ MOUNTAINS = [  # summit from public terrain data; "mid" is a typical height for 
     ("Mount Mansfield", 44.5439, -72.8142, 1339, 750), ("Sterling / Smugglers", 44.5615, -72.7586, 1110, 700),
     ("Bolton Mountain", 44.4493, -72.8395, 1123, 650), ("Camels Hump", 44.3196, -72.8865, 1244, 700), ("Jay Peak", 44.9242, -72.5256, 1176, 700),
     ("Burke / Willoughby", 44.5707, -71.8929, 995, 600), ("Killington / Pico", 43.6046, -72.8200, 1289, 800),
+    ("Okemo", 43.4041, -72.7516, 1019, 650), ("Stratton", 43.0860, -72.9250, 1201, 800), ("Mount Snow", 42.9600, -72.9206, 1097, 750),
     ("Mount Washington", 44.2706, -71.3031, 1917, 1150)]
 _ski: dict = {"body": None}
 _ski_lock = threading.Lock()

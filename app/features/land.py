@@ -29,6 +29,7 @@ from rasterio.enums import Resampling
 from rasterio.features import rasterize
 from rasterio.windows import Window, from_bounds
 
+from ..area import REGION
 from .. import pictures
 
 router = APIRouter(prefix="/land")
@@ -284,7 +285,7 @@ def api_point(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=
 # ------------------------------------------------------------ one trail
 PATHS = ("path", "footway", "bridleway", "steps")
 RUNS = ("downhill", "glade", "nordic", "skitour", "backcountry")
-EDGE = (-73.549, 43.551, -70.951, 45.069)   # the trail data is cut off here (pipeline/land_common.py REGION, 0.05 degrees wider)
+EDGE = (REGION[0] - .049, REGION[1] - .049, REGION[2] + .049, REGION[3] + .049)   # the trail data is cut off here (pipeline/land_osm.py PAD: 0.05 degrees wider than REGION)
 JOIN = 30   # m: pieces of one trail that end this close together belong together (road crossings, sloppy mapping)
 
 

@@ -35,6 +35,7 @@ from rasterio.windows import from_bounds
 
 from scipy.ndimage import binary_closing, binary_erosion, gaussian_filter
 
+from ..area import REGION
 from ..fetch import HEADERS
 
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
@@ -53,7 +54,6 @@ RAW, STYLE = "3", "4"          # folders: toned photos, and the same made even. 
 VT = "/vsicurl/https://vtopendata-prd.s3.us-east-2.amazonaws.com/Imagery/STATEWIDE_2011-2015_50cm_LeafOFF_4Band.tif"
 NH = "https://nhgeodata.unh.edu/image/rest/services/ImageServices/NH_2015_1ft_RGB/ImageServer/exportImage"
 VT_BOX, NH_BOX = (-73.45, 42.72, -71.46, 45.02), (-72.56, 42.69, -70.70, 45.31)
-REGION = (-73.5, 43.6, -71.0, 45.02)
 PHOTO_ZOOM, MAX_ZOOM, SIZE = 13, 18, 512
 FROM_PHOTOS = 11               # zoom 11 and 12 are put together from photo tiles too, when those are ready: sharper than the satellite
 HALF = math.pi * 6378137

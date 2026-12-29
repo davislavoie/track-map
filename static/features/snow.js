@@ -1,6 +1,7 @@
 // Snow: map layers (depth, snowfall, wind, radar, stations), the Ski tab, and a snow report for any spot.
 // Other features can open a report with ctx.snowReport(lat, lon, elevMeters, name).
 import * as T from './_snow_text.js';
+import { inArea } from '../area.js';
 
 const DEPTH = ['depth_est', 'snodas_depth', 'snodas_swe'];
 const FALL = ['obs_24h', 'obs_48h', 'obs_72h', 'obs_season', 'fc_24h', 'fc_48h', 'fc_72h', 'hrrr_24h', 'hrrr_48h'];
@@ -362,9 +363,9 @@ export function init(ctx) {
   async function report(lat, lon, elev, name) {
     const mine = ++request, box = tabEl.querySelector('#snow-report');
     ctx.showTab('ski');
-    if (lat < 43.6 || lat > 45.02 || lon < -73.5 || lon > -71) {
+    if (!inArea(lon, lat)) {
       shown = null;
-      box.innerHTML = '<div class="snow-report"><p>That spot is outside the area with snow data (northern Vermont and New Hampshire).</p></div>';
+      box.innerHTML = '<div class="snow-report"><p>That spot is outside the area with snow data (Vermont and most of New Hampshire).</p></div>';
       return;
     }
     if (ctx.PHONE.matches) ctx.setSheet('half');

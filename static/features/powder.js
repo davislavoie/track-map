@@ -1,4 +1,5 @@
 // Powder stashes: where wind-blown snow piles up and stays soft (app/features/powder.py), with last winter in a few numbers.
+import { AREA } from '../area.js';
 export async function init(ctx) {
   const { map, esc } = ctx, ID = 'powder';
   let info, season = null, on = false;
@@ -7,7 +8,7 @@ export async function init(ctx) {
   ctx.json('api/powder/season').then(d => { season = d; ctx.refreshLegend(); }).catch(() => {});
   const draw = () => {
     if (!on || map.getSource(ID)) return;
-    map.addSource(ID, { type: 'raster', tiles: [new URL('api/powder/', document.baseURI).href + `{z}/{x}/{y}.png?v=${info.version}`], tileSize: 256, minzoom: 8, maxzoom: 16, bounds: [-73.5, 43.6, -71, 45.02] });
+    map.addSource(ID, { type: 'raster', tiles: [new URL('api/powder/', document.baseURI).href + `{z}/{x}/{y}.png?v=${info.version}`], tileSize: 256, minzoom: 8, maxzoom: 16, bounds: AREA });
     map.addLayer({ id: ID, type: 'raster', source: ID, paint: { 'raster-opacity': .85, 'raster-fade-duration': 150 } }, ctx.belowTracks());
   };
   ctx.onStyle(draw);
