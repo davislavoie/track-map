@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the map data for the area in app/area.py into a new folder, reusing what still holds from an older one (build_seed.py).
-#   PY=~/track-map-build/venv/bin/python pipeline/build_area.sh OLD_DATA NEW_DATA
+#   PY=~/Documents/track-map-project/build/venv/bin/python pipeline/build_area.sh OLD_DATA NEW_DATA
 # Stop and start it whenever you like: finished steps leave a mark in NEW/build/, and the slow steps resume inside. OLD is only read.
 set -u
 OLD=$(readlink -f "$1"); NEW=$(readlink -m "$2"); PY=${PY:-python3}

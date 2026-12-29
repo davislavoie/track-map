@@ -1,4 +1,4 @@
-# Paste into compose.yml. First run: python pipeline/routes_segments.py  and  mkdir -p ~/track-map-userdata
+# Paste into compose.yml. First run: python pipeline/routes_segments.py  and  mkdir -p ~/Documents/track-map-project/userdata
 # (as your own user: if Docker makes that folder it belongs to root and the app can't write to it).
 services:
   track-map:                           # add these to the existing service
@@ -6,7 +6,7 @@ services:
       BROUTER_URL: http://brouter:17777
       DATA_DIR: /data/userdata         # saved routes
     volumes:
-      - ${HOME}/track-map-userdata:/data/userdata   # YOUR data, can't be rebuilt: back it up
+      - ../userdata:/data/userdata   # YOUR data, can't be rebuilt: back it up
     networks:
       - sunset
       - routing
