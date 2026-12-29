@@ -148,7 +148,7 @@ export function init(ctx) {
     const s = r.sensors.map(x => `<tr><td>${esc(x.name)}<br><small>${T.imp(u) ? `${Math.round(x.km / 1.609)} mi` : `${Math.round(x.km)} km`} away, ${T.ago(x.time)}</small></td><td>${T.temp(x.road_c, u)}</td><td>${T.temp(x.air_c, u)}</td><td>${esc(x.surface || '–')}</td></tr>`);
     return `${r.closures.map(c => `<p class="rs-warn"><b>${esc(c.road || 'Road')}</b> ${esc(c.text)}</p>`).join('')}
       ${s.length ? `<table><tr><th>Road sensor</th><th>Road</th><th>Air</th><th>Surface</th></tr>${s.join('')}</table>` : ''}
-      ${!r.closures.length && !s.length ? '<p class="note">No road sensors or closures listed within 25 km.</p>' : ''}
+      ${!r.closures.length && !s.length ? '<p class="note">No road sensors or closures listed within 15 miles.</p>' : ''}
       ${r.errors.length ? `<p class="note rs-old">Not everything could be read, so closures may be missing (${r.errors.map(esc).join('; ')}).</p>` : ''}
       <p class="note">${esc(r.credit)}. <a href="https://newengland511.org/" target="_blank" rel="noopener">Full road map</a></p>`;
   }

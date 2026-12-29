@@ -17,7 +17,7 @@ export async function init(ctx) {
     show() { on = true; if (!ctx.showSource(ID, true)) draw(); },
     hide() { on = false; ctx.showSource(ID, false); },
     legend: [['rgb(232,120,40)', 'Maple'], ['rgb(245,215,80)', 'Birch'], ['rgb(170,120,210)', 'Beech'], ['rgb(30,110,60)', 'Conifers (spruce, fir, hemlock, pine)'], ['rgb(150,170,120)', 'Mixed']]
-      .map(([c, t]) => sw(c, t)).join('') + '<small style="color:var(--text-2)">The main group by trunk area, at 30 m. Matched from Forest Service plots, so right on average, not tree by tree. Press and hold the map for the species there. Filter ski lines by tree type in the Ski tab.</small>',
+      .map(([c, t]) => sw(c, t)).join('') + '<small style="color:var(--text-2)">The main group by trunk area, on a 100 ft grid. Matched from Forest Service plots, so right on average, not tree by tree. Press and hold the map for the species there. Filter ski lines by tree type in the Ski tab.</small>',
   });
 
   // tap: that cell's species mix (bars are share of trunk area)

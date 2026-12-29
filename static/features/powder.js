@@ -18,7 +18,7 @@ export async function init(ctx) {
     const s = season?.summary;
     const top = s && Object.entries(s.drift_from_pct).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} ${Math.round(v)}%`).join(', ');
     const snow = s?.season_snow_cm?.['Mansfield-Bolton'];
-    const last = s ? `<p style="margin-top:6px">Last winter: ${s.storms} storms; ${snow ? `${cm(snow['1000'])} of snowfall at 1,000 m on Mansfield–Bolton; ` : ''}snow moved by wind mostly from ${esc(top)}.</p>` : '';
+    const last = s ? `<p style="margin-top:6px">Last winter: ${s.storms} storms; ${snow ? `${cm(snow['1000'])} of snowfall at 3,300 ft on Mansfield–Bolton; ` : ''}snow moved by wind mostly from ${esc(top)}.</p>` : '';
     return `${ramp}${last}<small style="color:var(--text-2)">Lee slopes just below a ridge, skiable pitch, open trees, little sun, from the terrain and last winter's winds. Where powder collects, slabs form too.</small>`;
   }
   ctx.addLayerToggle({

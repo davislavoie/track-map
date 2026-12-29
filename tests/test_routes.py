@@ -110,7 +110,7 @@ def test_plan_numbers_from_the_router(client):
 def test_legs_that_cannot_be_routed_are_flagged_not_hidden(client):
     far = [{"lat": 44.0, "lon": -73.5}, {"lat": 44.01, "lon": -73.5}]        # the fake's trail is 800 m away here
     gone = [{"lat": 44.0, "lon": -70.5}, {"lat": 44.01, "lon": -70.5}]
-    for pts, why in ((far, "within 200 m"), (gone, "outside the area")):
+    for pts, why in ((far, "within 656 ft"), (gone, "outside the area")):
         leg = client.post("/api/routes/plan", json={"profile": "hike", "points": pts}).json()["legs"][0]
         assert leg["straight"] and why in leg["problem"]
 

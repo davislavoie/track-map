@@ -532,7 +532,7 @@ def create(request: Request, new: NewSegment):
         line = book.line(row)
         book.lines.pop(-1, None)
         if not MIN_LENGTH <= line.length <= MAX_LENGTH:
-            raise HTTPException(422, "Pick a stretch between 200 m and 100 km")
+            raise HTTPException(422, "Pick a stretch between 650 ft and 60 miles")
         if not match(line, tr):
             raise HTTPException(422, "The recording has too many gaps here to time it; try another stretch")
         with closing(connect("segments.sqlite", SCHEMA)) as db, db:

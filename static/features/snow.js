@@ -87,7 +87,7 @@ export function init(ctx) {
     },
     'snow-depth': { title: 'Snow on the ground', steps: () => [['depth_est', 'Best estimate'], ['snodas_depth', 'Model only'], ['snodas_swe', 'Water in it']], chips: true },
     'snow-wind': {
-      title: 'Wind', options: [['sfc', 'Ground gusts'], ['ridge', 'Ridge (~1,450 m)']], optLabel: 'Height', option: () => dock.s.level,
+      title: 'Wind', options: [['sfc', 'Ground gusts'], ['ridge', 'Ridge (~4,750 ft)']], optLabel: 'Height', option: () => dock.s.level,
       steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h|+${h}` : 'Now']), play: [0, 5], speed: 1300,
     },
     'snow-radar': { title: 'Radar: snow and rain', steps: () => (radar.data?.frames || []).map((f, i, a) => [f.id, i === 0 || i === a.length - 1 ? clock(f.time) : '']), radar: true },
