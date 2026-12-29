@@ -548,6 +548,12 @@
     "tickets": "https://killington.com/lift-tickets",
     "road": "https://killington.com/transportation-parking-and-shuttles"
    },
+   "cams": [
+    {
+     "label": "Base lodge, 360° panorama (Roundshot)",
+     "src": "https://killington.roundshot.com/baselodge/"
+    }
+   ],
    "uphill": {
     "allowed": "yes",
     "summary": "Uphill pass (armband) and a signed risk form needed, also for pass holders. Open routes are in the mountain report.",
