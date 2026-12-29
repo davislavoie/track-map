@@ -19,7 +19,7 @@
 .cam-pin.on.thumb::after { border-top-color: var(--c-ride, #2f6bff); }
 
 /* the viewer: a bar along the bottom of the map (the dock) */
-.cam-view { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.cam-view { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
 .cam-head { display: flex; align-items: center; gap: 6px; }
 .cam-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cam-head b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -28,7 +28,7 @@
 .cam-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .cam-tabs button { flex: none; min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 12px; }
 .cam-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.cam-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 42vh; border-radius: 10px; overflow: hidden; background: #111 center / cover no-repeat; display: grid; place-items: center; }
+.cam-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 34vh; border-radius: 10px; overflow: hidden; background: #111 center / cover no-repeat; display: grid; place-items: center; }
 .cam-stage iframe, .cam-stage img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: #111; }
 .cam-stage iframe { background: transparent; }
 .cam-none { color: #c9ced4; font-size: 13px; padding: 12px; text-align: center; }
@@ -37,5 +37,5 @@
 @media (max-width: 720px) {
   .cam-frame { width: 104px; }
   .cam-view { padding: 8px 12px 10px; }
-  .cam-stage { max-height: 30vh; }
+  .cam-stage { max-height: 26vh; }
 }

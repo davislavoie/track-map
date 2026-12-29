@@ -153,12 +153,14 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   // Several bars can be up at once (weather layer, Sun & Moon, route stats, fly-through): each has a key, the newest is at the bottom.
   const docks = new Map();
   function setDock(el, key = 'main') {
+    if (el && docks.get(key) === el) return;   // the same bar again (it re-renders itself): keep its place
     docks.delete(key);
     if (el) docks.set(key, el);
     const all = [...docks.values()];
     $('dock').replaceChildren(...all.flatMap((d, i) => (i ? [Object.assign(document.createElement('hr'), { className: 'dock-gap' }), d] : [d])));
     $('dock').hidden = !all.length;
     root.style.setProperty('--dock', all.length ? `${$('dock').offsetHeight + 10}px` : '0px');
+    if (el) $('dock').scrollTop = $('dock').scrollHeight;   // the bar just opened is the one to see
   }
   dockSize.observe($('dock'));
 

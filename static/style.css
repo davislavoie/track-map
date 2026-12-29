@@ -281,6 +281,7 @@ body.panel-hidden #mini-search { display: inline-flex; }
 
 #dock { position: fixed; z-index: 2; left: calc(var(--left) + 14px); right: 14px; bottom: 14px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); transition: left .25s var(--ease); }
 .dock-gap { margin: 0; border: 0; border-top: 1px solid var(--line, rgba(127,127,127,.25)); }
+#dock { max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain; }   /* several bars: they scroll, the top controls stay clear */
 .maplibregl-ctrl-bottom-right { bottom: var(--dock); }
 .maplibregl-ctrl-bottom-left { left: calc(var(--left) + 4px); bottom: var(--dock); transition: left .25s var(--ease); }
 .maplibregl-ctrl-top-right { display: none; }
@@ -387,7 +388,7 @@ button:active { transform: scale(.98); }
   .settings { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 78dvh; border-radius: 20px 20px 0 0; z-index: 7; padding-bottom: env(safe-area-inset-bottom); }
   .tiles { grid-template-columns: repeat(5, 1fr); gap: 12px 4px; }
   .tile img { width: 56px; height: 56px; }
-  #dock { left: 10px; right: 10px; bottom: calc(var(--sheet-h, 34vh) + 10px); }
+  #dock { left: 10px; right: 10px; bottom: calc(var(--sheet-h, 34vh) + 10px); max-height: calc(100dvh - var(--sheet-h, 34vh) - 84px - env(safe-area-inset-top)); }
   #map { position: absolute; }   /* a fixed #map is a stacking context that keeps map cards under the sheet */
   .legend-chip { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; color: var(--text); }
   .legend { background: none; box-shadow: none; padding: 0; }
