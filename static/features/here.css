@@ -11,7 +11,9 @@
   line-height: 1.35;
 }
 .here-pop { --here-max: 420px; }
-.here-pop .maplibregl-popup-content { max-height: var(--here-max); overflow-y: auto; overscroll-behavior: contain; }
+.here-pop .maplibregl-popup-content { max-height: var(--here-max); display: flex; flex-direction: column; }
+/* the card scrolls inside the popup, so the x (MapLibre puts it in the popup itself) stays in view on a short phone screen */
+.here-pop .here { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .here-pop .maplibregl-popup-tip { border-top-color: var(--surface); border-bottom-color: var(--surface); }
 .here-pop .maplibregl-popup-close-button {
   width: 36px; height: 36px; font-size: 20px; line-height: 34px;

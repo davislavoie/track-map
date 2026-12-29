@@ -10,7 +10,8 @@ const LINES = ['n-trail', 'land-trails', 'land-ski', 'winter-ski', 'w-river', 'w
 const WATER = ['w-river', 'w-stream'];
 const ORANGE = '#f2600c', BLUE = '#1a73e8';
 const KIND = { path: 'Trail', footway: 'Footpath', bridleway: 'Bridle path', steps: 'Steps', track: 'Woods road', downhill: 'Ski run', glade: 'Glade', nordic: 'Nordic trail', skitour: 'Backcountry ski line', backcountry: 'Backcountry ski line' };
-const BUSY = ['plan', 'ski', 'segments', 'spots'];   // these pages use taps for themselves
+const BUSY = ['plan', 'segments'];   // these pages use taps for themselves (the Ski tab doesn't: it is the public map's home page)
+const RUN = ['downhill', 'glade', 'nordic'];
 
 export function init(ctx) {
   const { map, maplibregl, esc, fmt } = ctx;
@@ -19,6 +20,7 @@ export function init(ctx) {
   const isLine = f => LINES.includes(f.layer.id) || (f.source !== 'osm' && LINES.includes(f.source) && f.layer.type === 'line' && f.properties.k !== 'lift');
   const isWater = f => WATER.includes(f.layer.id);
   const at = (p, r) => map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]]).filter(isLine);
+  const onSkiLine = (p, r) => map.getLayer('spots-line') && map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['spots-line'] }).length > 0;   // the finder's own lines win
   const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
   function draw() {
@@ -68,7 +70,7 @@ export function init(ctx) {
       ${t.cut ? '<p>It runs off the edge of this map: only the part on it is counted</p>' : ''}
       ${t.routes.length ? `<p>Also part of ${t.routes.map(esc).join(', ')}</p>` : ''}
       ${t.private ? '<p><b>Marked private: ask first</b></p>' : ''}${t.operator ? `<p>Looked after by ${esc(t.operator)}</p>` : ''}
-      ${zoomBtn('trail')}
+      ${zoomBtn(RUN.includes(t.kind) ? 'run' : 'trail')}
       ${t.osm ? `<small>From <a href="https://www.openstreetmap.org/${esc(t.osm)}" target="_blank" rel="noopener">OpenStreetMap</a></small>` : ''}</div>`;
   }
   const zoomBtn = what => `<div class="poi-actions"><button type="button" data-zoom>Zoom to ${what}</button></div>`;
@@ -95,7 +97,7 @@ export function init(ctx) {
   ctx.onMapClickLast(e => {
     if (BUSY.includes(ctx.currentTab()) || e.originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) return false;
     const r = ctx.PHONE.matches ? 14 : 8, all = at(e.point, r), dry = all.filter(f => !isWater(f));
-    if (!all.length) return false;
+    if (!all.length || onSkiLine(e.point, 4)) return false;
     const water = !dry.length, hits = water ? all : dry;
     const { lat, lng } = e.lngLat.wrap(), me = ++asked;
     const reach = Math.min(800, Math.max(15, r * 1.5 * 40075017 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** map.getZoom())));
@@ -109,11 +111,12 @@ export function init(ctx) {
     const known = cached(hits[0], e.lngLat);   // the hover already has its shape: light it up now
     if (known) { shown = { geometry: known.geometry, water }; draw(); }
     const early = g => { if (me === asked && shown?.length_m == null && g) { shown = { geometry: g, water }; draw(); } };   // until the card's full answer
-    const quick = (url) => { if (!known) ctx.json(url + '&shape=true').then(t => early(t?.geometry)).catch(() => {}); };
+    const HIGH = { priority: 'high' };   // the browser queues requests to this server; map tiles must not hold up the card
+    const quick = (url) => { if (!known) ctx.json(url + '&shape=true', HIGH).then(t => early(t?.geometry)).catch(() => {}); };
     if (water) {
       const streams = hits.some(f => f.layer.id === 'w-stream'), url = `api/land/river?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&reach=${reach.toFixed(0)}&streams=${streams}`;
       quick(url);
-      ctx.json(url).then(t => {
+      ctx.json(url, HIGH).then(t => {
         if (me !== asked) return;
         shown = { ...t, water: true }; draw(); p.setHTML(riverHtml(t)); flow(t, lat, lng, p, me);
       }).catch(() => { if (me === asked) p.setHTML('No details about this river.'); });
@@ -121,7 +124,7 @@ export function init(ctx) {
     }
     const roads = hits.some(f => f.properties.k === 'track'), url = `api/land/trail?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&reach=${reach.toFixed(0)}&roads=${roads}`;
     quick(url);
-    ctx.json(url).then(t => {
+    ctx.json(url, HIGH).then(t => {
       if (me !== asked) return;
       shown = t; draw(); p.setHTML(html(t));
     }).catch(() => { if (me === asked) p.setHTML('No details about this trail.'); });
@@ -184,7 +187,7 @@ export function init(ctx) {
     frame = 0;
     if (!last || BUSY.includes(ctx.currentTab()) || map.isMoving() || (canvas.style.cursor && !hand)) { glow(null); return; }
     const all = at(last, 6), dry = all.filter(f => !isWater(f)), over = map.queryRenderedFeatures([[last.x - 6, last.y - 6], [last.x + 6, last.y + 6]], { layers: ['tracks-hit'].filter(id => map.getLayer(id)) });
-    glow(over.length ? null : (dry[0] || all[0] || null), map.unproject(last));   // your own tracks win, as with the click
+    glow(over.length || onSkiLine(last, 4) ? null : (dry[0] || all[0] || null), map.unproject(last));   // your own tracks win, as with the click
   }
   map.on('mousemove', e => { if (ctx.PHONE.matches) return; last = e.point; frame ||= requestAnimationFrame(hover); });
   map.on('mouseout', () => { last = null; glow(null); });

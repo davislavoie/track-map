@@ -8,6 +8,7 @@ import { copy, placeHash, readHash, share } from './_share.js';
 import { snow as snowText, height, hour } from './_snow_text.js';
 import { opennessText } from './land.js';
 import { waterHtml } from './_water_text.js';
+import { inArea } from '../area.js';
 
 const HOLD_MS = 500, WATER_PX = 14, MOVE_PX = 10, SUPPRESS_MS = 600;
 
@@ -133,12 +134,14 @@ export async function init(ctx) {
       ? `<p class="here-ski">${d.ski_line.distance_m <= 60 ? 'On a ski line the finder picked' : `${dist(d.ski_line.distance_m)} from a ski line the finder picked`}: ${esc(d.ski_line.name || 'unnamed')}</p>` : '';
     const drive = d.parking ? [d.parking.lat, d.parking.lon] : [lat, lon];
     const snowOk = typeof ctx.snowReport === 'function';
+    const r = rows(d), body = r || summary || ski ? `<dl class="here-rows">${r}</dl>` : '';
 
     root.innerHTML = `
       <div class="here-card">
         <h2 class="here-title">${esc(title)}</h2>${sub}${steep}
         ${ski}
-        <dl class="here-rows">${rows(d)}</dl>
+        ${body || (inArea(lon, lat) ? '<p class="here-sub">Nothing is known about this spot.</p>'
+          : '<p class="here-sub">Outside the area this map covers (Vermont, most of New Hampshire, New York\'s lake shore): no terrain, trees, land or snow here.</p>')}
         <div class="here-acts">
           <button type="button" data-act="snow" ${snowOk ? '' : 'disabled'}>Snow report</button>
           <button type="button" data-act="plan">Plan from here</button>

@@ -483,8 +483,7 @@ function onTap(e) {
   hidePicker();
   dispatchEvent(new Event('trackmap:tap'));
   if (clickHandlers.some(fn => fn(e))) return; // a feature used this tap
-  if (!map.getLayer('tracks-hit')) return;
-  const ids = idsAt(e.point, PHONE.matches ? 12 : 8).filter(id => state.byId.has(id));
+  const ids = map.getLayer('tracks-hit') ? idsAt(e.point, PHONE.matches ? 12 : 8).filter(id => state.byId.has(id)) : [];   // no tracks layer: trails and rivers still answer
   if (ids.length === 1) navigate(ids[0]);
   else if (ids.length > 1) showPicker(ids, e.point);
   else if (lineHandlers.some(fn => fn(e))) return;

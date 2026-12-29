@@ -30,7 +30,7 @@ export async function init(ctx) {
 
   // ------------------------------------------------------------ data
   async function load() {
-    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, tree: want.tree, min_drop: want.drop, max_walk: want.walk, private: true, skied: true, avalanche: ctx.MINE || !!want.avalanche,   // always shown; their cards and tags say so
+    const me = ++asked, q = new URLSearchParams({ mode: want.mode, steep: want.steep, tree: want.tree, min_drop: want.drop, max_walk: want.walk, private: !!ctx.MINE, skied: !!ctx.MINE, avalanche: ctx.MINE || !!want.avalanche,   // always shown; their cards and tags say so
       limit: want.limit });
     { const b = map.getBounds(); q.set('bbox',   // always the map view: zoom out to find more
        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(x => x.toFixed(4)).join()); }

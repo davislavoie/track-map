@@ -366,5 +366,11 @@ export async function init(ctx) {
       if (map.getSource('sky')) map.removeSource('sky');
     }
   }
+  // Escape closes it, as it does Map settings; not while typing a date, nor when Escape is closing something on top (a menu, settings, a card)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !s.on || e.target.closest?.('input, select, textarea') || document.querySelector('.maplibregl-popup, .pill-menu:not([hidden])')
+      || document.getElementById('settings')?.hidden === false) return;
+    ctx.showTab(ctx.HOME);
+  });
   const pill = ctx.addPill?.({ id: 'sky', label: 'Sun & Moon', icon: ICON, onClick: () => { if (ctx.currentTab() === 'sky') ctx.showTab(ctx.HOME); else { ctx.showTab('sky'); ctx.reveal?.(); } } });
 }

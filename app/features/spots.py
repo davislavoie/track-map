@@ -81,10 +81,10 @@ def base() -> dict:
                 for k, x in s.items():   # no data comes as NaN, which is not valid JSON
                     if isinstance(x, float) and x != x:
                         s[k] = None
-            for s in spots:     # best first: "Bear Head, west side", "Bear Head, west side 2", ...
+            for s in spots:     # best first: "Bear Head, west side", "Bear Head, west side (2)", ... (a bare " 2" read as part of the drop)
                 seen[s["name"]] += 1
                 if seen[s["name"]] > 1:
-                    s["name"] += f" {seen[s['name']]}"
+                    s["name"] += f" ({seen[s['name']]})"
             _base = {"stamp": stamp, "spots": spots, **arrays(spots)}
     return _base
 

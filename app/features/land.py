@@ -357,7 +357,7 @@ def trail(lat: float, lon: float, reach: float = 30, roads: bool = False, shape:
     metres = lambda q: q.length * ground(float(to_lonlat(0, q.centroid.y)[1]))
     total, main = sum(map(metres, pieces)), max(pieces, key=metres)
     out = {"name": name or None, "layer": layer, "kind": kind, "length_m": round(total), "private": a.get("access") in ("no", "private"),
-           "difficulty": a.get("difficulty"), "operator": a.get("operator"), "osm": a.get("osm"), "routes": sorted(n for n in on if n != name)}
+           "difficulty": a.get("difficulty"), "operator": a.get("operator"), "osm": a.get("osm"), "routes": sorted(n for n in on if n != name and n not in {x.strip() for x in (name or "").split(";")})}   # "Appalachian Trail; Long Trail" already says both
     (w, s), (e, n) = to_lonlat(*line.bounds[:2]), to_lonlat(*line.bounds[2:])
     out["cut"] = w < EDGE[0] or s < EDGE[1] or e > EDGE[2] or n > EDGE[3]
     if shape:
