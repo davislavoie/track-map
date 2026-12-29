@@ -289,7 +289,7 @@ def arrows(name: str, step: int, _stamp: int) -> bytes:
 RATES = [.1, .5, 1, 2.5, 5, 10]   # mm of water per hour
 SNOW_COLORS = ["#b5d4f7", "#7fb2ee", "#4a8ae0", "#2a62bd", "#2b3f92", "#3b1f6b"]
 RAIN_COLORS = ["#bfe8b6", "#84d07a", "#48b04c", "#1f8a38", "#0f652c", "#0a4020"]
-_radar = {"at": 0.0, "frames": [], "error": None}
+_radar = {"at": 0.0, "frames": [], "error": None, "forecast": [], "fc_at": 0.0, "fc_error": None}
 _radar_lock = threading.Lock()
 
 
@@ -322,6 +322,19 @@ async def keep_radar():
     _radar["frames"] = await asyncio.to_thread(grids.radar_on_disk)      # after a restart: what is here already, then the newest
     while True:
         await asyncio.to_thread(_update_radar)
+        if time.time() - _radar["fc_at"] > 900:   # forecast radar: a new HRRR run every 6 h, the window moves every hour
+            try:
+                _radar["forecast"] = (await asyncio.to_thread(grids.update_radar_forecast))["frames"]
+                _radar["fc_error"] = None
+            except Exception as e:
+                _radar["fc_error"] = str(e)
+                log.warning("forecast radar: %s", e)
+            _radar["fc_at"] = time.time()
+            for f in _radar["forecast"]:
+                try:
+                    await asyncio.to_thread(radar_picture, f["id"])
+                except Exception as e:
+                    log.warning("forecast radar picture %s: %s", f["id"], e)
         for t in list(_radar["frames"]):
             try:
                 await asyncio.to_thread(radar_picture, t)
@@ -347,6 +360,7 @@ def radar(hours: int = Query(6, ge=1, le=72)):
     flag, _ = grids.radar_read(frames[-1]["id"])
     n = flag.size
     return JSONResponse({"frames": frames, "corners": corners(), "error": _radar["error"], "source": "NOAA MRMS",
+                         "forecast": _radar["forecast"], "forecast_error": _radar["fc_error"],
                          "latest": {"snow_pct": round(100 * float((flag == 3).sum()) / n), "rain_pct": round(100 * float(np.isin(flag, grids.RAIN_FLAGS).sum()) / n),
                                     "no_coverage_pct": round(100 * float((flag < 0).sum()) / n)},
                          "rates_mm_h": RATES, "snow": SNOW_COLORS, "rain": RAIN_COLORS}, headers={"Cache-Control": "no-cache"})
@@ -354,12 +368,12 @@ def radar(hours: int = Query(6, ge=1, le=72)):
 
 @router.get("/radar/{t}.png")
 def radar_png(t: str):
-    if t not in _radar["frames"]:
+    if t not in _radar["frames"] and not any(f["id"] == t for f in _radar["forecast"]):
         raise HTTPException(404, "No such frame")
     return picture(radar_picture(t), "max-age=86400")
 
 
-@lru_cache(maxsize=140)
+@lru_cache(maxsize=200)
 def radar_picture(t: str) -> bytes:
     flag, rate = grids.radar_read(t)
     out = np.zeros((*flag.shape, 4), "uint8")

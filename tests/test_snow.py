@@ -209,3 +209,14 @@ def test_colors_transparent_below_first_step_and_without_data():
 def test_snow_since_the_depth_reading():
     a = p.analyze(weather(50, snow={slice(10, 20): 1, slice(40, 45): 1}), 50, 30, T0 + 30 * 3600)
     assert a["since_depth_cm"] == 5 and a["depth_time"] == T0 + 30 * 3600 and a["summary"]["base"] == "shallow"
+
+
+def test_forecast_radar_frames_colour_like_radar(tmp_path, monkeypatch):
+    from app.features import _snow_grids as g
+    monkeypatch.setattr(g, "RADAR_FC", tmp_path)
+    rate = np.array([[np.nan, .01, .5, 2.0]], "float32")
+    snow = np.array([[0, 1, 1, 0]], "float32")
+    name = g._fc_save("20261230-120000-r3012", rate, snow)
+    flag, r = g.radar_read(f"fc-{name}")
+    assert flag.tolist() == [[-3, 0, 3, 1]]     # no data, model noise, snow, rain
+    assert r[0, 3] == 2.0

@@ -480,5 +480,82 @@ def _radar_frame(t: str, p: Path):
 
 
 def radar_read(t: str):
-    with np.load(RADAR_DIR / f"{t}.npz") as z:
+    with np.load(RADAR_FC / f"{t[3:]}.npz" if t.startswith("fc-") else RADAR_DIR / f"{t}.npz") as z:   # fc-: a forecast frame
         return z["flag"], z["rate"]
+
+
+# ------------------------------------------------------------ forecast radar: what the models expect radar to show, next 72 h
+# HRRR every hour to +48 h (3 km), then GFS every 3 h to +72 h (~25 km, blurry). Rain or snow rate in mm of water per hour and a snow
+# flag, stored like the radar frames (flag 3 snow, 1 rain, 0 none) so they colour the same. Frames fc-YYYYmmdd-HHMMSS.
+GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{0:%Y%m%d}/{0:%H}/atmos/gfs.t{0:%H}z.pgrb2.0p25.f{1:03d}"
+RADAR_FC = RADAR_DIR / "forecast"
+FC_HOURS = 72
+
+
+def _fc_name(valid: datetime, run: datetime) -> str:
+    return f"{valid:%Y%m%d-%H%M%S}-r{run:%d%H}"   # the run in the name: a newer run's frame for the same hour is a new picture
+
+
+def _fc_save(name: str, rate_mm_h: np.ndarray, snow: np.ndarray):
+    rate = np.nan_to_num(np.maximum(rate_mm_h, 0), nan=-3).astype("float32")
+    flag = np.where(rate < 0, -3, np.where(rate >= .05, np.where(snow > .5, 3, 1), 0)).astype("int16")   # below .05 mm/h is model noise
+    RADAR_FC.mkdir(parents=True, exist_ok=True)
+    p = RADAR_FC / f"{name}.npz"
+    tmp = p.with_suffix(".tmp.npz")
+    np.savez_compressed(tmp, flag=flag, rate=rate)
+    tmp.replace(p)
+    return p.stem
+
+
+def update_radar_forecast() -> dict:
+    """Download the newest runs' frames when they change; returns the frame list (also kept in RADAR_FC/frames.json)."""
+    import json
+    meta_p = RADAR_FC / "frames.json"
+    try:
+        meta = json.loads(meta_p.read_text())
+    except (OSError, ValueError):
+        meta = {}
+    now = datetime.now(timezone.utc)
+    c, g = latest_cycle(HRRR, 48), latest_cycle(GFS, FC_HOURS + 12)
+    first = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    end = first + timedelta(hours=FC_HOURS - 1)
+    if meta.get("hrrr") == iso(c) and meta.get("gfs") == iso(g) and meta.get("first") == iso(first):
+        return meta
+    frames = []
+
+    def hrrr(f):
+        name = _fc_name(c + timedelta(hours=f), c)
+        if (RADAR_FC / f"{name}.npz").exists():
+            return name   # same run, already here: the hourly move of the window costs nothing
+        m = messages(HRRR.format(c, f), {"r": rf":PRATE:surface:{f} hour fcst:", "s": rf":CSNOW:surface:{f} hour fcst:"})
+        r, s = m["r"], m["s"]
+        return _fc_save(name, _to_grid(r[0] * 3600, r[1], r[2]), _to_grid(s[0], s[1], s[2], Resampling.nearest))
+    hf = [f for f in range(1, 49) if first <= c + timedelta(hours=f) <= end]
+    with ThreadPoolExecutor(4) as pool:
+        frames += [{"id": f"fc-{t}", "time": iso(c + timedelta(hours=f)), "model": "HRRR", "run": iso(c)} for f, t in zip(hf, pool.map(hrrr, hf))]
+    last = c + timedelta(hours=hf[-1]) if hf else first - timedelta(hours=1)
+
+    def gfs(f):
+        # GFS rates are averages since the last 6 h mark: the 3 h after it come out of the 6 h average and the 3 h one
+        name = _fc_name(g + timedelta(hours=f), g)
+        if (RADAR_FC / f"{name}.npz").exists():
+            return name
+        a6 = f - (6 if f % 6 == 0 else 3)
+        m = messages(GFS.format(g, f), {"r": rf":PRATE:surface:{a6}-{f} hour ave fcst:", "s": rf":CSNOW:surface:{a6}-{f} hour ave fcst:"})
+        r, sn = m["r"], m["s"]
+        rate = r[0]
+        if f % 6 == 0:
+            r3 = messages(GFS.format(g, f - 3), {"r": rf":PRATE:surface:{f - 6}-{f - 3} hour ave fcst:"})["r"]
+            rate = np.maximum(2 * r[0] - r3[0], 0)
+        # GDAL already serves the GFS grid as -180..180 degrees
+        return _fc_save(name, _to_grid(rate * 3600, r[1], "EPSG:4326"), _to_grid(sn[0], sn[1], "EPSG:4326", Resampling.nearest))
+    gf = [f for f in range(3, FC_HOURS + 13, 3) if last < g + timedelta(hours=f) <= end + timedelta(hours=2)]
+    with ThreadPoolExecutor(4) as pool:
+        frames += [{"id": f"fc-{t}", "time": iso(g + timedelta(hours=f)), "model": "GFS", "run": iso(g)} for f, t in zip(gf, pool.map(gfs, gf))]
+    keep = {f["id"][3:] + ".npz" for f in frames}
+    for p in RADAR_FC.glob("*.npz"):
+        if p.name not in keep:
+            p.unlink(missing_ok=True)
+    meta = {"hrrr": iso(c), "gfs": iso(g), "first": iso(first), "frames": frames}
+    meta_p.write_text(json.dumps(meta))
+    return meta

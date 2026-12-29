@@ -92,8 +92,12 @@ export function init(ctx) {
     },
     'snow-radar': {
       title: 'Radar: snow and rain', radar: true,
-      options: [['6', '6 h'], ['24', '24 h'], ['72', '72 h']], optLabel: 'Loop', option: () => radarHours(),
-      steps: () => {   // the newest frame's clock, and ticks back from it: every hour (6 h), 6 hours (24 h) or day (72 h)
+      options: [['6', 'Past 6 h'], ['24', '24 h'], ['72', '72 h'], ['next', 'Next 72 h']], optLabel: 'Loop', option: () => radarHours(),
+      steps: () => {   // past: the newest frame's clock, ticks back every hour (6 h), 6 hours (24 h) or day (72 h); next: Now, then +1d …
+        if (radarHours() === 'next') return (radar.data?.frames || []).map((f, i, a) => {
+          const d = (new Date(f.time) - new Date(a[0].time)) / 864e5, n = Math.round(d);
+          return [f.id, i === 0 ? 'Now' : n >= 1 && Math.abs(d - n) < (f.model === 'GFS' ? 1 / 16 : 1 / 48) ? `+${n}d` : ''];
+        });
         const H = +radarHours(), every = { 6: 1, 24: 6, 72: 24 }[H], half = { 6: 1 / 12, 24: 1 / 4, 72: 1 / 2 }[H] / every;
         return (radar.data?.frames || []).map((f, i, a) => {
           const k = (new Date(a.at(-1).time) - new Date(f.time)) / 36e5 / every, n = Math.round(k);
@@ -211,12 +215,14 @@ export function init(ctx) {
     let l = null, when = '', scale = '', about = '';
     if (K.radar) {
       const d = radar.data, f = d?.frames[radar.i];
-      const newest = d && radar.i === d.frames.length - 1;
-      when = radar.error ? 'Not available' : f ? `${clock(f.time)}${newest ? (Date.now() - new Date(f.time) > 30 * 6e4 ? ` · newest frame, ${T.ago(f.time)}` : ' · latest') : ''}` : 'Loading…';
+      const next = radarHours() === 'next', newest = f && !f.model && f.id === (next ? d.frames[0] : d.frames.at(-1)).id;
+      when = radar.error ? 'Not available' : !f ? 'Loading…' : f.model ? `${T.hour(f.time)} · forecast, ${f.model}${f.model === 'GFS' ? ' (coarse)' : ''}`
+        : `${clock(f.time)}${newest ? (Date.now() - new Date(f.time) > 30 * 6e4 ? ` · newest frame, ${T.ago(f.time)}` : ' · latest') : ''}${next && d.frames.length < 2 ? ` · forecast not ready${d.forecast_error ? `: ${d.forecast_error}` : ''}` : ''}`;
       if (d) {
         const imp = T.imp(U()), r = d.rates_mm_h.map(x => (imp ? +(x / 25.4).toFixed(x < 1 ? 3 : 2) : x));
         scale = `<div class="wx-two"><div><small>Snow</small>${bar(d.snow.map((color, k) => ({ color, from: r[k] })), '')}</div><div><small>Rain</small>${bar(d.rain.map((color, k) => ({ color, from: r[k] })), '')}</div></div><small class="wx-sub">${imp ? 'in' : 'mm'} of water per hour${d.latest.snow_pct + d.latest.rain_pct === 0 ? ' · nothing falling in the latest frame' : ''}</small>`;
-        about = `${esc(d.source)}. Snow or rain is worked out from temperature near the ground. Mountains block the beam: low snow showers can be missed.`;
+        about = `${esc(d.source)}. Snow or rain is worked out from temperature near the ground. Mountains block the beam: low snow showers can be missed.`
+          + (next ? ' Next 72 h is not radar: it is what the models expect it to show. NOAA HRRR hourly to 48 hours (3 km), then GFS every 3 hours (about 25 km, so blurry). Snow or rain from the model.' : '');
       }
     } else {
       l = layerInfo(current(key));
@@ -295,11 +301,13 @@ export function init(ctx) {
   }
 
   // ---------------------------------------------------------- radar frames
-  const radarHours = () => (['6', '24', '72'].includes(dock.s.radarH) ? dock.s.radarH : '6');
+  const radarHours = () => (['6', '24', '72', 'next'].includes(dock.s.radarH) ? dock.s.radarH : '6');
   const radar = {
     data: null, i: 0, at: 0, error: null, started: false,   // started: since it was turned on
     async load() {
-      this.data = await ctx.json(`api/snow/radar?hours=${radarHours()}`);
+      const next = radarHours() === 'next';
+      this.data = await ctx.json(`api/snow/radar?hours=${next ? 6 : radarHours()}`);
+      if (next) this.data.frames = [this.data.frames.at(-1), ...(this.data.forecast || [])];   // now, then what the models expect
       this.at = Date.now();
       this.data.frames.forEach(f => { new Image().src = this.url(f); });   // so the loop doesn't blink
     },
@@ -307,7 +315,7 @@ export function init(ctx) {
     async show(mine) {
       const fresh = !this.data || Date.now() - this.at > 120e3;
       try { if (fresh) await this.load(); } catch (e) { this.error = e.message; renderDock(); return; }
-      if (!this.started) this.i = this.data.frames.length - 1;
+      if (!this.started) this.i = radarHours() === 'next' ? 0 : this.data.frames.length - 1;
       this.error = null;
       if (mine !== drawing || active() !== 'snow-radar' || !ready()) return;
       this.i = Math.min(this.i, this.data.frames.length - 1);
