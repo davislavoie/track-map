@@ -80,6 +80,11 @@ def base() -> dict:
                 for k, x in s.items():   # no data comes as NaN, which is not valid JSON
                     if isinstance(x, float) and x != x:
                         s[k] = None
+                    elif isinstance(x, list) and x and isinstance(x[0], dict):   # parking lists: a lot past the elevation data has elev NaN
+                        for d in x:
+                            for kk, xx in d.items():
+                                if isinstance(xx, float) and xx != xx:
+                                    d[kk] = None
             _base = {"stamp": stamp, "spots": spots, **arrays(spots)}
     return _base
 

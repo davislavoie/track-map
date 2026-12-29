@@ -25,7 +25,7 @@ def make(i, lat, lon, **kw):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     rows = [make(0, 44.5, -72.5), make(1, 44.6, -72.6, slope=[20., 25., 35.], trees={"groups": {"maple": .6, "birch": .3, "beech": 0, "conifer": .05}}), make(2, 44.7, -72.7, access={"4": 1.}), make(3, 44.8, -72.4, drop=130., trees={"groups": {"maple": .5, "birch": .2, "beech": 0, "conifer": .3}}),
-            make(4, 44.9, -72.3, parking=[]), *[make(5 + k, 44.3 + k * .01, -72.2, peak="Same") for k in range(4)], make(9, 44.95, -72.1, steep30=.3), make(10, 44.96, -72.0, top=1500., height=float("nan")), make(11, 44.97, -71.9, top=1500., max_near=36.)]
+            make(4, 44.9, -72.3, parking=[]), *[make(5 + k, 44.3 + k * .01, -72.2, peak="Same") for k in range(4)], make(9, 44.95, -72.1, steep30=.3), make(10, 44.96, -72.0, top=1500., height=float("nan"), parking=[{"name": "Lot", "lat": 44.96, "lon": -72.0, "distance_m": 900, "elev": float("nan")}]), make(11, 44.97, -71.9, top=1500., max_near=36.)]
     f = tmp_path / "spots.json.gz"
     f.write_bytes(gzip.compress(json.dumps({"spots": rows}).encode()))
     monkeypatch.setattr(spots, "FILE", f)
@@ -146,3 +146,10 @@ def test_forecast_counts_only_what_is_still_to_fall():
     assert spots.share_left(w, 0, (0, 47 * 3600)) == 1
     assert spots.share_left({**w, "snow": np.zeros(48)}, 24, (0, 47 * 3600)) == 1
     assert spots.share_left(w, 24, None) == 1
+
+
+def test_no_data_inside_parking_is_null_not_nan(client):
+    r = client.get("/api/spots?mode=terrain&limit=60&avalanche=true&private=true&bbox=-72.01,44.95,-71.99,44.97")
+    assert r.status_code == 200      # NaN is not JSON: a lot past the elevation data once made this a 500
+    s = next(x for x in r.json()["spots"] if x["id"] == "s10")
+    assert s["parking"][0]["elev"] is None
