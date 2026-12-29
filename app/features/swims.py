@@ -34,6 +34,7 @@ QUERY = f"""[out:json][timeout:120];
 out center tags;"""
 CLOSED = {"private", "no", "residents", "permit", "customers", "members"}
 FAR_KM, SAME_RIVER_KM, OLD_H = 25, 40, 6
+RIVER_M = 150   # a spot this close to a named river or stream is on it
 
 
 # ------------------------------------------------------------ the places
@@ -134,9 +135,21 @@ def level(cfs: float, p: dict[str, float]) -> str:
     return "low" if cfs < p["25"] else "normal" if cfs <= p["75"] else "high" if cfs <= p["90"] else "very high"
 
 
+def _river_at(lat: float, lon: float) -> str:
+    """The name of the river a spot is on, for spots that don't say (OpenStreetMap's falls and beaches). Empty when none is near."""
+    try:
+        from . import land
+        w = land.nearest("stream", lat, lon, kinds=("river", "stream"), radius=RIVER_M, limit=3)
+        return next((x["name"] for x in w if x.get("name")), "")
+    except Exception as e:   # no land data: the nearest gauge will do
+        log.warning("river at a spot: %s", e)
+        return ""
+
+
 @router.get("/water")
 def api_water(lat: float = Query(ge=S, le=N), lon: float = Query(ge=W, le=E), river: str = Query("", max_length=80)):
     now = datetime.now(timezone.utc)
+    river = river or _river_at(lat, lon)
     try:
         hit = pick(lat, lon, river, gauges(now))
     except Exception as e:

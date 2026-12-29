@@ -18,7 +18,9 @@ the map type, heatmap, snow, terrain and land layers.
 - Where tracks overlap, a tap shows a list to pick from
 - Base maps: **Winter** (bare trees on snow, see below), Satellite (Esri), and a quiet Topo with contours that follows light/dark mode
 - **Tree gaps** layer: room to turn between evergreens and brush, from Vermont's 35 cm lidar
-- Right-click, or press and hold on a phone: everything about that spot (slope, trees, snow, land, parking)
+- Right-click, or press and hold on a phone: everything about that spot (slope, trees, snow, land, parking, and on a river or stream how high it runs now)
+- Click a trail, ski run, river or stream: all of it lights up, with its length and climb (trails) or drop and live flow from the USGS gauge (water);
+  with a mouse the line under the pointer glows first, so you can see what can be clicked
 - Search finds places too: peaks, trails, ski lines, parking, ponds, coordinates
 - **3D terrain** (AWS Terrain Tiles): right-drag or ctrl-drag on desktop, two fingers on a phone, to tilt and rotate
 - **Fly through in 3D**: the camera follows the track

@@ -1,6 +1,9 @@
 """What's here: one spot, every local source at once, for the map's "what's here" card.
 
-  GET /api/here?lat&lon   {terrain, forest, land, notices, parking, trail, snow, ski_line}
+  GET /api/here?lat&lon[&reach&streams]   {terrain, forest, land, notices, parking, trail, snow, ski_line, water}
+
+water: the river or stream under the finger (within reach metres; brooks only when streams=1, as the map shows them from zoom 12).
+The card then asks /api/swims/water for its flow: that one goes out to USGS, so it is not part of this answer.
 
 Each part is null when its data is missing or the point is outside the data region, and one failing part does not
 stop the others. Nothing here calls the network: snow.fields() reads local grids, and the weather model is not asked.
@@ -100,6 +103,15 @@ def _since(lat, lon, elev):
     return _num(v["since_depth"][i], 1) if d[i] < 8000 else None
 
 
+def _water(lat, lon, reach, streams):
+    if reach <= 0:
+        return None
+    w = (L.nearest("stream", lat, lon, kinds=("river", "stream") if streams else ("river",), radius=reach) or [None])[0]
+    if w is None:
+        return None
+    return {"name": w.get("name"), "kind": w["kind"], "distance_m": round(w["distance_m"]), "lat": w["lat"], "lon": w["lon"]}
+
+
 # Ski lines as short segments in local metres, rebuilt when spots.base() reloads its file.
 _segs: dict = {"src": None}
 
@@ -157,14 +169,14 @@ def warm_up(_store):
 
 
 @router.get("/here")
-def here(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
+def here(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), reach: float = Query(0, ge=0, le=300), streams: bool = True):
     # One after the other in one thread. Side by side was slower: every thread has to open its own copy of the raster files.
     terr = _safe("terrain", _terrain, lat, lon)
     elev = terr and terr["elev_m"]
     jobs = {
         "forest": (_forest, lat, lon), "land": (_land, lat, lon), "notices": (_notices, lat, lon),
         "parking": (_parking, lat, lon), "trail": (_trail, lat, lon), "snow": (_snow, lat, lon, elev),
-        "ski_line": (_ski_line, lat, lon),
+        "ski_line": (_ski_line, lat, lon), "water": (_water, lat, lon, reach, streams),
     }
     out = {"terrain": terr, **{k: _safe(k, fn, *args) for k, (fn, *args) in jobs.items()}}
     return JSONResponse(out, headers={"Cache-Control": "no-cache"})

@@ -36,6 +36,9 @@
 .here-row dt { color: var(--text-2); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .here-row dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .here-row dd small { display: block; color: var(--text-2); font-size: 12px; margin-top: 1px; }
+.here-row dd small b { font-size: 13px; }
+.here-row dd small .poi-mute { color: var(--text-2); }
+.here-row dd small a { color: var(--accent); }
 
 .here-acts {
   display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 0; border-top: 1px solid var(--line);

@@ -73,3 +73,13 @@ def test_old_and_frozen_gauges_are_left_out(monkeypatch):
         return [f("a", "2026-07-01T11:30:00+00:00", "20"), f("b", "1992-04-05T04:59:45+00:00", "20"), f("c", "2026-07-01T11:30:00+00:00", "Ice")] if q["parameter_code"] == "00060" else []
     monkeypatch.setattr(W, "_items", items)
     assert [g["id"] for g in W.gauges(now)] == ["a"]
+
+
+def test_a_spot_without_its_river_gets_the_one_it_is_on(monkeypatch):
+    from app.features import land
+    monkeypatch.setattr(land, "nearest", lambda layer, lat, lon, **k: [{"name": None}, {"name": "White River"}])
+    monkeypatch.setattr(W, "gauges", lambda now: G)
+    monkeypatch.setattr(W, "usual", lambda g, d: None)
+    assert W.api_water(44.0, -72.0, "")["same_river"]
+    monkeypatch.setattr(land, "nearest", lambda *a, **k: 1 / 0)
+    assert not W.api_water(44.0, -72.0, "")["same_river"]       # no land data: the nearest gauge, not an error

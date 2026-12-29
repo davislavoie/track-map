@@ -3,6 +3,8 @@
 // zoom out (MapLibre drops the ones that collide, the most useful kept), and names show beside them once there is room.
 // Data: api/shelters (app/features/shelters.py), api/resorts, and the parking/trailhead vector tiles of api/land.
 
+import { waterHtml } from './_water_text.js';
+
 const SHELTER = {   // shelter kind: [label, colour, glyph]
   'lean-to': ['Lean-to (3 walls)', '#d9731f', 'lean'],
   cabin: ['Cabin, camp or lodge (4 walls)', '#7a4a2a', 'house'],
@@ -113,16 +115,11 @@ export async function init(ctx) {
       body: `${s.hazards ? `<p><b>Marked hazards:</b> ${s.hazards.map(esc).join(', ')}.</p>` : ''}${s.note ? `<p>${esc(s.note)}</p>` : ''}${river ? '<p data-water>Checking the river…</p>' : ''}
         <p class="poi-mute">${s.access ? 'Read its page before you go: rules and parking change.' : 'From a public map: check that you may go there and swim.'}${river ? ' Rivers rise fast after rain.' : ''}</p>` });
   }
-  const LEVEL = { low: ['Low for the date', '#8a6d1f'], normal: ['Normal for the date', '#1f7a3f'], high: ['High for the date: expect strong current', '#b4540a'], 'very high': ['Very high for the date: stay out', '#c02626'] };
   async function water(s) {
     const el = popup.getElement(), q = new URLSearchParams({ lat: s.lat, lon: s.lon, river: s.river || '' });
     const w = await ctx.json(`api/swims/water?${q}`).catch(() => null), box = el.querySelector('[data-water]');
     if (!box) return;
-    if (!w) { box.textContent = 'No river level to show here right now.'; return; }
-    const far = ctx.state.units === 'imperial' ? `${(w.km / 1.609).toFixed(0)} mi` : `${w.km.toFixed(0)} km`, [text, color] = LEVEL[w.level] || ['Flow', 'inherit'];
-    const flow = v => (v >= 10 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1));
-    box.innerHTML = `<b style="color:${color}">${text}</b><br>${flow(w.cfs)} cubic feet a second${w.usual_cfs != null ? `, usually ${flow(w.usual_cfs)}` : ''}${w.temp_c != null ? ` · water ${ctx.state.units === 'imperial' ? `${Math.round(w.temp_c * 1.8 + 32)}°F` : `${Math.round(w.temp_c)}°C`}` : ''}
-      <br><span class="poi-mute">${w.same_river ? 'Same river' : 'Nearest gauge, on other water'}, ${far} away: ${link(w.url, w.name)}</span>`;
+    box.innerHTML = w ? waterHtml(w, ctx.state.units, link) : 'No river level to show here right now.';
   }
   const VT = 'https://geodata.vermont.gov/datasets/', FROM = {   // who mapped it, when it was not OpenStreetMap
     vt_parking: ['Vermont ANR, state land parking', `${VT}7def0a00b4184a2d90ed896d65ee4c1a`], vt_recsites: ['Vermont ANR, recreation sites', `${VT}9f1607543b884d4590a0dbeb00deafa5`],

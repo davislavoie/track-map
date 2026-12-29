@@ -104,6 +104,23 @@ def test_trail_joins_its_pieces_and_no_others(world):
     assert L.trail(*at(1000, 3000)) is None
 
 
+def test_river_joins_its_pieces_and_prefers_the_river_to_a_brook(world, monkeypatch):
+    from app.features import routes
+    monkeypatch.setattr(routes.dem, "sample", lambda lon, lat: None)    # no terrain model here: no drop, no profile
+    db = sqlite3.connect(L.DB)
+    for i, (kind, name, pts) in enumerate([("river", "Mad River", [(0, 1000), (2000, 1000)]), ("river", "Mad River", [(2015, 1000), (4000, 1000)]),
+                                           ("river", "Mad River", [(9000, 1000), (9500, 1000)]), ("stream", "Tiny Brook", [(1000, 1010), (1000, 1600)])], 200):
+        g = shapely.LineString([(X + a, Y + b) for a, b in pts]); b = g.bounds
+        db.execute("INSERT INTO feat VALUES(?,?,?,?,?,?)", (i, "stream", kind, name, "{}", shapely.to_wkb(g)))
+        db.execute("INSERT INTO box VALUES(?,?,?,?,?,?)", (i, b[0], b[2], b[1], b[3], "stream"))
+    db.commit(); db.close(); L._local.__dict__.clear()
+    r = L.river(*at(1000, 1005))
+    assert r["name"] == "Mad River" and r["kind"] == "river" and "drop_m" not in r
+    assert r["length_m"] == pytest.approx(3985 * L.ground(LAT), rel=.005)          # over the 15 m gap, not to the far piece
+    assert L.river(*at(1000, 1400))["name"] == "Tiny Brook" and L.river(*at(1000, 1400), streams=False) is None
+    assert L.river(*at(1000, 3000)) is None
+
+
 def test_a_winding_trail_in_pieces_is_one_smooth_line_to_write_along():
     wavy = lambda a, b: shapely.LineString([(x, 500 + 20 * np.sin(x / 15)) for x in range(a, b + 1, 5)])
     p = {"name": "Ridge", "layer": "trail"}

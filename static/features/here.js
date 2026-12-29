@@ -1,13 +1,15 @@
 // What's here: press and hold the map for half a second (mouse or finger), or right-click, and a small card
-// says what this spot is like: elevation and slope, trees, snow, land, trail, parking, and any mapped ski line.
+// says what this spot is like: elevation and slope, trees, snow, land, trail, parking, any mapped ski line, and on a river
+// or stream how high it is running (the nearest USGS gauge, from /api/swims/water).
 // Data comes from /api/here (app/features/here.py). Other features can open it with:
 //   window.dispatchEvent(new CustomEvent('trackmap:here', { detail: { lat, lon, name } }))
 
 import { copy, placeHash, readHash, share } from './_share.js';
 import { snow as snowText, height, hour } from './_snow_text.js';
 import { opennessText } from './land.js';
+import { waterHtml } from './_water_text.js';
 
-const HOLD_MS = 500, MOVE_PX = 10, SUPPRESS_MS = 600;
+const HOLD_MS = 500, WATER_PX = 14, MOVE_PX = 10, SUPPRESS_MS = 600;
 
 export async function init(ctx) {
   const { map, maplibregl, esc, fmt, $ } = ctx;
@@ -45,15 +47,29 @@ export async function init(ctx) {
     p.getElement().style.setProperty('--here-max', `${Math.max(160, Math.round(anchor === 'bottom' ? above : below))}px`);
     popup = p;
     p.on('close', () => { if (popup === p) { popup = null; cur = null; req++; } });   // closed with its x
-    ctx.json(`api/here?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`).then(data => {
+    // The water under the finger: a finger's width on the ground, and brooks only where the map draws them (zoom 12 up).
+    const z = map.getZoom(), mpp = 40075016 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** z);
+    const reach = Math.min(300, Math.max(15, (phone ? 2 : 1) * WATER_PX * mpp));
+    ctx.json(`api/here?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&reach=${reach.toFixed(0)}&streams=${z >= 12}`).then(data => {
       if (mine !== req) return;
       cur = { data, lat, lon, name };
       render();
+      if (data.water) flowOf(data.water, mine);
     }).catch(e => {
       if (mine !== req) return;
       root.innerHTML = `<p class="here-wait">Couldn't look up this spot: ${esc(e.message)}.</p>`;
     });
   }
+
+  // How high the river is: asked for after the card is up, since it goes out to USGS.
+  async function flowOf(w, mine) {
+    const q = new URLSearchParams({ lat: w.lat, lon: w.lon, river: w.name || '' });
+    const f = await ctx.json(`api/swims/water?${q}`).catch(() => null);
+    if (mine !== req || !cur) return;
+    cur.flow = f || false;
+    render();
+  }
+  const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
   // Under 160 m "0.0 mi" says nothing: give feet or metres instead.
   const dist = m => (m >= 160 ? fmt.dist(m) : ctx.state.units === 'imperial' ? `${Math.round(m * 3.28084 / 10) * 10} ft` : `${Math.round(m / 10) * 10} m`);
@@ -61,6 +77,14 @@ export async function init(ctx) {
   function rows(d) {
     const u = ctx.state.units, out = [];
     const row = (label, html) => { if (html) out.push(`<div class="here-row"><dt>${esc(label)}</dt><dd>${html}</dd></div>`); };
+
+    const w = d.water;
+    if (w) {
+      const what = w.name || (w.kind === 'river' ? 'Unnamed river' : 'Unnamed stream');
+      const flow = cur.flow === undefined ? '<small>Checking the river…</small>'
+        : cur.flow ? `<small>${waterHtml(cur.flow, u, link, { own: w.kind === 'river' ? 'river' : 'stream' })}</small>` : '<small>No river level to show here right now.</small>';
+      row('Water', `${esc(what)}${flow}`);
+    }
 
     const f = d.forest;
     if (f) row('Trees', [

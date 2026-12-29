@@ -43,7 +43,7 @@ def test_every_part_present(client, sources):
     r = client.get("/api/here", params={"lat": LAT, "lon": LON})
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"terrain", "forest", "land", "notices", "parking", "trail", "snow", "ski_line"}
+    assert set(body) == {"terrain", "forest", "land", "notices", "parking", "trail", "snow", "ski_line", "water"}
     assert body["terrain"]["aspect"] == "SE" and body["terrain"]["sunrise"] == "07:21"
     assert body["forest"]["openness_from"] == "lidar" and body["forest"]["type"] == "Softwood"
     assert body["land"] == {"access": 1, "access_label": "Public land, open", "name": "Test State Forest"}
@@ -86,7 +86,7 @@ def test_outside_the_data_gives_nulls(client, monkeypatch):
     monkeypatch.setattr(spots, "base", lambda: {"spots": []})
     body = client.get("/api/here", params={"lat": 40.0, "lon": -100.0}).json()
     assert body == {"terrain": None, "forest": None, "land": None, "notices": [], "parking": None, "trail": None,
-                    "snow": None, "ski_line": None}
+                    "snow": None, "ski_line": None, "water": None}
 
 
 @pytest.mark.parametrize("params", [
@@ -134,3 +134,15 @@ def test_steepness_passes_through(client, sources, monkeypatch):
                                                              "aspect": None, "sunrise_flat": "07:00", "sunset_flat": "16:00", "sun_hours": 0.0})
     body = client.get("/api/here", params={"lat": LAT, "lon": LON}).json()
     assert body["terrain"]["slope_deg"] is None and body["terrain"]["aspect"] is None
+
+
+def test_water_under_the_finger(client, sources, monkeypatch):
+    asked = []
+    def nearest(layer, lat, lon, kinds=None, radius=8000, **k):
+        asked.append((layer, kinds, radius))
+        return [{"name": "Winooski River", "kind": "river", "distance_m": 12.4, "lat": lat, "lon": lon}] if layer == "stream" else []
+    monkeypatch.setattr(land, "nearest", nearest)
+    assert client.get("/api/here", params={"lat": LAT, "lon": LON}).json()["water"] is None       # no reach: not asked
+    w = client.get("/api/here", params={"lat": LAT, "lon": LON, "reach": 40, "streams": "false"}).json()["water"]
+    assert w["name"] == "Winooski River" and w["kind"] == "river" and w["distance_m"] == 12
+    assert ("stream", ("river",), 40.0) in asked

@@ -358,6 +358,47 @@ def trail(lat: float, lon: float, reach: float = 30, roads: bool = False) -> dic
     return out | {"geometry": {"type": "MultiLineString", "coordinates": lines}}
 
 
+def river(lat: float, lon: float, reach: float = 30, streams: bool = True) -> dict | None:
+    """The river or stream within reach metres of a point: every connected piece with its name, its length and how far it drops."""
+    x, y = (float(v) for v in to_merc(lon, lat))
+    k, p = ground(lat), shapely.Point(x, y)
+    m = reach / k
+    near = [(p.distance(g), kd, n, a, g) for _, kd, n, a, g in features("stream", (x - m, y - m, x + m, y + m), ("river", "stream") if streams else ("river",)) if _is_line(g)]
+    near = [t for t in near if t[0] <= m]
+    if not near:
+        return None
+    _, kind, name, a, g = min(near, key=lambda t: t[0] + (0 if t[2] else m / 3) + (0 if t[1] == "river" else m / 4))
+    line = shapely.line_merge(shapely.union_all(_whole("stream", name, g, k) if name else [g]))
+    pieces = [q for q in shapely.get_parts(line) if q.length]
+    metres = lambda q: q.length * ground(float(to_lonlat(0, q.centroid.y)[1]))
+    total, main = sum(map(metres, pieces)), max(pieces, key=metres)
+    out = {"name": name or None, "kind": kind, "length_m": round(total), "intermittent": a.get("intermittent") == "yes", "osm": a.get("osm")}
+    (w, s), (e, n) = to_lonlat(*line.bounds[:2]), to_lonlat(*line.bounds[2:])
+    out["cut"] = w < EDGE[0] or s < EDGE[1] or e > EDGE[2] or n > EDGE[3]
+    c = _climb(main, k) if metres(main) >= .8 * total else {}
+    if c:   # water runs down: the profile from the source, and the drop rather than climb and descent (which are only noise here)
+        end = c["profile"][-1][0]
+        out |= {"low_m": c["low_m"], "high_m": c["high_m"], "drop_m": c["high_m"] - c["low_m"], "profile": [[end - d, e] for d, e in reversed(c["profile"])]}
+    else:   # in pieces (braids, gaps in the mapping): the drop from the ends of the pieces, without a profile
+        from . import routes
+        ends = np.array([[*to_lonlat(*q.coords[i])] for q in pieces for i in (0, -1)])
+        got = [routes.dem.sample(ends[i:i + 1, 0], ends[i:i + 1, 1]) for i in range(len(ends))]   # one by one: ends off the map have no height
+        e = np.array([float(g[0][0]) for g in got if g is not None])
+        e = e[np.isfinite(e)]
+        if len(e):
+            out |= {"low_m": round(float(e.min())), "high_m": round(float(e.max())), "drop_m": round(float(e.max() - e.min()))}
+    lines = [[[round(float(v), 6) for v in to_lonlat(*cc)] for cc in q.coords] for q in pieces]
+    return out | {"geometry": {"type": "MultiLineString", "coordinates": lines}}
+
+
+@router.get("/river")
+def api_river(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=-70), reach: float = Query(30, ge=5, le=800), streams: bool = True):
+    found = river(lat, lon, reach, streams)
+    if found is None:
+        raise HTTPException(404, "No river here")
+    return found
+
+
 @router.get("/trail")
 def api_trail(lat: float = Query(ge=43, le=46), lon: float = Query(ge=-74.5, le=-70), reach: float = Query(30, ge=5, le=800), roads: bool = False):
     found = trail(lat, lon, reach, roads)
