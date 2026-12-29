@@ -569,7 +569,7 @@ def view_class(deg):
 @router.get("/terrain/view/{az}/{z}/{x}/{y}.png")
 def view_tile(az: int, z: int, x: int, y: int, v: str | None = None, leaf: Literal["on", "off"] = "on"):
     if not 0 <= az < 360:
-        raise HTTPException(404, "No such bearing")
+        raise HTTPException(422, "Bearing must be 0-359 degrees")   # 422 like the other bearing parameter (viewpoints' az)
     _check(z, x, y)
     head = {"Cache-Control": _keep(v)}
     try:
