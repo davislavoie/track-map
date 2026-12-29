@@ -18,6 +18,7 @@ import io
 import json
 import logging
 import math
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -105,7 +106,103 @@ def layers(units: str = Query("imperial", pattern="^(imperial|metric)$")):
         out.append({"id": name, "label": label, "kind": kind, "unit": UNITS[kind][units == "metric"], **{k: tags[k] for k in ("valid_from", "valid_to", "issued", "source")},
                     "max": round(float(np.nanmax(v)), 1), "scale": [{"from": s, "color": c} for s, c in zip(steps, pal)],
                     "old": age_hours(tags, name) > old, "age_hours": round(age_hours(tags, name), 1)})
+    for model in FALL_MODELS:
+        out += fall_layers(model, units)
     return JSONResponse({"corners": corners(), "layers": out}, headers={"Cache-Control": "no-cache"})
+
+
+# ------------------------------------------------------------ the running snowfall total on the time slider
+# One fixed start (SLICE_HOURS before the last 6 h boundary) and an end that moves in 6 h steps through the measured past into the
+# forecast, like the weather apps: the total only grows, so nothing jumps back to zero at "now". Measured 6 h slices where the
+# analysis has them, forecast slices after. Layer ids fall_<model>_<i>.
+FALL_MODELS = {"nbm": ("fc6_", "NWS blend"), "hrrr": ("hrrr6_", "HRRR")}
+_six = timedelta(hours=6)
+
+
+def _slices(prefix: str) -> dict[datetime, str]:
+    out = {}
+    for p in grids.DIR.glob(f"{prefix}*.tif"):
+        try:
+            out[datetime.strptime(p.stem[len(prefix):], "%Y%m%d%H").replace(tzinfo=timezone.utc)] = p.stem
+        except ValueError:
+            pass
+    return out
+
+
+def fall_steps(model: str, now: datetime | None = None) -> tuple[datetime, datetime, list[tuple[datetime, tuple[str, ...], int]]]:
+    """(start, last 6 h boundary, [(end, slice names start..end, slices missing so far)])."""
+    obs, fc = _slices("obs6_"), _slices(FALL_MODELS[model][0])
+    now = (now or datetime.now(timezone.utc)).replace(minute=0, second=0, microsecond=0)
+    b = now - timedelta(hours=now.hour % 6)
+    start = b - timedelta(hours=grids.SLICE_HOURS)
+    out, names, miss, t = [], [], 0, start + _six
+    while t <= max([*obs, *fc, b]):
+        n = obs.get(t) or fc.get(t)
+        if n:
+            names.append(n)
+        else:
+            miss += 1
+        out.append((t, tuple(names), miss))
+        t += _six
+    while out and (not out[-1][1] or (out[-1][0] > b and len(out) > 1 and len(out[-1][1]) == len(out[-2][1]))):
+        out.pop()   # forecast hours with no data at the end (HRRR stops at 48 h)
+    return start, b, out
+
+
+def _mtimes(names) -> tuple:
+    return tuple(stamp(n) for n in names)
+
+
+def _sum(names) -> np.ndarray | None:
+    total = None
+    for n in names:
+        r = grids.read(n)
+        if r is None:
+            continue
+        a = r[0][0]
+        total = a.copy() if total is None else np.where(np.isnan(total), a, np.where(np.isnan(a), total, total + a))
+    return total
+
+
+@lru_cache(maxsize=8)
+def _fall_meta(model: str, units: str, _key: tuple) -> list[dict]:
+    start, b, steps = fall_steps(model)
+    out, total, done = [], None, 0
+    div = IN if units == "imperial" else 1
+    for i, (end, names, miss) in enumerate(steps):
+        for n in names[done:]:
+            r = grids.read(n)
+            if r is not None:
+                a = r[0][0]
+                total = a.copy() if total is None else np.where(np.isnan(total), a, np.where(np.isnan(a), total, total + a))
+        done = len(names)
+        kinds = {n.split("_")[0] for n in names}
+        fc = [grids.tags(n) for n in names if not n.startswith("obs6_")]
+        what = "Measured" if kinds <= {"obs6"} else f"Forecast ({FALL_MODELS[model][1]})" if "obs6" not in kinds else f"Measured, then forecast ({FALL_MODELS[model][1]})"
+        out.append({"id": f"fall_{model}_{i:02d}", "label": what + (f", {miss * 6} h missing" if miss else ""), "kind": "fall", "unit": UNITS["fall"][units == "metric"],
+                    "valid_from": grids.iso(start), "valid_to": grids.iso(end), "issued": (fc[-1] or {}).get("issued", "") if fc else "", "past": end <= b,
+                    "source": "NWS NOHRSC National Gridded Snowfall Analysis v2" + (f", then {fc[-1]['source']}" if fc and fc[-1] else ""),
+                    "max": round(float(np.nanmax(total / div)), 1) if total is not None and np.isfinite(total).any() else 0,
+                    "scale": [{"from": x, "color": c} for x, c in zip(SCALES["fall"][units], palette("fall"))], "old": False, "timeline": model})
+    return out
+
+
+def _fall_key(model: str) -> tuple:
+    start, b, steps = fall_steps(model)
+    names = steps[-1][1] if steps else ()
+    return (b, names, _mtimes(names))
+
+
+def fall_layers(model: str, units: str) -> list[dict]:
+    return _fall_meta(model, units, _fall_key(model))
+
+
+@lru_cache(maxsize=80)
+def fall_picture(names: tuple, units: str, _stamp: tuple) -> bytes:
+    a = _sum(names)
+    if a is None:
+        a = np.full(grids.SHAPE, np.nan, "float32")
+    return png(colorize(finer(a / (IN if units == "imperial" else 1)), SCALES["fall"][units], palette("fall")))
 
 
 def colorize(v: np.ndarray, steps, palette) -> np.ndarray:
@@ -134,6 +231,12 @@ def stamp(name: str) -> int:
 
 @router.get("/layer/{name}.png")
 def layer_png(name: str, units: str = Query("imperial", pattern="^(imperial|metric)$")):
+    if m := re.fullmatch(r"fall_(nbm|hrrr)_(\d\d)", name):
+        steps = fall_steps(m[1])[2]
+        if int(m[2]) >= len(steps):
+            raise HTTPException(404, "No such step")
+        names = steps[int(m[2])][1]
+        return picture(fall_picture(names, units, _mtimes(names)))
     at = name in LAYERS and stamp(name)
     if not at:
         raise HTTPException(404, "No such layer, or not downloaded yet")
@@ -210,6 +313,8 @@ def warm_up(_store):
             layer_picture(name, "imperial", at)
             if LAYERS[name][1] == "wind":
                 arrows(name, 14, at)
+    for end, names, _ in fall_steps("nbm")[2]:
+        fall_picture(names, "imperial", _mtimes(names))
 
 
 async def keep_radar():

@@ -20,6 +20,7 @@ export function init(ctx) {
   const layerInfo = id => info?.layers.find(l => l.id === id);
   const ready = () => !!map.getSource('tracks');
   const saved = JSON.parse(localStorage.getItem('snow-dock') || '{}');
+  if (/^(fall_|obs_\d|fc_|hrrr_)/.test(saved.at?.['snow-fall'] || '')) delete saved.at['snow-fall'];   // running-total steps move every 6 h: open on "now" again
   const keep = () => localStorage.setItem('snow-dock', JSON.stringify(dock.s));
 
   async function loadInfo(force) {
@@ -68,15 +69,18 @@ export function init(ctx) {
 
   // ---------------------------------------------------------- what each layer can show
   // steps: the slider, in time order. options: a choice that changes the steps (forecast model, wind height).
-  const FALL_STEPS = [['obs_season', 'Season|Szn'], ['obs_72h', '3 days|3d'], ['obs_48h', '2 days|2d'], ['obs_24h', '1 day|1d'], ['fc_24h', '+1 day|+1d'], ['fc_48h', '+2 days|+2d'], ['fc_72h', '+3 days|+3d']];   // tick label|on a phone
-  const HRRR = { fc_24h: 'hrrr_24h', fc_48h: 'hrrr_48h' };
+  // Snowfall: the season total, then one running total from a fixed start, in 6 h steps through the measured past into the forecast
+  // (fall_<model>_<i> from the server). A tick names each day; "now" sits after the last measured step.
+  const fallLine = () => (info?.layers || []).filter(l => l.timeline === dock.s.model);
+  const dayTick = l => { const d = new Date(l.valid_to); return d.getHours() < 6 ? `${d.toLocaleDateString(undefined, { weekday: 'short' })}|${d.toLocaleDateString(undefined, { weekday: 'narrow' })}` : ''; };
+  const nowStep = () => { const f = fallLine(); return f.length ? f.filter(l => l.past).length : 0; };   // slider index of the last measured step (season is 0)
   const HOURS = [0, 6, 12, 24, 36, 48];
   const KINDS = {
     'snow-fall': {
-      title: 'Snowfall', now: 4,   // "now" sits between the last day measured and the first day forecast
+      title: 'Snowfall', get now() { return nowStep() + .5; },
       options: [['nbm', 'NWS blend'], ['hrrr', 'HRRR']], optLabel: 'Forecast model', option: () => dock.s.model,
-      steps: () => FALL_STEPS.map(([id, t]) => [dock.s.model === 'hrrr' && id.startsWith('fc') ? HRRR[id] || null : id, t]),
-      play: [1, 6], speed: 1300,
+      steps: () => [['obs_season', 'Season|Szn'], ...fallLine().map(l => [l.id, dayTick(l)])],
+      get play() { const n = fallLine().length; return n > 1 ? [1, n] : null; }, speed: 500,
     },
     'snow-depth': { title: 'Snow on the ground', steps: () => [['depth_est', 'Best estimate'], ['snodas_depth', 'Model only'], ['snodas_swe', 'Water in it']], chips: true },
     'snow-wind': {
@@ -91,7 +95,8 @@ export function init(ctx) {
   function current(key) {
     if (key === 'snow-radar') return radar.data?.frames[radar.i]?.id;
     const st = steps(key), want = dock.s.at[key];
-    const hit = st.find(([id]) => id && id === want) || st.find(([id]) => id === startAt[key]) || st.find(([id]) => id);
+    const first = key === 'snow-fall' ? st[nowStep()]?.[0] : startAt[key];   // snowfall opens on the total measured up to now
+    const hit = st.find(([id]) => id && id === want) || st.find(([id]) => id === first) || st.find(([id]) => id);
     return hit?.[0];
   }
 
@@ -158,9 +163,9 @@ export function init(ctx) {
     if (b.dataset.play !== undefined) { dock.playing ? stop() : play(); return; }
     if (b.dataset.step) { stop(); let i = index(key) + +b.dataset.step; const st = steps(key); while (st[i] && !st[i][0]) i += +b.dataset.step; go(key, i); return; }
     if (b.dataset.opt) {   // another forecast model or wind height: stay on the same time if it has it
-      const label = steps(key)[index(key)]?.[1];
+      const label = steps(key)[index(key)]?.[1], was = index(key);
       if (key === 'snow-fall') dock.s.model = b.dataset.opt; else dock.s.level = b.dataset.opt;
-      const st = steps(key), same = st.find(([id, t]) => id && t === label);
+      const st = steps(key), same = key === 'snow-fall' ? (st[was]?.[0] ? st[was] : null) : st.find(([id, t]) => id && t === label);
       dock.s.at[key] = (same || st.filter(([id]) => id).at(-1))[0];
       keep(); draw(); return;
     }

@@ -5,6 +5,7 @@
   obs_day_YYYYMMDD                     the same analysis for one day (12Z to 12Z)            cm
   fc_24h/48h/72h                       NWS National Blend of Models (NBM), ~2.5 km           cm
   hrrr_24h/48h                         HRRR, a second opinion, 3 km                          cm
+  obs6_/fc6_/hrrr6_YYYYMMDDHH          6 h slices ending then (analysis, NBM, HRRR) for the running total on the time slider   cm
   wind_sfc_HH, wind_ridge_HH           wind HH hours ahead: NBM 10 m, HRRR 850 hPa           m/s (bands u, v, gust)
 
 Every file carries valid_from, valid_to, issued and source as tags, so nothing is shown without its time.
@@ -83,6 +84,8 @@ def read(name: str):
     try:
         m = p.stat().st_mtime_ns
     except OSError:
+        with _lock:
+            _cache.pop(name, None)
         return None
     with _lock:
         hit = _cache.get(name)
@@ -238,6 +241,14 @@ def update_snowfall():
     season = sorted(f for f in files if re.fullmatch(r"sfav2_CONUS_\d{4}093012_to_\d{10}\.nc", f))
     if season:
         _save_snowfall("obs_season", season[-1], files, None, src)
+    six = {re.findall(r"\d{10}", f)[0]: f for f in files if re.fullmatch(r"sfav2_CONUS_6h_\d{10}\.nc", f)}
+    since = (now - timedelta(hours=SLICE_HOURS + 6)).strftime(_T)
+    want = {f"obs6_{t}.tif" for t in six if t >= since}
+    for t in sorted(six):
+        # later analyses revise the newest slices: fetch again for 12 h
+        if t >= since and (not (DIR / f"obs6_{t}.tif").exists() or t >= (now - timedelta(hours=12)).strftime(_T)):
+            _save_snowfall(f"obs6_{t}", six[t], files, 6, src)
+    prune("obs6_", want)
     keep = set()
     for f in sorted(f for f in files if re.fullmatch(r"sfav2_CONUS_24h_\d{8}12\.nc", f))[-10:]:
         day = f[16:24]
@@ -249,6 +260,16 @@ def update_snowfall():
     for p in DIR.glob("obs_day_*.tif"):
         if p.name not in keep:
             p.unlink()
+
+
+SLICE_HOURS = 72   # how far back the running total on the time slider starts
+
+
+def prune(prefix: str, keep: set[str]):
+    """Delete the slices of one kind that are no longer wanted."""
+    for p in DIR.glob(f"{prefix}*.tif"):
+        if p.name not in keep:
+            p.unlink(missing_ok=True)
 
 
 def _save_snowfall(name, fname, files, hours, src):
@@ -305,18 +326,26 @@ def update_nbm():
     c = latest_cycle(NBM, 84)
     s = _start(c)
     have = tags("fc_72h")
-    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)):
+    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)) and any(DIR.glob("fc6_*.tif")):
         return
     src, total = "NWS National Blend of Models (NBM)", 0
-    steps = range(s + 6, s + 73, 6)
+    steps = range(s + 6 if s < 6 else s, s + 73, 6)   # plus the 6 h before the window, for when the analysis is late
     with ThreadPoolExecutor(4) as pool:
         parts = list(pool.map(lambda f: messages(NBM.format(c, f), {"s": rf":ASNOW:surface:{f - 6}-{f} hour acc fcst:$"})["s"], steps))
+    made = set()
     for f, (v, tr, crs, unit) in zip(steps, parts):
         if unit != "[m]":
             raise ValueError(f"NBM snowfall unit {unit}")
-        total = total + np.maximum(_to_grid(v * 100, tr, crs), 0)
+        part = np.maximum(_to_grid(v * 100, tr, crs), 0)
+        end = c + timedelta(hours=f)
+        write(f"fc6_{end:%Y%m%d%H}", part, valid_from=iso(end - timedelta(hours=6)), valid_to=iso(end), issued=iso(c), source=src)
+        made.add(f"fc6_{end:%Y%m%d%H}.tif")
+        if f <= s:
+            continue
+        total = total + part
         if f - s in (24, 48, 72):
             write(f"fc_{f - s}h", total, valid_from=iso(c + timedelta(hours=s)), valid_to=iso(c + timedelta(hours=f)), issued=iso(c), source=src)
+    prune("fc6_", made)
     for h in WIND_HOURS["sfc"]:
         f = s + h or 1   # there is no hour 0 in NBM
         m = messages(NBM.format(c, f), {"w": r":WIND:10 m above ground:\d+ hour fcst:$", "d": r":WDIR:10 m above ground:\d+ hour fcst:$",
@@ -337,7 +366,7 @@ def update_hrrr():
     c = latest_cycle(HRRR, 48)
     s = _start(c)
     have = tags("hrrr_48h")
-    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)):
+    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)) and any(DIR.glob("hrrr6_*.tif")):
         return
     src = "NOAA HRRR"
 
@@ -348,10 +377,20 @@ def update_hrrr():
         if unit != "[m]":
             raise ValueError(f"HRRR snowfall unit {unit}")
         return _to_grid(v * 100, tr, crs)
-    before = total(s)
+    first = s - 6 if s >= 6 else s
+    fs = list(range(first, 49, 6))
+    with ThreadPoolExecutor(4) as pool:
+        acc = dict(zip(fs, pool.map(total, fs)))   # running totals from the run's start, every 6 h
+    made = set()
+    for f in range(first + 6, 49, 6):
+        end = c + timedelta(hours=f)
+        write(f"hrrr6_{end:%Y%m%d%H}", np.maximum(acc[f] - acc[f - 6], 0), valid_from=iso(end - timedelta(hours=6)), valid_to=iso(end), issued=iso(c), source=src)
+        made.add(f"hrrr6_{end:%Y%m%d%H}.tif")
+    prune("hrrr6_", made)
+    before = acc[s]
     for h in (24, 48):
         f = min(s + h, 48)   # the run ends at 48 h, so the second window can be shorter: valid_to says so
-        write(f"hrrr_{h}h", np.maximum(total(f) - before, 0), valid_from=iso(c + timedelta(hours=s)), valid_to=iso(c + timedelta(hours=f)),
+        write(f"hrrr_{h}h", np.maximum((acc[f] if f in acc else total(f)) - before, 0), valid_from=iso(c + timedelta(hours=s)), valid_to=iso(c + timedelta(hours=f)),
               issued=iso(c), source=src)
     lon = np.degrees((TRANSFORM.c + (np.arange(SHAPE[1]) + .5) * RES) / _R)[None, :]
     for h in WIND_HOURS["ridge"]:
