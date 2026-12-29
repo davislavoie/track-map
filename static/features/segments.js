@@ -131,7 +131,7 @@ export function init(ctx) {
         <div class="st-scroll"><table><thead><tr><th>#</th><th>Date</th><th>Time</th><th>${FOOT.has(kind) ? 'Pace' : 'Speed'}</th><th>Avg HR</th></tr></thead><tbody>${list.map(e => `
         <tr><td class="sg-rank ${e.rank === 1 ? 'best' : ''}">${e.rank}</td><td><button class="st-link" data-open="${esc(e.activity)}" title="${esc(e.name)}">${short(e.start)}</button></td>
         <td>${fmt.clock(e.elapsed)}</td><td>${pace(e, kind)}</td><td>${e.hr ? num(e.hr) : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="st-note">No activity matches this segment any more.</p>'}
-      <p class="st-note">Time includes stops. Counted when a track stays within about 80 ft of the line, in the same direction.</p>
+      <p class="st-note">Time includes stops. Counted when a track stays within about ${state.units === 'imperial' ? '80 ft' : '25 m'} of the line, in the same direction.</p>
       <div class="sg-buttons"><button class="pill" data-rename>Rename</button><button class="pill" data-delete>Delete</button></div>${message ? `<p class="st-note" role="alert">${esc(message)}</p>` : ''}`;
     if (list.length > 1) trend(list);
   }

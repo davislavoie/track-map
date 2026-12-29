@@ -146,7 +146,7 @@ def route_leg(profile: str, a: tuple, b: tuple) -> dict:
             _legs.move_to_end(key)
             return _legs[key]
     if haversine(a[1], a[0], b[1], b[0]) > MAX_LEG_KM * 1000:
-        return {"problem": f"longer than {round(MAX_LEG_KM / 1.609)} miles: add a point in between"}
+        return {"problem": f"longer than {round(MAX_LEG_KM / 1.609)} miles ({MAX_LEG_KM} km): add a point in between"}
     name, extra, _ = PROFILES[profile]
     params = {"lonlats": f"{a[0]:.6f},{a[1]:.6f}|{b[0]:.6f},{b[1]:.6f}", "profile": name, "format": "geojson",
               "alternativeidx": 0, "profile:processUnusedTags": 1, **{f"profile:{k}": v for k, v in extra.items()}}
@@ -163,7 +163,7 @@ def route_leg(profile: str, a: tuple, b: tuple) -> dict:
         c = leg["coords"]
         # BRouter snaps to the nearest way however far off it is
         if max(haversine(a[1], a[0], c[0][1], c[0][0]), haversine(b[1], b[0], c[-1][1], c[-1][0])) > MAX_SNAP_M:
-            leg = {"problem": f"no usable trail or road within {round(MAX_SNAP_M * 3.281)} ft of one of these points"}
+            leg = {"problem": f"no usable trail or road within {round(MAX_SNAP_M * 3.281)} ft ({MAX_SNAP_M} m) of one of these points"}
     with _legs_lock:
         _legs[key] = leg
         while len(_legs) > 4000:
@@ -355,7 +355,7 @@ def make_plan(profile: str, points: list[dict]) -> dict:
     n = len(pos)
     total = sum(haversine(a[1], a[0], b[1], b[0]) for a, b in zip(pos, pos[1:]))
     if total > MAX_KM * 1000:
-        raise HTTPException(422, f"Routes can be up to {round(MAX_KM / 1.609)} miles")
+        raise HTTPException(422, f"Routes can be up to {round(MAX_KM / 1.609)} miles ({MAX_KM} km)")
     legs: list[dict | None] = [None] * n                  # legs[i] goes from point i-1 to i
     deadline = time.monotonic() + PLAN_SECONDS
     jobs = {i: _pool.submit(route_leg, profile, pos[i - 1], pos[i])

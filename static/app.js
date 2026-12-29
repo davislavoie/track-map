@@ -30,7 +30,7 @@ const PHONE = matchMedia('(max-width: 720px)');
 const state = {
   acts: [], byId: new Map(), tracks: null,
   cats: new Set(CATS.map(c => c.key)), q: '',
-  units: 'imperial',   // miles, feet and inches everywhere (Davis); the km switch is gone
+  units: localStorage.getItem('units') || 'imperial',
   photo: localStorage.getItem('winter-photo') ?? '2023',   // Vermont's leaf-off photos on the Winter map: a year, or '' for none
   base: BASES.includes(localStorage.getItem('base-map')) ? localStorage.getItem('base-map') : [10, 11, 0, 1, 2, 3].includes(new Date().getMonth()) ? 'winter' : 'topo',
   names: localStorage.getItem('map-names') !== '0', roads: localStorage.getItem('map-roads') !== '0', contours: localStorage.getItem('map-contours') === '1',
@@ -397,7 +397,17 @@ $('search').addEventListener('input', e => {
   if (state.q && tab !== 'activities') { tabBeforeSearch = tab; showTab('activities'); }
   else if (!state.q) { const back = tabBeforeSearch ?? (MINE ? null : HOME); tabBeforeSearch = null; if (back && back !== tab) showTab(back); }
 });
-localStorage.removeItem('units');
+$('units').addEventListener('click', () => {
+  state.units = imperial() ? 'metric' : 'imperial';
+  localStorage.setItem('units', state.units);
+  showUnits();
+  scale.setUnit(state.units);
+  setBase(state.base);   // contours and peak heights are in the map itself
+  renderList();
+  if (state.detail) renderDetail(state.detail);
+});
+function showUnits() { $('units').innerHTML = `<span class="${imperial() ? 'on' : ''}">mi</span><span class="${imperial() ? '' : 'on'}">km</span>`; }
+showUnits();
 
 // ------------------------------------------------------------ list
 const cover = new Map();   // activity -> its first photo

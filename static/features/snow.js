@@ -87,7 +87,7 @@ export function init(ctx) {
     },
     'snow-depth': { title: 'Snow on the ground', steps: () => [['depth_est', 'Best estimate'], ['snodas_depth', 'Model only'], ['snodas_swe', 'Water in it']], chips: true },
     'snow-wind': {
-      title: 'Wind', options: [['sfc', 'Ground gusts'], ['ridge', 'Ridge (~4,750 ft)']], optLabel: 'Height', option: () => dock.s.level,
+      title: 'Wind', get options() { return [['sfc', 'Ground gusts'], ['ridge', U() === 'imperial' ? 'Ridge (~4,750 ft)' : 'Ridge (~1,450 m)']]; }, optLabel: 'Height', option: () => dock.s.level,
       steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h|+${h}` : 'Now']), play: [0, 5], speed: 1300,
     },
     'snow-radar': { title: 'Radar: snow and rain', steps: () => (radar.data?.frames || []).map((f, i, a) => [f.id, i === 0 || i === a.length - 1 ? clock(f.time) : '']), radar: true },
@@ -340,7 +340,7 @@ export function init(ctx) {
     if (!ready() || !ctx.isLayerOn('snow-stations')) return;
     const data = { type: 'FeatureCollection', features: stations.map((s, i) => [s, i]).filter(([s]) => s.depth_cm != null).map(([s, i]) => ({
       type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
-      properties: { i, depth: s.depth_cm, zero: !s.depth_cm && !s.trace, icon: label(s.depth_cm ? `${T.snow(s.depth_cm, 'imperial', false)}"` : s.trace ? 'T' : '0"', !s.depth_cm) } })) };   // stations: always inches (Davis)
+      properties: { i, depth: s.depth_cm, zero: !s.depth_cm && !s.trace, icon: label(s.depth_cm ? `${T.snow(s.depth_cm, U(), false)}${T.imp(U()) ? '"' : ' cm'}` : s.trace ? 'T' : T.imp(U()) ? '0"' : '0 cm', !s.depth_cm) } })) };   // inches, or cm with the km switch
     if (map.getSource('snow-stations')) return map.getSource('snow-stations').setData(data);
     map.addSource('snow-stations', { type: 'geojson', data });
     const layout = { 'icon-image': ['get', 'icon'], 'symbol-sort-key': ['-', 0, ['get', 'depth']], 'icon-padding': 1 };
@@ -348,7 +348,7 @@ export function init(ctx) {
     map.addLayer({ id: 'snow-stations-0', type: 'symbol', source: 'snow-stations', filter: ['get', 'zero'], minzoom: 10, layout });   // bare 0" labels only close up (Davis)
   }
   ctx.addLayerToggle({ id: 'snow-stations', group: 'Snow and weather', label: 'Measured snow depth', desc: 'Stations and volunteers; tap one', show: drawStations, hide: drawStations,
-    legend: () => `Latest reading, in inches. T = trace.<br><small>NWS co-op, airports, CoCoRaHS via ACIS</small>` });
+    legend: () => `Latest reading, in ${T.imp(U()) ? 'inches' : 'cm'}. T = trace.<br><small>NWS co-op, airports, CoCoRaHS via ACIS</small>` });
 
   ctx.onStyle(() => { draw(); drawStations(); });
   setInterval(() => { if (document.visibilityState !== 'visible') return; stations = null; loadInfo(true).then(() => { if (active() !== 'snow-radar') draw(); drawStations(); }, () => {}); }, 20 * 6e4);
@@ -361,8 +361,8 @@ export function init(ctx) {
     if (!f) return false;
     const s = stations[f.properties.i];
     new ctx.maplibregl.Popup({ closeButton: false }).setLngLat(f.geometry.coordinates).setHTML(
-      `<b>${esc(title(s.name))}</b>, ${T.height(s.elev, U())}<br>${s.trace && !s.depth_cm ? 'Trace' : T.snow(s.depth_cm, 'imperial')} on the ground, ${T.day(s.depth_date)}
-       <br>${s.snow_cm == null ? 'Snowfall not reported' : `${T.snow(s.snow_cm, 'imperial')} fell in the last 10 days${s.missing_days ? ` (${s.missing_days} days not reported)` : ''}`}`).addTo(map);
+      `<b>${esc(title(s.name))}</b>, ${T.height(s.elev, U())}<br>${s.trace && !s.depth_cm ? 'Trace' : T.snow(s.depth_cm, U())} on the ground, ${T.day(s.depth_date)}
+       <br>${s.snow_cm == null ? 'Snowfall not reported' : `${T.snow(s.snow_cm, U())} fell in the last 10 days${s.missing_days ? ` (${s.missing_days} days not reported)` : ''}`}`).addTo(map);
     return true;
   });
   const title = s => s.toLowerCase().replace(/(^|[\s.-])\w/g, c => c.toUpperCase()).replace(/\b([NSEW]{1,3})\b/gi, c => (/^[nsew]+$/i.test(c) && c.length < 4 && !/^(see|new)$/i.test(c) ? c.toUpperCase() : c));

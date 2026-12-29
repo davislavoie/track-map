@@ -182,7 +182,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
         ${on.map(l => `<div class="layer-more"><b>${esc(l.label)}</b>${l.desc ? `<p>${esc(l.desc)}</p>` : ''}<div data-controls="${l.id}"></div>${l.legend ? `<div class="layer-legend">${typeof l.legend === 'function' ? l.legend() : l.legend}</div>` : ''}</div>`).join('')}</section>`;
     };
     const at = box.scrollTop;
-    const photo = state.base !== 'winter' ? '' : `<label class="photo-year">Winter photos <select data-photo>${[['', 'Snow model only'], ...Object.entries(PHOTOS).map(([y, [t]]) => [y, `Leaf-off ${t}`])]
+    const photo = state.base !== 'winter' ? '' : `<label class="photo-year">Winter photos <select data-photo>${[['', 'Snow model only'], ...Object.entries(PHOTOS).map(([y, [cm]]) => [y, `Leaf-off ${y}, ${state.units === 'imperial' ? (cm >= 30 ? '1 ft' : '6 in') : `${cm} cm`}`])]
       .map(([v, t]) => `<option value="${v}" ${String(state.photo || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
     box.innerHTML = `<section><h3>Map type</h3><div class="tiles">${BASE_NAMES.map(([k, n]) => tile(k, n, state.base === k, 'base')).join('')}</div>${photo}</section>
       ${SECTIONS.map(block).join('')}${block(['More', rest])}

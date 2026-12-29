@@ -109,8 +109,8 @@ export async function init(ctx) {
     const [lon, lat] = s.pin;
     s.from = midnight(s.day); s.to = midnight(nextDay(s.day));
     s.events = [...dayAt(lat, lon, s.from, s.to), ...ridgeEvents(lat, lon)].sort((a, b) => a.t - b.t);
-    const season = leafOn(s.day) ? 'Leaves on: every tree blocks the view.' : 'Leaves off: you see through bare hardwoods within about 300 ft; conifers and mixed woods block.';
-    note.textContent = s.hz ? `${season} Pin times use the skyline from 33 ft terrain${s.trees && s.hz.trees ? ' and lidar tree heights' : ''}. Places are ranked by how low the skyline is that way, trees included (a ledge sees over the trees below it), and a long walk from likely parking costs a little.`
+    const season = leafOn(s.day) ? 'Leaves on: every tree blocks the view.' : 'Leaves off: you see through bare hardwoods within about ${ctx.state.units === 'imperial' ? '300 ft' : '100 m'}; conifers and mixed woods block.';
+    note.textContent = s.hz ? `${season} Pin times use the skyline from ${ctx.state.units === 'imperial' ? '33 ft' : '10 m'} terrain${s.trees && s.hz.trees ? ' and lidar tree heights' : ''}. Places are ranked by how low the skyline is that way, trees included (a ledge sees over the trees below it), and a long walk from likely parking costs a little.`
       : `${season} No terrain model at the pin: its times are for a flat horizon.`;
     loadHorizon();
   }

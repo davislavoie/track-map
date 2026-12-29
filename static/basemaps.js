@@ -16,7 +16,7 @@ const PUBLIC = 'public' in (globalThis.document?.documentElement?.dataset || {})
 const WORLD = PUBLIC
   ? { tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'], maxzoom: 16, credit: 'USDA, <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>: Orthoimagery' }
   : { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], maxzoom: 19, credit: '© Esri, Maxar, Earthstar Geographics' };
-export const PHOTOS = { 2024: ['2024, 1 ft', 19], 2023: ['2023, 6 in', 20], 2022: ['2022, 1 ft', 19] };
+export const PHOTOS = { 2024: [30, 19], 2023: [15, 20], 2022: [30, 19] };
 const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
   winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c', stream: '#3b8bf0', streamEdge: 'rgba(255,255,255,.55)' },
