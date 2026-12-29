@@ -75,6 +75,7 @@ def places(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "DB", db)
     from app.features import spots
     monkeypatch.setattr(P, "SPOTS", tmp_path / "spots.json.gz")     # the finder's lines: none unless a test writes them
+    monkeypatch.setattr(P, "TOWNS", tmp_path / "towns.json")         # towns: none unless a test writes them
     monkeypatch.setattr(spots, "base", lambda: json.loads(gzip.decompress((tmp_path / "spots.json.gz").read_bytes())) if (tmp_path / "spots.json.gz").exists() else {"spots": []})
     monkeypatch.setitem(P._state, "stamp", None)
     monkeypatch.setitem(P._state, "index", None)
@@ -242,3 +243,13 @@ def test_finder_lines_are_found_and_open_their_best(places, tmp_path):
     P._state["stamp"] = None
     got = [r for r in P.search("above ranch brook") if r["kind"] == "line"]
     assert len(got) == 1 and got[0]["line"] == "best" and got[0]["bbox"]      # neighbours with one name: one result, the best line
+
+
+def test_towns(places, tmp_path):
+    t = lambda i, name, place, label, lat, lon: {"osm": i, "name": name, "place": place, "label": label, "lat": lat, "lon": lon, "pop": None}
+    (tmp_path / "towns.json").write_text(json.dumps({"towns": [t(1, "Stowe", "town", "Town", 44.465, -72.685), t(2, "Lake Elmore", "hamlet", "Hamlet", 44.54, -72.53)]}))
+    P._state["stamp"] = None
+    r = P.search("stowe")[0]
+    assert r["name"] == "Stowe" and r["kind"] == "town" and r["label"] == "Town" and "bbox" not in r
+    assert P.search("lake elmore")[0]["label"] == "Lake or pond"      # a hamlet comes after the lake of the same name
+    assert "Lake Elmore" in names(P.search("lake elmore"))

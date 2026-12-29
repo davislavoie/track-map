@@ -8,8 +8,8 @@ from app.features import powder
 
 def test_table_fades_out_below_the_threshold():
     t = powder.table()
-    assert t.shape == (256, 4) and t[0, 3] == 0 and t[int(.4 * 200), 3] == 0 and t[200, 3] > 180
-    assert t[int(.88 * 200)][:3].tolist() == [122, 43, 143]
+    assert t.shape == (256, 4) and t[0, 3] == 0 and t[int(.19 * 200), 3] == 0 and t[200, 3] > 180
+    assert t[int(.43 * 200)][:3].tolist() == [122, 43, 143]
 
 
 def test_endpoints_without_data(tmp_path, monkeypatch):

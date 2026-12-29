@@ -118,7 +118,7 @@ export function init(ctx) {
   }
   function fly(p) {
     if (p.bbox) return ctx.fitTo(p.bbox);
-    map.flyTo({ center: [p.lon, p.lat], zoom: 14, padding: padding(), duration: 1400, essential: true });
+    map.flyTo({ center: [p.lon, p.lat], zoom: p.kind === 'town' ? 12.5 : 14, padding: padding(), duration: 1400, essential: true });
   }
   function choose(p) {
     if (!p) return;

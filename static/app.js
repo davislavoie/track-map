@@ -391,7 +391,12 @@ $('chips').addEventListener('click', e => {
   applyFilter();
 });
 $('chips').addEventListener('mousedown', e => e.shiftKey && e.preventDefault()); // no text selection
-$('search').addEventListener('input', e => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); if (!MINE) showTab(state.q ? 'activities' : HOME); });
+let tabBeforeSearch = null;   // typing shows the results (on the Activities tab) from any tab; clearing goes back
+$('search').addEventListener('input', e => {
+  state.q = e.target.value.trim().toLowerCase(); applyFilter();
+  if (state.q && tab !== 'activities') { tabBeforeSearch = tab; showTab('activities'); }
+  else if (!state.q) { const back = tabBeforeSearch ?? (MINE ? null : HOME); tabBeforeSearch = null; if (back && back !== tab) showTab(back); }
+});
 $('units').addEventListener('click', () => {
   state.units = imperial() ? 'metric' : 'imperial';
   localStorage.setItem('units', state.units);

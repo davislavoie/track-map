@@ -325,17 +325,19 @@ export function init(ctx) {
   async function drawStations() {
     if (!ready()) return;
     if (!ctx.isLayerOn('snow-stations')) {
-      if (map.getLayer('snow-stations')) { map.removeLayer('snow-stations'); map.removeSource('snow-stations'); }
+      if (map.getLayer('snow-stations')) { map.removeLayer('snow-stations'); map.removeLayer('snow-stations-0'); map.removeSource('snow-stations'); }
       return;
     }
     try { stations ??= (await ctx.json('api/snow/stations')).stations; } catch (e) { stations = null; console.error('stations', e); return; }
     if (!ready() || !ctx.isLayerOn('snow-stations')) return;
     const data = { type: 'FeatureCollection', features: stations.map((s, i) => [s, i]).filter(([s]) => s.depth_cm != null).map(([s, i]) => ({
       type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
-      properties: { i, depth: s.depth_cm, icon: label(s.depth_cm ? `${T.snow(s.depth_cm, 'imperial', false)}"` : s.trace ? 'T' : '0"', !s.depth_cm) } })) };   // stations: always inches (Davis)
+      properties: { i, depth: s.depth_cm, zero: !s.depth_cm && !s.trace, icon: label(s.depth_cm ? `${T.snow(s.depth_cm, 'imperial', false)}"` : s.trace ? 'T' : '0"', !s.depth_cm) } })) };   // stations: always inches (Davis)
     if (map.getSource('snow-stations')) return map.getSource('snow-stations').setData(data);
     map.addSource('snow-stations', { type: 'geojson', data });
-    map.addLayer({ id: 'snow-stations', type: 'symbol', source: 'snow-stations', layout: { 'icon-image': ['get', 'icon'], 'symbol-sort-key': ['-', 0, ['get', 'depth']], 'icon-padding': 1 } });
+    const layout = { 'icon-image': ['get', 'icon'], 'symbol-sort-key': ['-', 0, ['get', 'depth']], 'icon-padding': 1 };
+    map.addLayer({ id: 'snow-stations', type: 'symbol', source: 'snow-stations', filter: ['!', ['get', 'zero']], layout });
+    map.addLayer({ id: 'snow-stations-0', type: 'symbol', source: 'snow-stations', filter: ['get', 'zero'], minzoom: 10, layout });   // bare 0" labels only close up (Davis)
   }
   ctx.addLayerToggle({ id: 'snow-stations', group: 'Snow and weather', label: 'Measured snow depth', desc: 'Stations and volunteers; tap one', show: drawStations, hide: drawStations,
     legend: () => `Latest reading, in inches. T = trace.<br><small>NWS co-op, airports, CoCoRaHS via ACIS</small>` });
@@ -347,7 +349,7 @@ export function init(ctx) {
   let armed = false, marker = null;
   ctx.onMapClick(e => {
     if (armed) { arm(false); report(e.lngLat.lat, e.lngLat.lng); return true; }
-    const f = map.getLayer('snow-stations') && map.queryRenderedFeatures(e.point, { layers: ['snow-stations'] })[0];
+    const f = map.getLayer('snow-stations') && map.queryRenderedFeatures(e.point, { layers: ['snow-stations', 'snow-stations-0'] })[0];
     if (!f) return false;
     const s = stations[f.properties.i];
     new ctx.maplibregl.Popup({ closeButton: false }).setLngLat(f.geometry.coordinates).setHTML(

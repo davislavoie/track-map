@@ -20,9 +20,11 @@ from . import terrain
 
 router = APIRouter(prefix="/powder")
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
-SHOW = .45            # below this the colour fades away: the map should point at the few good places, not tint everything
+SHOW = .20            # below this the colour fades away: about the best 2% of Vermont's ground shows, the best 1% in full colour
+# (the index is a geometric mean of many 0-1 factors, so real values sit low: 99th percentile .25, 99.9th .43; .45 showed almost nothing)
 # light to dark through the sunset: gold, orange, rose, plum (the same family as the ski finder's lines)
-STOPS = [(.45, (255, 197, 61, 0)), (.55, (255, 197, 61, 120)), (.65, (245, 118, 26, 165)), (.75, (212, 56, 108, 190)), (.88, (122, 43, 143, 210))]
+STOPS = [(.20, (255, 197, 61, 0)), (.24, (255, 197, 61, 120)), (.29, (245, 118, 26, 165)), (.35, (212, 56, 108, 190)), (.43, (122, 43, 143, 210))]
+LOOK = 2              # bump when SHOW/STOPS change: tiles are cached as immutable under the version
 
 
 @lru_cache(1)
@@ -65,4 +67,4 @@ def season():
 @router.get("/info")
 def info():
     p = GEO / "grid/powder_stash.tif"
-    return {"ready": p.exists(), "version": int(p.stat().st_mtime) if p.exists() else None}
+    return {"ready": p.exists(), "version": f"{int(p.stat().st_mtime)}-{LOOK}" if p.exists() else None}

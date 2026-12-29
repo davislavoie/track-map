@@ -3,7 +3,7 @@
   GET /api/places?q=...&lat=&lon=   {"places": [{"name", "kind", "label", "lat", "lon", "ele_m"?, "bbox"?}]}, at most 8
 
 Names come from the land store (GEO_DIR/land/land.sqlite, table feat: peaks, named trails, ski runs, parking, huts, lakes,
-trailheads, resorts), from resorts.json, and from the finder's ski lines (GEO_DIR/spots/spots.json.gz: "above Ranch Brook" finds
+trailheads, resorts), from resorts.json, towns and villages (GEO_DIR/land/towns.json, pipeline/towns.py), and from the finder's ski lines (GEO_DIR/spots/spots.json.gz: "above Ranch Brook" finds
 them; a result carries "line", the id the page opens like a share link). Segments of one name that are near each other are one place with a bbox.
 The index is built on first use and rebuilt when the sqlite file changes. A missing file gives no places, not an error.
 """
@@ -31,6 +31,7 @@ router = APIRouter()
 GEO = Path(os.getenv("GEO_DIR", Path.home() / ".cache/track-map-data"))
 DB = GEO / "land" / "land.sqlite"
 SPOTS = GEO / "spots" / "spots.json.gz"
+TOWNS = GEO / "land" / "towns.json"     # pipeline/towns.py
 RESORTS = json.loads(Path(__file__).with_name("resorts.json").read_text())["resorts"]
 R = 6378137.0
 MERGE_M = 2000            # same name and kind this close: one place
@@ -46,7 +47,7 @@ SKI = {"glade": "Glade", "skitour": "Backcountry ski line", "backcountry": "Back
 HUT = {"shelter": "Shelter", "alpine_hut": "Hut", "wilderness_hut": "Hut"}
 WATER = {"lake", "pond", "reservoir", "water", "pool", "quarry_lake", "lagoon", "cove", "basin"}
 # how much a kind matters when names tie (lower first)
-IMPORTANCE = {"peak": 0, "resort": 1, "saddle": 2, "trail": 3, "ski": 4, "parking": 5, "trailhead": 5, "hut": 6, "water": 7, "line": 8}
+IMPORTANCE = {"town": 0, "peak": 0, "resort": 1, "saddle": 2, "trail": 3, "ski": 4, "parking": 5, "trailhead": 5, "hut": 6, "water": 7, "line": 8}
 LINE = {"trail", "ski", "line"}   # these get a bbox
 LAYERS = ("peak", "trail", "route", "piste", "parking", "hut", "water", "resort", "trailhead")
 
@@ -160,6 +161,7 @@ def _build(path: Path) -> _Index:
         items.append(_item(fid, name, k, label, [lo0, la0, lo1, la1], ele))
     for r in RESORTS:
         items.append(_item(-1 - len(items), r["name"], "resort", f"Ski resort, {r['state']}", [r["lon"], r["lat"], r["lon"], r["lat"]], None))
+    items += _towns()
     items += _lines()
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for it in items:
@@ -173,6 +175,21 @@ def _build(path: Path) -> _Index:
             entries.append(e)
     log.info("places: %d from %d rows", len(entries), len(rows))
     return _Index(entries)
+
+
+def _towns() -> list[dict]:
+    """Cities, towns and villages first among equal names; hamlets (many, often named after a lake or pond) after everything but ski lines."""
+    try:
+        towns = json.loads(TOWNS.read_text())["towns"]
+    except (OSError, ValueError, KeyError):
+        return []
+    out = []
+    for t in towns:
+        e = _item(-1_000_000 - t["osm"], t["name"], "town", t["label"], [t["lon"], t["lat"], t["lon"], t["lat"]], None)
+        if t["place"] == "hamlet":
+            e["rank"] = 7.5
+        out.append(e)
+    return out
 
 
 def _lines() -> list[dict]:
@@ -214,7 +231,11 @@ def _index() -> _Index | None:
         sp = SPOTS.stat().st_mtime_ns
     except OSError:
         sp = None
-    stamp = (st.st_mtime_ns, st.st_size, sp)
+    try:
+        tw = TOWNS.stat().st_mtime_ns
+    except OSError:
+        tw = None
+    stamp = (st.st_mtime_ns, st.st_size, sp, tw)
     if _state["stamp"] == stamp:
         return _state["index"]
     with _lock:
@@ -306,7 +327,7 @@ def search(q: str, lat: float | None = None, lon: float | None = None, limit: in
         e = idx.entries[i]
         tier = 0 if e["nname"] == qn else 1 if e["nname"].startswith(qn) else 2
         d = _km(lat, lon, e["lat"], e["lon"]) if here else 0.0
-        scored.append(((tier, IMPORTANCE.get(e["kind"], 9), d), i))
+        scored.append(((tier, e.get("rank", IMPORTANCE.get(e["kind"], 9)), d), i))
     out = []
     for _, i in heapq.nsmallest(limit, scored, key=lambda t: t[0]):
         e = idx.entries[i]
