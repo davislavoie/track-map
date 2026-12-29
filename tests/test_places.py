@@ -1,4 +1,5 @@
 """Place search on a small made-up land store: matching, ranking, merging, coordinates, rebuilds. No real data needed."""
+import gzip
 import json
 import math
 import sqlite3
@@ -72,7 +73,9 @@ def places(tmp_path, monkeypatch):
     db = tmp_path / "land.sqlite"
     make_db(db)
     monkeypatch.setattr(P, "DB", db)
-    monkeypatch.setattr(P, "SPOTS", tmp_path / "spots.json.gz")     # none unless a test writes it
+    from app.features import spots
+    monkeypatch.setattr(P, "SPOTS", tmp_path / "spots.json.gz")     # the finder's lines: none unless a test writes them
+    monkeypatch.setattr(spots, "base", lambda: json.loads(gzip.decompress((tmp_path / "spots.json.gz").read_bytes())) if (tmp_path / "spots.json.gz").exists() else {"spots": []})
     monkeypatch.setitem(P._state, "stamp", None)
     monkeypatch.setitem(P._state, "index", None)
     return db
@@ -233,7 +236,6 @@ def test_real_data_timing():
 
 
 def test_finder_lines_are_found_and_open_their_best(places, tmp_path):
-    import gzip
     line = lambda sid, score, lon: {"id": sid, "name": "Dewey Mountain, east side, above Ranch Brook", "score": score, "access": {"1": 1}, "top": 900.,
                                     "line": [[lon, 44.5], [lon + .002, 44.501]]}
     (tmp_path / "spots.json.gz").write_bytes(gzip.compress(json.dumps({"spots": [line("worse", 40, -72.80), line("best", 70, -72.801)]}).encode()))

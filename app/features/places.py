@@ -10,7 +10,6 @@ The index is built on first use and rebuilt when the sqlite file changes. A miss
 from __future__ import annotations
 
 import bisect
-import gzip
 import heapq
 import json
 import logging
@@ -178,9 +177,11 @@ def _build(path: Path) -> _Index:
 
 def _lines() -> list[dict]:
     """The finder's ski lines, best first (so a group of neighbours with one name opens its best line)."""
-    try:
-        spots = json.loads(gzip.decompress(SPOTS.read_bytes()))["spots"]
-    except (OSError, ValueError, KeyError):
+    try:   # the lines the spot finder already holds: parsing the file again here cost 1.7 GB
+        from . import spots as finder
+        spots = finder.base()["spots"]
+    except Exception:
+        log.exception("places: no ski lines")
         return []
     out = []
     for rank, sp in enumerate(sorted(spots, key=lambda x: -x.get("score", 0))):
