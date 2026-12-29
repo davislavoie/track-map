@@ -77,6 +77,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   body.append(actions, style);
   function place() {
     const el = id => document.getElementById(id);
+    for (const b of [...(document.getElementById('map-side')?.children || [])]) (b.id === 'pill-create-route' ? $('map-bottom') : $('map-top')).append(b);
     if (PHONE.matches) {
       el('locate')?.before(...['layers-btn', 'terrain'].map(el).filter(Boolean));
       if (el('pill-my-routes')) $('map-top').append(el('pill-my-routes'));
@@ -86,8 +87,33 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       actions.append(...['pill-create-route', 'pill-my-routes'].map(el).filter(Boolean));
     }
   }
-  PHONE.addEventListener('change', () => { place(); if (PHONE.matches && size === 'hidden') setPanel('normal'); });
+  PHONE.addEventListener('change', () => { place(); fit(); if (PHONE.matches && size === 'hidden') setPanel('normal'); });
   place();
+
+  // Short phone screens (an iPhone SE, any phone sideways): the right-hand column runs into Create route and the bottom panel.
+  // Then its last buttons move to a row beside its top, Create route first.
+  const side = Object.assign(document.createElement('div'), { id: 'map-side', className: 'round-stack', hidden: true });
+  $('map-top').after(side);
+  let fitting = 0;
+  function fit() {
+    cancelAnimationFrame(fitting);
+    fitting = requestAnimationFrame(() => {
+      const top = $('map-top'), bottom = $('map-bottom');
+      for (const b of [...side.children]) (b.id === 'pill-create-route' ? bottom : top).append(b);   // as place() put them
+      side.hidden = true;
+      if (!PHONE.matches) { added.takeRecords(); return; }
+      const room = () => Math.min($('panel').getBoundingClientRect().top, bottom.children.length ? bottom.getBoundingClientRect().top : innerHeight) - 8;
+      const create = document.getElementById('pill-create-route');
+      if (create && top.getBoundingClientRect().bottom > room()) { side.append(create); side.hidden = false; }
+      while (top.children.length > 2 && top.getBoundingClientRect().bottom > room()) { side.prepend(top.lastElementChild); side.hidden = false; }
+      added.takeRecords();   // our own moves: not a reason to fit again
+    });
+  }
+  addEventListener('resize', fit);
+  new ResizeObserver(fit).observe($('panel'));
+  const added = new MutationObserver(fit);   // a feature adding a button later
+  added.observe($('map-top'), { childList: true });
+  fit();
 
   // ------------------------------------------------ pills
   let menu = null;   // the open drop-down: {pill, el}
