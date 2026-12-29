@@ -150,6 +150,10 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   /** A floating bar in place of the pills (route building), and a bar along the bottom of the map. null puts things back. */
   function setToolbar(el) { $('toolbar').replaceChildren(...(el ? [el] : [])); $('toolbar').hidden = !el; $('pills').hidden = !!el; }
   const dockSize = new ResizeObserver(() => root.style.setProperty('--dock', `${$('dock').hidden ? 0 : $('dock').offsetHeight + 10}px`));
+  // On a phone, a bar marked data-full (weather, webcam viewer) takes the whole bottom of the screen: the panel with the search bar
+  // slides away while it is up and comes back when it closes.
+  const fullDock = () => body.classList.toggle('dock-full', PHONE.matches && [...docks.values()].some(d => d.hasAttribute('data-full')));
+  PHONE.addEventListener('change', () => fullDock());
   // Several bars can be up at once (weather layer, Sun & Moon, route stats, fly-through): each has a key, the newest is at the bottom.
   const docks = new Map();
   function setDock(el, key = 'main') {
@@ -159,6 +163,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     const all = [...docks.values()];
     $('dock').replaceChildren(...all.flatMap((d, i) => (i ? [Object.assign(document.createElement('hr'), { className: 'dock-gap' }), d] : [d])));
     $('dock').hidden = !all.length;
+    fullDock();
     root.style.setProperty('--dock', all.length ? `${$('dock').offsetHeight + 10}px` : '0px');
     if (el) $('dock').scrollTop = $('dock').scrollHeight;   // the bar just opened is the one to see
   }

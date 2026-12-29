@@ -86,6 +86,7 @@ export function init(ctx) {
   // ---------------------------------------------------------- the viewer (bottom bar)
   const dock = document.createElement('div');
   dock.className = 'cam-view';
+  dock.setAttribute('data-full', '');   // a phone gives it the whole bottom of the screen (ui.js setDock)
   dock.setAttribute('role', 'region');
   dock.setAttribute('aria-label', 'Webcam');
   let ticket = 0;

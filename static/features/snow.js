@@ -98,7 +98,7 @@ export function init(ctx) {
   // ---------------------------------------------------------- the dock
   const dock = {
     s: { model: 'nbm', level: 'sfc', opacity: .62, at: {}, ...saved },
-    el: el(`<div class="wx-dock" role="region" aria-label="Weather layer">
+    el: el(`<div class="wx-dock" data-full role="region" aria-label="Weather layer">
       <div class="wx-head"><div class="wx-name"><b></b><span class="wx-when"></span></div>
         <button type="button" class="wx-icon" data-more aria-expanded="false" aria-label="About this layer" title="About this layer">i</button>
         <button type="button" class="wx-icon" data-off aria-label="Turn this layer off" title="Turn off">×</button></div>

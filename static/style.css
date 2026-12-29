@@ -389,6 +389,12 @@ button:active { transform: scale(.98); }
   .tiles { grid-template-columns: repeat(5, 1fr); gap: 12px 4px; }
   .tile img { width: 56px; height: 56px; }
   #dock { left: 10px; right: 10px; bottom: calc(var(--sheet-h, 34vh) + 10px); max-height: calc(100dvh - var(--sheet-h, 34vh) - 84px - env(safe-area-inset-top)); }
+  /* weather bar or webcam viewer up (ui.js fullDock): it takes the bottom of the screen, the panel and its search bar step aside */
+  body.dock-full { --sheet-h: 0px; }
+  body.dock-full #panel { transform: translateY(105%); visibility: hidden; }
+  body.dock-full #dock { left: 0; right: 0; bottom: 0; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); max-height: calc(100dvh - 76px - env(safe-area-inset-top)); }
+  body.dock-full #map-bottom { bottom: calc(var(--dock) + 36px); }   /* above the attribution (i), as without the bar */
+  body.dock-full :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: var(--dock); }
   #map { position: absolute; }   /* a fixed #map is a stacking context that keeps map cards under the sheet */
   .legend-chip { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; color: var(--text); }
   .legend { background: none; box-shadow: none; padding: 0; }
