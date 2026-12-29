@@ -42,6 +42,9 @@ IN = 2.54
 # ------------------------------------------------------------ layers and their colours
 # Binned scales: light to dark, one direction of lightness, so more snow always looks heavier. Steps are chosen per unit.
 BLUES = ["#d3e6fb", "#a9cdf6", "#7db1ee", "#5292e2", "#2f72cc", "#2453a8", "#3d3a97", "#572b85", "#641c69", "#4a0f45", "#2c0829"]
+# Snowfall, like the weather apps: blues for a little, then yellow, orange and red for a lot, so the big totals on the ridges stand out
+# from across the state (Davis, after OpenSnow's map). Lightness turns at 8", on purpose.
+SNOWFALL = ["#cfe2f7", "#9ec5ee", "#6aa2e2", "#3a76cf", "#1f4aa6", "#ffe45c", "#ffb02e", "#f26b21", "#d62f2f", "#a3238f"]
 WINDS = ["#fde7c8", "#fbcb95", "#f5a65f", "#e67d39", "#cb5526", "#a1341f", "#74201f", "#4a1420"]
 FALL = {"imperial": [.1, 1, 2, 4, 6, 8, 12, 18, 24, 36], "metric": [.25, 2, 5, 10, 15, 20, 30, 45, 60, 90]}
 SCALES = {
@@ -62,6 +65,10 @@ LAYERS = {  # id: (label, scale, hours after which it counts as old)
     **{f"wind_{lv}_{h:02d}": (("Gusts" if lv == "sfc" else "Ridge wind") + (f", in {h} h" if h else ", now"), "wind", 12)
        for lv, hours in grids.WIND_HOURS.items() for h in hours},
 }
+
+
+def palette(kind: str) -> list[str]:
+    return WINDS if kind == "wind" else SNOWFALL if kind in ("fall", "season") else BLUES
 
 
 def shown(name: str, a: np.ndarray, units: str) -> np.ndarray:
@@ -94,7 +101,7 @@ def layers(units: str = Query("imperial", pattern="^(imperial|metric)$")):
             out.append({"id": name, "label": label, "missing": True, "error": errors.get(JOB_OF(name))})
             continue
         a, tags = r
-        v, pal, steps = shown(name, a, units), WINDS if kind == "wind" else BLUES, SCALES[kind][units]
+        v, pal, steps = shown(name, a, units), palette(kind), SCALES[kind][units]
         out.append({"id": name, "label": label, "kind": kind, "unit": UNITS[kind][units == "metric"], **{k: tags[k] for k in ("valid_from", "valid_to", "issued", "source")},
                     "max": round(float(np.nanmax(v)), 1), "scale": [{"from": s, "color": c} for s, c in zip(steps, pal)],
                     "old": age_hours(tags, name) > old, "age_hours": round(age_hours(tags, name), 1)})
@@ -136,7 +143,19 @@ def layer_png(name: str, units: str = Query("imperial", pattern="^(imperial|metr
 @lru_cache(maxsize=80)
 def layer_picture(name: str, units: str, _stamp: int) -> bytes:
     r, kind = grids.read(name), LAYERS[name][1]
-    return png(colorize(shown(name, r[0], units), SCALES[kind][units], WINDS if kind == "wind" else BLUES))
+    return png(colorize(finer(shown(name, r[0], units)), SCALES[kind][units], palette(kind)))
+
+
+FINE = 3   # the picture is drawn at 500 m / FINE so the edges between colour steps are smooth curves, not 500 m stairs when zoomed in
+
+
+def finer(v: np.ndarray) -> np.ndarray:
+    """Bilinear upsampling that keeps no-data out: the filled field and its mask are blown up together."""
+    from scipy.ndimage import zoom
+    ok = np.isfinite(v)
+    up = zoom(np.where(ok, v, 0).astype("float32"), FINE, order=1, grid_mode=True, mode="nearest")
+    w = zoom(ok.astype("float32"), FINE, order=1, grid_mode=True, mode="nearest")
+    return np.where(w > .5, up / np.maximum(w, 1e-6), np.nan)
 
 
 @router.get("/wind/{name}")
