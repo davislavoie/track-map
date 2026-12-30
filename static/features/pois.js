@@ -6,7 +6,7 @@
 import { waterHtml } from './_water_text.js';
 
 const SHELTER = {   // shelter kind: [label, colour, glyph]
-  'lean-to': ['Lean-to (3 walls)', '#d9731f', 'lean'],
+  'lean-to': ['Lean-to (3 walls)', '#8a3fa8', 'lean'],
   cabin: ['Cabin, camp or lodge (4 walls)', '#7a4a2a', 'house'],
   hut: ['Staffed or reservable hut', '#1f6fb2', 'house'],
   warming: ['Warming or emergency hut (often unlocked)', '#0e8a7e', 'house'],
