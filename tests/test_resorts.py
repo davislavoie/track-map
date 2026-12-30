@@ -192,3 +192,9 @@ def test_road_sensors_and_pictures():
     assert len(s) == 1 and (s[0]["air_c"], s[0]["road_c"], s[0]["surface"]) == (-2.8, -2.7, None)   # the stale and the impossible one are dropped
     cams = roads.parse(b"<a><cctvSnapshot id='ok'><snippet>/9j/AAAA</snippet></cctvSnapshot><cctvSnapshot id='empty'><snippet></snippet></cctvSnapshot><cctvSnapshot id='html'><snippet>PGh0bWw+</snippet></cctvSnapshot></a>")
     assert list(roads.pictures(cams)) == ["ok"]
+
+
+def test_bromley_prints_utc_as_if_it_were_local():
+    page = "<p>Updated: Wednesday, December 30th, 2026 at 12:09:48 PM</p><p>Trails Open: 5 / 48</p><p>Lifts Open: 2 / 8</p><p>17\" Season Snowfall</p>"
+    r = p.read("bromley", page, p.eastern(2026, 12, 30, 8, 10))
+    assert r["updated"] == p.eastern(2026, 12, 30, 7, 9)      # 12:09 UTC is 7:09 in Vermont, not five hours ahead
