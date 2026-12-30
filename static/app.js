@@ -1097,10 +1097,6 @@ ui = createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase, toggle3D,
   } });
 
 window.tm = map;   // handy in the browser console
-{ // the map element changes height when a phone's weather bar takes the bottom (style.css body.dock-full): redraw, keeping the top still
-  let h = $('map').offsetHeight;
-  new ResizeObserver(() => { const d = $('map').offsetHeight - h; h += d; if (!d) return; map.resize(); map.panBy([0, -d / 2], { animate: false }); }).observe($('map'));
-}
 const ctx = {
   map, maplibregl, state, fmt, esc, $, EMPTY, PHONE, DARK, darkBase, fitTo, setSheet, niceTicks, num, color, navigate, showTab, fly: startFlight, stopFly: stopFlight, flying: () => !!flight,
   currentTab: () => tab,
