@@ -29,7 +29,7 @@ export function init(ctx) {
     if (!shown) return;
     const width = (...s) => ['interpolate', ['linear'], ['zoom'], ...s], layout = { 'line-join': 'round', 'line-cap': 'round' };
     map.addSource('trail-sel', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: shown.geometry } });
-    map.addLayer({ id: 'trail-sel-edge', type: 'line', source: 'trail-sel', layout, paint: { 'line-color': shown.water ? '#ffffff' : '#1d4a5c', 'line-width': width(9, 5, 16, 10) } }, ctx.belowTracks());
+    map.addLayer({ id: 'trail-sel-edge', type: 'line', source: 'trail-sel', layout, paint: { 'line-color': shown.water ? '#ffffff' : '#14452f', 'line-width': width(9, 5, 16, 10) } }, ctx.belowTracks());
     map.addLayer({ id: 'trail-sel', type: 'line', source: 'trail-sel', layout, paint: { 'line-color': shown.water ? BLUE : GOLD, 'line-width': width(9, 3, 16, 6) } }, ctx.belowTracks());
   }
   ctx.onStyle(draw);

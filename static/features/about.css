@@ -10,3 +10,4 @@
 .about details p { margin: 8px 0 0; color: var(--text-2); }
 .about .action { width: 100%; margin-top: 14px; }
 .spots .link { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.about-art { height: 96px; margin: -22px -24px 16px; border-radius: 16px 16px 0 0; background: #0b3320 url(../art/mansfield-wide.webp) center / cover; }   /* Mansfield, pipeline/contour_art.py */

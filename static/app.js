@@ -205,7 +205,8 @@ function recolor() {
 map.on('style.load', addOverlay);
 // flyTo({padding}) leaves its padding behind, and the next fitBounds would add its own to it
 map.on('moveend', () => { const p = map.getPadding(); if (!map.isMoving() && (p.left || p.top || p.right || p.bottom)) { const c = map.unproject([map.getContainer().clientWidth / 2, map.getContainer().clientHeight / 2]); map.jumpTo({ center: c, padding: { top: 0, right: 0, bottom: 0, left: 0 } }); } });
-map.once('idle', () => document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));   // starts folded
+map.once('idle', () => { document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); $('splash')?.classList.add('gone'); });   // starts folded; the loading screen goes
+setTimeout(() => $('splash')?.classList.add('gone'), 6000);   // never longer than this
 
 function setBase(base) {
   state.base = base;

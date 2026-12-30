@@ -9,6 +9,7 @@
 .spots-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 8px 0; font-size: 13px; }
 .spots-checks label { display: flex; gap: 6px; align-items: center; }
 .spots-note { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-size: 13px; }
+.spots-empty::before { content: ""; display: block; height: 56px; margin: -10px -12px 10px; border-radius: 12px 12px 0 0; background: #0b3320 url(../art/mansfield-wide.webp) center / cover; }
 .spot { border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; }
 .spot.on { border-color: var(--sun); box-shadow: 0 0 0 1px var(--sun); }
 .spot-head { display: grid; grid-template-columns: 24px 1fr auto; gap: 0 10px; width: 100%; padding: 10px 12px; text-align: left; border: 0; background: none; }

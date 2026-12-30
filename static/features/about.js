@@ -18,7 +18,7 @@ export function init(ctx) {
     return `<a href="${esc(url)}" target="_blank" rel="noopener">Contact us</a>${about ? ` and mention <b>${esc(about)}</b>` : ''}.`;
   };
   ctx.about = line => {
-    box.innerHTML = `<h2 id="about-title">${line ? 'Report a line' : 'Before you go'}</h2>
+    box.innerHTML = `<div class="about-art" aria-hidden="true"></div><h2 id="about-title">${line ? 'Report a line' : 'Before you go'}</h2>
       ${line ? `<p>Is this line on your land, closed, unsafe or just wrong? ${reach(line)}</p><p>Landowners and land managers can ask for a line or a whole area to be taken off this map.</p>` : `
       <p><b>${esc(name)} is a beta for planning, not a guide.</b> A computer picked the ski lines from maps and lidar. Nobody has checked them on the ground.</p>
       <ul>

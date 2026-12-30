@@ -176,7 +176,7 @@ export async function init(ctx) {
       ${error ? `<div class="spots-note">${esc(error)}.</div>` : !data ? '<p class="sub">Looking…</p>' : data.spots.length ? `
         <p class="sub" aria-live="polite">${waiting ? 'Looking…' : data.shared ? 'The line from your link. Pick a list above for more.' : want.mode === 'saved' ? `${fmt0(data.total)} saved, newest first.` : `${fmt0(data.total)} in this map view. Zoom out for more. Best first.${data.updated ? ` Scored ${ago(data.updated)}.` : ''}`}</p>
         <div class="spots-cards">${numbered(data.spots).map(card).join('')}</div>
-        ${want.mode !== 'saved' && data.spots.length === want.limit && want.limit < 60 ? '<button type="button" class="action spots-more">Show more</button>' : ''}` : `<div class="spots-note">${want.mode === 'saved' ? 'Nothing saved yet. Open a ski line and press Save this line.' : 'Nothing matches. Loosen a filter or move the map.'}</div>`}
+        ${want.mode !== 'saved' && data.spots.length === want.limit && want.limit < 60 ? '<button type="button" class="action spots-more">Show more</button>' : ''}` : `<div class="spots-note spots-empty">${want.mode === 'saved' ? 'Nothing saved yet. Open a ski line and press Save this line.' : 'Nothing matches. Loosen a filter or move the map.'}</div>`}
       </div>`;
   }
 

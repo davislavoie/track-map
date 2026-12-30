@@ -1,23 +1,23 @@
 /* House style, shared with the sunset dashboard: calm near-grey surfaces, dark "ink" for what is pressed or selected, Titillium Web.
    Colour is kept for data (activity types, snow, danger). The accent is warm gold with deep teal ink (Davis, 29 Dec, from a topo-art picture he liked; orange read as Strava, blue as a river):
-   gold fills and marks (--sun, --sun-solid), a darker amber where it is text on white (--sun-text), teal icons and text on gold (--on-sun),
-   teal for pressed and selected things (--accent). The variables keep their old --sun names. */
+   gold fills and marks (--sun, --sun-solid), a darker amber where it is text on white (--sun-text), forest-green icons and text on gold
+   (--on-sun), forest green for pressed and selected things (--accent), cream for quiet backgrounds. Art: static/art (pipeline/contour_art.py). The variables keep their old --sun names. */
 @font-face { font-family: "Titillium Web"; font-weight: 400; font-display: swap; src: url(vendor/titillium-400.woff2) format("woff2"); }
 @font-face { font-family: "Titillium Web"; font-weight: 600; font-display: swap; src: url(vendor/titillium-600.woff2) format("woff2"); }
 @font-face { font-family: "Titillium Web"; font-weight: 700; font-display: swap; src: url(vendor/titillium-700.woff2) format("woff2"); }
 :root {
   color-scheme: light;
-  --page: #f2f6f8;
+  --page: #f4f2e6;          /* cream and forest green with the gold accent (29 Dec, from topo art Davis liked) */
   --surface: #ffffff;
-  --surface-2: #f2f5f8;
-  --hover: #ebeff2;
-  --line: #e2e8ed;
+  --surface-2: #f1efe1;
+  --hover: #e8e5d2;
+  --line: #e2dfcc;
   --text: #3a3b3f;
   --text-2: #6d7582;
-  --accent: #1d4a5c;        /* ink: pressed, selected, links (deep teal) */
+  --accent: #14452f;        /* ink: pressed, selected, links (forest green) */
   --on-accent: #f7f8fd;
-  --selected: rgb(58 59 63 / .08);
-  --sun: #f5b03a; --sun-text: #a5680a; --on-sun: #173b4a;
+  --selected: rgb(20 69 47 / .08);
+  --sun: #f5b03a; --sun-text: #a5680a; --on-sun: #14452f;
   --sun-tint: rgb(247 181 56 / .2); --sun-solid: #f7b538;
   --good: #008562; --bad: #d33b00; --warn: #a75d00;
   --shadow: 0 8px 24px rgb(0 0 0 / .14), 0 0 0 1px rgb(0 0 0 / .05);
@@ -34,17 +34,17 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #202125;
-    --surface: #2a2b2f;
-    --surface-2: #35363b;
-    --hover: #3d3e44;
-    --line: #43444a;
+    --page: #131d17;
+    --surface: #1a2620;
+    --surface-2: #233229;
+    --hover: #2b3d32;
+    --line: #344a3c;
     --text: #f2f4f8;
     --text-2: #a3a6ad;
-    --accent: #f2f4f8;
-    --on-accent: #202125;
+    --accent: #f4f0dc;
+    --on-accent: #14452f;
     --selected: rgb(248 250 250 / .12);
-    --sun: #ffc24d; --sun-text: #ffc24d; --on-sun: #173b4a;
+    --sun: #ffc24d; --sun-text: #ffc24d; --on-sun: #14452f;
     --sun-tint: rgb(255 194 77 / .16); --sun-solid: #ffc24d;
     --good: #2fc796; --bad: #ff7a4d; --warn: #ffbb52;
     --shadow: 0 8px 24px rgb(0 0 0 / .45), 0 0 0 1px rgb(0 0 0 / .3);
@@ -72,7 +72,7 @@ h1, h2, h3, p { margin: 0; }
 .handle { display: none; }
 
 .totals { color: var(--text-2); padding: 12px 18px 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.logo { width: 30px; height: 30px; border-radius: 8px; background: #1d4a5c; color: #f7f8fd; display: grid; place-items: center; flex: none; }
+.logo { width: 30px; height: 30px; border-radius: 8px; background: #14452f; color: #f7f8fd; display: grid; place-items: center; flex: none; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -454,3 +454,8 @@ button:active { transform: scale(.98); }
 
 /* the public map: the same page without anyone's activities */
 html[data-public] #totals, html[data-public] #list { display: none; }
+
+/* loading screen: Mansfield's real contours (pipeline/contour_art.py) until the map has drawn */
+#splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0b3320 url(art/mansfield.webp) center / cover; transition: opacity .5s, visibility .5s; }
+#splash.gone { opacity: 0; visibility: hidden; }
+#splash b { font-size: 26px; font-weight: 700; color: #f4f0dc; background: rgb(11 51 32 / .72); padding: 8px 18px; border-radius: 14px; letter-spacing: .01em; }
