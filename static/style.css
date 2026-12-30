@@ -17,7 +17,7 @@
   --accent: #1d4a5c;        /* ink: pressed, selected, links (deep teal) */
   --on-accent: #f7f8fd;
   --selected: rgb(58 59 63 / .08);
-  --sun: #f2a52c; --sun-text: #a5680a; --on-sun: #173b4a;
+  --sun: #f5b03a; --sun-text: #a5680a; --on-sun: #173b4a;
   --sun-tint: rgb(247 181 56 / .2); --sun-solid: #f7b538;
   --good: #008562; --bad: #d33b00; --warn: #a75d00;
   --shadow: 0 8px 24px rgb(0 0 0 / .14), 0 0 0 1px rgb(0 0 0 / .05);
