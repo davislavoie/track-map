@@ -238,11 +238,15 @@ def update_snowfall():
         ends = sorted(f for f in files if re.fullmatch(rf"sfav2_CONUS_{h}h_\d{{10}}\.nc", f))
         if ends:
             _save_snowfall(f"obs_{h}h", ends[-1], files, h, src)
+        if h == 72 and len(ends) > 1 and not (DIR / f"obs72prev_{ends[-2][16:26]}.tif").exists():
+            # the one before too: the newest 72 h analysis often comes out before its last 6 h slice, and the slices are scaled to one
+            _save_snowfall(f"obs72prev_{ends[-2][16:26]}", ends[-2], files, 72, src)
+            prune("obs72prev_", {f"obs72prev_{ends[-2][16:26]}.tif"})
     season = sorted(f for f in files if re.fullmatch(r"sfav2_CONUS_\d{4}093012_to_\d{10}\.nc", f))
     if season:
         _save_snowfall("obs_season", season[-1], files, None, src)
     six = {re.findall(r"\d{10}", f)[0]: f for f in files if re.fullmatch(r"sfav2_CONUS_6h_\d{10}\.nc", f)}
-    since = (now - timedelta(hours=SLICE_HOURS + 6)).strftime(_T)
+    since = (now - timedelta(hours=SLICE_HOURS + 18)).strftime(_T)   # also covers the newest 72 h analysis, which the slices are scaled to
     want = {f"obs6_{t}.tif" for t in six if t >= since}
     for t in sorted(six):
         # later analyses revise the newest slices: fetch again for 12 h

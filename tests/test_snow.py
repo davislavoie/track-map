@@ -220,3 +220,18 @@ def test_forecast_radar_frames_colour_like_radar(tmp_path, monkeypatch):
     flag, r = g.radar_read(f"fc-{name}")
     assert flag.tolist() == [[-3, 0, 3, 1]]     # no data, model noise, snow, rain
     assert r[0, 3] == 2.0
+
+
+def test_six_hour_slices_add_up_to_the_72h_analysis(tmp_path, monkeypatch):
+    monkeypatch.setattr(grids, "DIR", tmp_path)
+    snow._obs_scale.cache_clear()
+    end = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
+    one = np.ones(grids.SHAPE, "float32")
+    names = []
+    for k in range(12):
+        t = end - timedelta(hours=6 * k)
+        grids.write(f"obs6_{t:%Y%m%d%H}", one, valid_from=grids.iso(t - timedelta(hours=6)), valid_to=grids.iso(t), issued="", source="test")
+        names.append(f"obs6_{t:%Y%m%d%H}")
+    grids.write("obs_72h", one * 24, valid_from=grids.iso(end - timedelta(hours=72)), valid_to=grids.iso(end), issued="", source="test")
+    assert float(np.nanmax(snow._sum(names))) == pytest.approx(24)        # 12 x 1 cm scaled to the 72 h total
+    assert float(np.nanmax(snow._sum(names[:6]))) == pytest.approx(12)    # half way: half of it

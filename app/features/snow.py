@@ -150,16 +150,52 @@ def fall_steps(model: str, now: datetime | None = None) -> tuple[datetime, datet
 
 
 def _mtimes(names) -> tuple:
-    return tuple(stamp(n) for n in names)
+    return (*(stamp(n) for n in names), stamp("obs_72h"))   # the scaling below follows the 72 h analysis too
 
 
-def _sum(names) -> np.ndarray | None:
-    total = None
-    for n in names:
-        r = grids.read(n)
+@lru_cache(maxsize=2)
+def _obs_scale(_key: tuple):
+    """NOHRSC's 6 h analyses don't add up to its own 72 h one (often ~2" under on the ridges). Per pixel, scale the 6 h slices inside the
+    72 h window so their sum is the 72 h total: the running total then agrees with the 72 h map at its end. (window start, end, factor)."""
+    six = _slices("obs6_")
+    for name in ["obs_72h", *sorted((p.stem for p in grids.DIR.glob("obs72prev_*.tif")), reverse=True)]:   # the newest with all 12 slices here
+        r = grids.read(name)
         if r is None:
             continue
-        a = r[0][0]
+        a72, tags = r[0][0], r[1]
+        vf, vt = grids.parse(tags["valid_from"]), grids.parse(tags["valid_to"])
+        names = [n for t, n in six.items() if vf < t <= vt]
+        if len(names) == 12:
+            break
+    else:
+        return None
+    s6 = _sum(names, None)
+    f = np.where((s6 > .25) & np.isfinite(a72), a72 / np.maximum(s6, 1e-6), 1.0)
+    return vf, vt, np.clip(f, 0, 6).astype("float32")   # wide: the two analyses differ a lot place by place (5-95%: 0.2-2.1x); the 72 h one has the late reports
+
+
+def _scale():
+    key = (stamp("obs_72h"), tuple(sorted(p.name for p in grids.DIR.glob("obs72prev_*.tif"))), tuple(sorted((n, stamp(n)) for n in _slices("obs6_").values())))
+    return _obs_scale(key)
+
+
+def _part(n: str, sc) -> np.ndarray | None:
+    r = grids.read(n)
+    if r is None:
+        return None
+    a = r[0][0]
+    if sc and n.startswith("obs6_") and sc[0] < datetime.strptime(n[5:], "%Y%m%d%H").replace(tzinfo=timezone.utc) <= sc[1]:
+        a = a * sc[2]
+    return a
+
+
+def _sum(names, sc="auto") -> np.ndarray | None:
+    sc = _scale() if sc == "auto" else sc
+    total = None
+    for n in names:
+        a = _part(n, sc)
+        if a is None:
+            continue
         total = a.copy() if total is None else np.where(np.isnan(total), a, np.where(np.isnan(a), total, total + a))
     return total
 
@@ -169,11 +205,11 @@ def _fall_meta(model: str, units: str, _key: tuple) -> list[dict]:
     start, b, steps = fall_steps(model)
     out, total, done = [], None, 0
     div = IN if units == "imperial" else 1
+    sc = _scale()
     for i, (end, names, miss) in enumerate(steps):
         for n in names[done:]:
-            r = grids.read(n)
-            if r is not None:
-                a = r[0][0]
+            a = _part(n, sc)
+            if a is not None:
                 total = a.copy() if total is None else np.where(np.isnan(total), a, np.where(np.isnan(a), total, total + a))
         done = len(names)
         kinds = {n.split("_")[0] for n in names}
