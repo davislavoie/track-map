@@ -198,3 +198,35 @@ def test_bromley_prints_utc_as_if_it_were_local():
     page = "<p>Updated: Wednesday, December 30th, 2026 at 12:09:48 PM</p><p>Trails Open: 5 / 48</p><p>Lifts Open: 2 / 8</p><p>17\" Season Snowfall</p>"
     r = p.read("bromley", page, p.eastern(2026, 12, 30, 8, 10))
     assert r["updated"] == p.eastern(2026, 12, 30, 7, 9)      # 12:09 UTC is 7:09 in Vermont, not five hours ahead
+
+
+# ------------------------------------------------------------ page changes seen 30 Dec 2026
+def html_lines(*rows):
+    return "".join(f"<p>{r}</p>" for r in rows)
+
+
+def test_jay_new_snow_as_ranges():
+    page = html_lines("Wednesday December 30 at 7:37 AM", "Last 24 Hours", '6 " - 8 "', "Last 48 Hours", '11-15 "', "Last 7 Days", '12-17 "', "Season Total", '56 "',
+                      "Base Depth", '12 - 36 "', "Open Trails", "15 / 82", "Open Lifts", "7 / 9", "Primary Surface", "Packed Powder")
+    r = p.read("jay", page, p.eastern(2026, 12, 30, 9))
+    assert (r["new24_cm"], r["new48_cm"], r["season_cm"]) == (20.3, 38.1, 142.2)    # the top of each range: 8, 15, 56 in
+
+
+def test_burke_without_an_update_time():
+    page = html_lines('2"', "1 Day", '6"', "2 Days", '6"', "3 Days", '8"', "7 Days", '27"', "Season", "1/5", "Lifts", "5/41", "Trails",
+                      "MACHINE GROOMED / POWDER", "Snow Surface", "CLOSED", "Uphill Routes", '0-25"', "Base Depth")
+    r = p.read("burke", page, NOW)
+    assert (r["new24_cm"], r["season_cm"], r["lifts_open"], r["trails_open"]) == (5.1, 68.6, 1, 5) and "updated" not in r
+
+
+def test_bretton_woods_base_with_inch_marks():
+    page = html_lines("Snow & Trail Report", "Alpine Conditions", "Updated: 12/30 at 6am", "Trail Count", "14/63", "Glades Count", "0/40", "Lifts Open", "5/8",
+                      "Snow Conditions:", "Machine Groomed / Variable", "Base Depth:", '6-18"', "Recent", "Dusting", '2-3"', "Season to Date", '19"', '21-29"')
+    r = p.read("brettonwoods", page, p.eastern(2026, 12, 30, 9))
+    assert (r["base_min_cm"], r["base_max_cm"], r["new_cm"], r["trails_open"], r["trails_total"]) == (15.2, 45.7, 7.6, 14, 103)
+
+
+def test_black_average_base_and_season():
+    page = html_lines('12 TRAILS OPEN | 3/5 LIFTS OPEN | 12 GROOMED', '20-50" AVG. BASE | 0" NEW 24HR | 18" SEASON | 29° HIGH TODAY', "Conditions: Groomed")
+    r = p.read("black", page, NOW)
+    assert (r["base_min_cm"], r["base_max_cm"], r["season_cm"], r["lifts_open"]) == (50.8, 127.0, 45.7, 3)

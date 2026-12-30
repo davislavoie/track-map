@@ -178,7 +178,8 @@ def vail_lifts(page, now):
 
 def jay(page, now):
     t = lines(page)
-    inch = lambda label: inches(find(label + r"\n(\d+(?:\.\d+)?)\s*\n?" + Q, t, label)[1])
+    # a number or, since Dec 2026, a range ("6 " - 8 "", "11-15 ""): the top of it, as on the other pages that give ranges
+    inch = lambda label: inches(find(label + r"\n(?:\d+(?:\.\d+)?\s*(?:" + Q + r")?\s*[-–]\s*)?(\d+(?:\.\d+)?)\s*\n?" + Q, t, label)[1])
     up = re.search(r"Uphill travel\n?:\s*([^\n]{3,})", t, re.I)
     r = {"new24_cm": inch("Last 24 Hours"), "new48_cm": inch("Last 48 Hours"), "new7_cm": inch("Last 7 Days"), "season_cm": inch("Season Total"),
          "surface": find(r"Primary Surface\n([^\n]+)", t, "surface")[1], "uphill": up and re.split(r"(?<=[.!]) ", up[1])[0],
@@ -198,7 +199,8 @@ def burke(page, now):
     s = find(r"([^\n]+)\nSnow Surface", t, "surface")[1]
     r |= {"surface": None if s == "N/A" else s, "uphill": find(r"([^\n]+)\nUphill Routes", t, "uphill status")[1]}
     r |= base(find(r"([\d.\-– ]+)\s*" + Q + r"\nBase Depth", t, "base depth")[1])
-    r["updated"] = stamp(r"Updated (?P<mo>\d+)/(?P<d>\d+)/(?P<y>\d{4}) at (?P<h>\d+)(?::(?P<mi>\d\d))?\s*" + AP, t, now)
+    if re.search(r"Updated \d+/\d+/\d{4}", t):   # gone from the page since Dec 2026: the report is then taken as today's
+        r["updated"] = stamp(r"Updated (?P<mo>\d+)/(?P<d>\d+)/(?P<y>\d{4}) at (?P<h>\d+)(?::(?P<mi>\d\d))?\s*" + AP, t, now)
     return r
 
 
@@ -281,7 +283,7 @@ def brettonwoods(page, now):
     r = {"new24_cm": None, "new_cm": top(two("Recent")[2]), "season_cm": top(two("Season to Date")[2]),   # upper mountain; "recent" has no hours
          "surface": find(r"Snow Conditions:\n([^\n]+)", t, "surface")[1],
          "updated": stamp(r"Updated:\s*(?P<mo>\d+)/(?P<d>\d+) at (?P<h>\d+)(?::(?P<mi>\d\d))?\s*" + AP, t, now)}
-    r |= base(find(r"Base Depth:\n([\d.\-– ]+) inches", t, "base depth")[1])
+    r |= base(find(r"Base Depth:\n([\d.\-– ]+)\s*(?:inches|" + Q + ")", t, "base depth")[1])   # "6-18 inches", since Dec 2026 '6-18"' 
     a, b = open_of(r"Trail Count\n(\d+)/(\d+)", t, "trails"), open_of(r"Glades Count\n(\d+)/(\d+)", t, "glades")
     r["trails_open"], r["trails_total"] = a[0] + b[0], a[1] + b[1]
     r["lifts_open"], r["lifts_total"] = open_of(r"Lifts Open\n(\d+)/(\d+)", t, "lifts")
@@ -289,11 +291,14 @@ def brettonwoods(page, now):
 
 
 def black(page, now):
-    """A typed line: 5 TRAILS OPEN | 2/5 LIFTS OPEN | ... The season figure stays at 0 all winter, so it is left out. No date."""
+    """A typed line: 12 TRAILS OPEN | 3/5 LIFTS OPEN | ... | 20-50" AVG. BASE | 0" NEW 24HR | 18" SEASON. No date."""
     t = lines(page)
     r = {"trails_open": int(find(r"(\d+)\s*(?:/\s*\d+\s*)?TRAILS OPEN", t, "trails")[1]), "new24_cm": inches(find(r"(\d+(?:\.\d+)?)\s*" + Q + r"\s*NEW 24", t, "new snow")[1])}
     r["lifts_open"], r["lifts_total"] = open_of(r"(\d+)\s*/\s*(\d+)\s*LIFTS OPEN", t, "lifts")
-    r |= base(find(r"([\d.\-– ]+)\s*" + Q + r"\s*BASE", t, "base depth")[1])
+    r |= base(find(r"([\d.\-– ]+)\s*" + Q + r"\s*(?:AVG\.?\s*)?BASE", t, "base depth")[1])
+    m = re.search(r"(\d+(?:\.\d+)?)\s*" + Q + r"\s*SEASON", t)
+    if m and float(m[1]) > 0:   # it stayed at 0 for a while; check() drops it while it is less than the new snow
+        r["season_cm"] = inches(m[1])
     s, u = re.search(r"\nConditions:\s*([^\n]+)", t), re.search(r"Uphill Traffic:\s*([^\n]+)", t)
     return r | {"surface": s and s[1], "uphill": u and u[1]}
 
