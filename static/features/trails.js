@@ -8,7 +8,7 @@ import { waterHtml } from './_water_text.js';
 
 const LINES = ['n-trail', 'land-trails', 'land-ski', 'winter-ski', 'w-river', 'w-stream'];   // sources or layers whose lines can be clicked
 const WATER = ['w-river', 'w-stream'];
-const GREEN = '#22d36b', BLUE = '#1a73e8';   // the accent green: selection, glow, profile
+const GOLD = '#f5a524', BLUE = '#1a73e8';   // the accent gold: selection (on a teal edge), glow, profile
 const KIND = { path: 'Trail', footway: 'Footpath', bridleway: 'Bridle path', steps: 'Steps', track: 'Woods road', downhill: 'Ski run', glade: 'Glade', nordic: 'Nordic trail', skitour: 'Backcountry ski line', backcountry: 'Backcountry ski line' };
 const BUSY = ['plan', 'segments'];   // these pages use taps for themselves (the Ski tab doesn't: it is the public map's home page)
 const RUN = ['downhill', 'glade', 'nordic'];
@@ -29,8 +29,8 @@ export function init(ctx) {
     if (!shown) return;
     const width = (...s) => ['interpolate', ['linear'], ['zoom'], ...s], layout = { 'line-join': 'round', 'line-cap': 'round' };
     map.addSource('trail-sel', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: shown.geometry } });
-    map.addLayer({ id: 'trail-sel-edge', type: 'line', source: 'trail-sel', layout, paint: { 'line-color': '#ffffff', 'line-width': width(9, 5, 16, 10) } }, ctx.belowTracks());
-    map.addLayer({ id: 'trail-sel', type: 'line', source: 'trail-sel', layout, paint: { 'line-color': shown.water ? BLUE : GREEN, 'line-width': width(9, 3, 16, 6) } }, ctx.belowTracks());
+    map.addLayer({ id: 'trail-sel-edge', type: 'line', source: 'trail-sel', layout, paint: { 'line-color': shown.water ? '#ffffff' : '#1d4a5c', 'line-width': width(9, 5, 16, 10) } }, ctx.belowTracks());
+    map.addLayer({ id: 'trail-sel', type: 'line', source: 'trail-sel', layout, paint: { 'line-color': shown.water ? BLUE : GOLD, 'line-width': width(9, 3, 16, 6) } }, ctx.belowTracks());
   }
   ctx.onStyle(draw);
 
@@ -55,7 +55,7 @@ export function init(ctx) {
   }
   addEventListener('trackmap:tap', clear);
 
-  function profile(t, color = GREEN) {
+  function profile(t, color = GOLD) {
     if (!t.profile) return '';
     const end = t.profile.at(-1)[0] || 1, room = Math.max(t.high_m - t.low_m, 30), pt = ([d, e]) => `${(d / end * 260).toFixed(1)},${(52 - (e - t.low_m) / room * 48).toFixed(1)}`;
     const line = t.profile.map(pt).join(' ');
@@ -64,7 +64,7 @@ export function init(ctx) {
   function html(t) {
     const kind = [KIND[t.kind] || 'Trail', t.difficulty].filter(Boolean).join(', ');
     const facts = [`<b>${fmt.dist(t.length_m)}</b>`, ...(t.profile ? [`<b>${fmt.elev(t.gain_m)}</b> up`, `<b>${fmt.elev(t.loss_m)}</b> down`] : [])];
-    return `<div class="poi-card"><p class="poi-kind"><i style="background:${GREEN}"></i>${esc(kind)}</p><h4>${esc(t.name || 'No name on the map')}</h4>
+    return `<div class="poi-card"><p class="poi-kind"><i style="background:${GOLD}"></i>${esc(kind)}</p><h4>${esc(t.name || 'No name on the map')}</h4>
       <p>${facts.join(' · ')}</p>${profile(t)}
       ${t.profile ? `<p class="poi-mute">From the low end. Lowest ${fmt.elev(t.low_m)}, highest ${fmt.elev(t.high_m)}</p>` : ''}
       ${t.cut ? '<p>It runs off the edge of this map: only the part on it is counted</p>' : ''}
@@ -140,7 +140,7 @@ export function init(ctx) {
   const pieceKey = f => `${f.layer.id}|${JSON.stringify(f.geometry.coordinates[0])}`;
   const cached = (f, ll) => f.properties.name ? [...(whole.get(`${isWater(f)}|${f.properties.name}`) || [])].find(w => inside(w.box, ll)) : pieces.get(pieceKey(f));
   function paint(f, geometry) {
-    map.getSource('line-glow')?.setData({ type: 'Feature', properties: isWater(f) ? { color: '#9fd3ff', op: .7 } : { color: GREEN, op: .55 }, geometry });   // blue on blue needs a paler, stronger glow
+    map.getSource('line-glow')?.setData({ type: 'Feature', properties: isWater(f) ? { color: '#9fd3ff', op: .7 } : { color: GOLD, op: .55 }, geometry });   // blue on blue needs a paler, stronger glow
   }
   function rested(f, key, ll) {   // still on the same line: ask for all of it
     if (key !== glowKey) return;

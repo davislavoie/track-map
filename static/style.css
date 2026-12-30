@@ -1,6 +1,7 @@
 /* House style, shared with the sunset dashboard: calm near-grey surfaces, dark "ink" for what is pressed or selected, Titillium Web.
-   Colour is kept for data (activity types, snow, danger). Bright green is the accent: buttons, switches, selection, highlights and the hover glow on the map (Davis, 29 Dec: orange read as Strava,
-   blue as a river). The variables keep their old --sun names. */
+   Colour is kept for data (activity types, snow, danger). The accent is warm gold with deep teal ink (Davis, 29 Dec, from a topo-art picture he liked; orange read as Strava, blue as a river):
+   gold fills and marks (--sun, --sun-solid), a darker amber where it is text on white (--sun-text), teal icons and text on gold (--on-sun),
+   teal for pressed and selected things (--accent). The variables keep their old --sun names. */
 @font-face { font-family: "Titillium Web"; font-weight: 400; font-display: swap; src: url(vendor/titillium-400.woff2) format("woff2"); }
 @font-face { font-family: "Titillium Web"; font-weight: 600; font-display: swap; src: url(vendor/titillium-600.woff2) format("woff2"); }
 @font-face { font-family: "Titillium Web"; font-weight: 700; font-display: swap; src: url(vendor/titillium-700.woff2) format("woff2"); }
@@ -13,11 +14,11 @@
   --line: #e2e8ed;
   --text: #3a3b3f;
   --text-2: #6d7582;
-  --accent: #3a3b3f;        /* ink: pressed, selected, links */
+  --accent: #1d4a5c;        /* ink: pressed, selected, links (deep teal) */
   --on-accent: #f7f8fd;
   --selected: rgb(58 59 63 / .08);
-  --sun: #12a150;
-  --sun-tint: rgb(22 178 90 / .14); --sun-solid: #16b25a;
+  --sun: #f2a52c; --sun-text: #a5680a; --on-sun: #173b4a;
+  --sun-tint: rgb(247 181 56 / .2); --sun-solid: #f7b538;
   --good: #008562; --bad: #d33b00; --warn: #a75d00;
   --shadow: 0 8px 24px rgb(0 0 0 / .14), 0 0 0 1px rgb(0 0 0 / .05);
   --shadow-card: 0 0 0 1px rgb(0 0 0 / .05), 0 1px 3px rgb(0 0 0 / .06);
@@ -43,8 +44,8 @@
     --accent: #f2f4f8;
     --on-accent: #202125;
     --selected: rgb(248 250 250 / .12);
-    --sun: #3ddc84;
-    --sun-tint: rgb(61 220 132 / .16); --sun-solid: #22c06a;
+    --sun: #ffc24d; --sun-text: #ffc24d; --on-sun: #173b4a;
+    --sun-tint: rgb(255 194 77 / .16); --sun-solid: #ffc24d;
     --good: #2fc796; --bad: #ff7a4d; --warn: #ffbb52;
     --shadow: 0 8px 24px rgb(0 0 0 / .45), 0 0 0 1px rgb(0 0 0 / .3);
     --shadow-card: 0 0 0 1px rgb(255 255 255 / .06);
@@ -71,7 +72,7 @@ h1, h2, h3, p { margin: 0; }
 .handle { display: none; }
 
 .totals { color: var(--text-2); padding: 12px 18px 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.logo { width: 30px; height: 30px; border-radius: 8px; background: #3a3b3f; color: #f7f8fd; display: grid; place-items: center; flex: none; }
+.logo { width: 30px; height: 30px; border-radius: 8px; background: #1d4a5c; color: #f7f8fd; display: grid; place-items: center; flex: none; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -255,7 +256,7 @@ body.panel-hidden #panel-handle { left: 0; }
 .round-stack { position: fixed; z-index: 1; right: 14px; display: flex; flex-direction: column; gap: 10px; }
 #map-top { top: 76px; }
 #map-bottom { bottom: calc(48px + var(--dock)); }
-.round.primary { background: var(--sun-solid); color: #fff; }
+.round.primary { background: var(--sun-solid); color: var(--on-sun); }
 .rt-building #pill-my-routes { display: none; }
 
 #topbar { position: fixed; z-index: 2; top: 14px; left: calc(var(--left) + 14px); right: 14px; display: flex; gap: 8px; align-items: center; pointer-events: none; transition: left .25s var(--ease); }
@@ -265,11 +266,11 @@ body.panel-hidden #panel-handle { left: 0; }
 .pill-btn:hover { background: var(--hover); }
 .pill-btn svg { flex: none; }
 .pill-btn > svg:last-child:not(:first-child) { width: 15px; height: 15px; opacity: .6; margin-right: -4px; }
-.pill-btn.on { border-color: var(--sun); color: var(--sun); }
+.pill-btn.on { border-color: var(--sun); color: var(--sun-text); }
 .pill-btn .x { display: grid; place-items: center; width: 22px; height: 22px; margin: 0 -8px 0 0; border-radius: 50%; }
 .pill-btn .x svg { width: 14px; height: 14px; }
 .pill-btn .x:hover { background: var(--sun-tint); }
-.pill-btn.primary { background: var(--sun-solid); color: #fff; }
+.pill-btn.primary { background: var(--sun-solid); color: var(--on-sun); }
 .pill-btn.primary:hover { filter: brightness(1.07); }
 .pill-menu { position: fixed; z-index: 6; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; max-width: 330px; }
 .pill-menu p { color: var(--text-2); font-size: 12px; margin-top: 10px; }
@@ -296,7 +297,7 @@ body.panel-hidden #mini-search { display: inline-flex; }
 .tile { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12.5px; line-height: 1.15; color: var(--text); }
 .tile img { width: 62px; height: 62px; border-radius: 13px; object-fit: cover; background: var(--surface-2); outline: 2.5px solid transparent; outline-offset: 2px; transition: outline-color .15s, transform .15s var(--ease); }
 .tile:hover img { transform: scale(1.04); }
-.tile.on { color: var(--sun); font-weight: 600; }
+.tile.on { color: var(--sun-text); font-weight: 600; }
 .tile.on img { outline-color: var(--sun); }
 .layer-more { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin-top: 12px; font-size: 13px; }
 .layer-more p { color: var(--text-2); font-size: 12px; }
@@ -441,7 +442,7 @@ button:active { transform: scale(.98); }
   #map-actions .round svg, #map-style .round svg { width: 17px; height: 17px; }
   #map-style #terrain { padding: 0 13px; font-size: 13px; }
   #map-actions .lbl, #map-style .lbl { display: inline; }
-  #map-actions .round.primary { background: var(--sun-solid); color: #fff; }
+  #map-actions .round.primary { background: var(--sun-solid); color: var(--on-sun); }
   #map-actions .round.primary:hover { filter: brightness(1.07); }
   #topbar { right: 280px; }
   #map-top { top: 62px; }

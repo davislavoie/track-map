@@ -5,7 +5,7 @@
      map,                                    // MapLibre map
      onState(state, info) {},                // 'preparing' | 'flying' | 'paused' | 'stopped'; info = {line, finished}
      onTick([lon, lat], progress, info) {},  // about 15 times a second; progress 0..1 of the distance, info = {d, ele, seconds}
-     color: category => '#22d36b',           // the moving dot (accent green)
+     color: category => '#f5a524',           // the moving dot (accent gold)
      fmt: { dist: m => '', elev: m => '' },  // text in the player
      terrain: () => ({ source: 'dem', exaggeration: 1.3 }),   // what to fly over; the module calls map.setTerrain once, before it starts
      phone: () => false,                     // fewer pixels, smaller tile cache
@@ -305,7 +305,7 @@ function buildPlayer(on) {
 
 // ------------------------------------------------------------ flying
 const DOT = 'flight-dot';
-export function createFlight({ map, onState = () => {}, onTick = () => {}, color = () => '#22d36b', terrain = () => ({ source: 'dem', exaggeration: 1.3 }), phone = () => false, hide = () => undefined, adaptive = true, mount, unmount,
+export function createFlight({ map, onState = () => {}, onTick = () => {}, color = () => '#f5a524', terrain = () => ({ source: 'dem', exaggeration: 1.3 }), phone = () => false, hide = () => undefined, adaptive = true, mount, unmount,
   fmt = { dist: m => `${(m / 1000).toFixed(1)} km`, elev: m => `${Math.round(m)} m` } }) {
   let now = null, player = null, state = 'stopped', rate = 1, ours = false;   // now = the flight
   const clock = () => document.timeline?.currentTime ?? performance.now();    // the time of this frame: the same for everyone in it

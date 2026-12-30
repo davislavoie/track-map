@@ -81,7 +81,7 @@
 .wx-ticks span.on { color: var(--text); font-weight: 700; }
 .wx-ticks span.off { opacity: .35; text-decoration: line-through; }
 .wx-now { position: absolute; top: -26px; height: 14px; border-left: 2px solid var(--sun); }
-.wx-now::after { content: 'now'; position: absolute; top: -13px; left: -10px; font-size: 9px; font-weight: 700; color: var(--sun); font-style: normal; letter-spacing: .03em; }
+.wx-now::after { content: 'now'; position: absolute; top: -13px; left: -10px; font-size: 9px; font-weight: 700; color: var(--sun-text); font-style: normal; letter-spacing: .03em; }
 .wx-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
 .wx-bar i { flex: 1; }
 .wx-bar-n { display: flex; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; margin-top: 2px; }

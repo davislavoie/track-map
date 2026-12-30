@@ -12,9 +12,9 @@
 .spot { border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; }
 .spot.on { border-color: var(--sun); box-shadow: 0 0 0 1px var(--sun); }
 .spot-head { display: grid; grid-template-columns: 24px 1fr auto; gap: 0 10px; width: 100%; padding: 10px 12px; text-align: left; border: 0; background: none; }
-.spot-n { width: 24px; height: 24px; border-radius: 50%; background: var(--sun); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.spot-n { width: 24px; height: 24px; border-radius: 50%; background: var(--sun); color: var(--on-sun); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .spot-head b { display: block; }
-.spot-score { color: var(--sun); text-align: right; font-weight: 600; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.spot-score { color: var(--sun-text); text-align: right; font-weight: 600; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .spot-score small { display: block; font-weight: 400; font-size: 11px; }
 .spot-body { padding: 0 12px 12px; }
 .spot-body ul { margin: 0; padding: 0; list-style: none; }

@@ -13,7 +13,7 @@
 .rt-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); }
 .rt-icon:hover { background: var(--hover); color: var(--text); }
 .rt-icon[aria-pressed="true"], .rt-icon[aria-expanded="true"] { background: var(--rt-tint); color: var(--c-route); }
-.rt-primary { background: var(--sun-solid, var(--c-route)) !important; border-color: var(--sun-solid, var(--c-route)) !important; color: #fff !important; font-weight: 600; }
+.rt-primary { background: var(--sun-solid, var(--c-route)) !important; border-color: var(--sun-solid, var(--c-route)) !important; color: var(--on-sun, #fff) !important; font-weight: 600; }
 .rt-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .rt-danger { color: var(--rt-bad) !important; }
 
