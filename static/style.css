@@ -351,7 +351,7 @@ body.panel-hidden #mini-search { display: inline-flex; }
   :root:has(#panel.sheet-full) { --sheet-h: calc(100vh - 64px); --sheet-h: calc(100dvh - 64px); }
   .handle { display: flex; justify-content: center; padding: 10px 0 8px; cursor: grab; touch-action: none; flex: none; }
   .handle span { width: 40px; height: 5px; border-radius: 3px; background: var(--line); }
-  .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 34vh); }
+  .maplibregl-ctrl-bottom-right { bottom: 34vh; }   /* fixed at the resting sheet: swiping the sheet up covers the buttons, it does not push them (Davis, 30 Dec) */
   .legend { top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: auto; max-width: 46vw; max-height: 24vh; font-size: 11px; }
   .stats { grid-template-columns: repeat(3, 1fr); }
   .stats dd { font-size: 16px; }
@@ -382,11 +382,11 @@ button:active { transform: scale(.98); }
   #map-side { top: calc(64px + env(safe-area-inset-top)); right: 64px; flex-direction: row-reverse; }   /* a row beside the column when the screen is short (ui.js fit) */
   #map-side[hidden] { display: none; }
   #map-top .round-pair { display: none; }
-  #map-bottom { bottom: calc(var(--sheet-h, 34vh) + 40px); }   /* above the attribution (i) */
+  #map-bottom { bottom: calc(34vh + 40px); }   /* above the attribution (i); stays put while the sheet moves */
   /* sheet half or fully up: room for layers, 3D and locate only, so the rest fade out instead of piling onto each other (like Strava) */
   #compass, #pill-my-routes, #pill-create-route { transition: opacity .2s, visibility .2s; }
   :root:has(#panel.sheet-half, #panel.sheet-full) :is(#compass, #pill-my-routes, #pill-create-route) { opacity: 0; visibility: hidden; }
-  .maplibregl-ctrl-bottom-left { left: 0; bottom: var(--sheet-h, 34vh); }
+  .maplibregl-ctrl-bottom-left { left: 0; bottom: 34vh; }
   .settings { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 78dvh; border-radius: 20px 20px 0 0; z-index: 7; padding-bottom: env(safe-area-inset-bottom); }
   .tiles { grid-template-columns: repeat(5, 1fr); gap: 12px 4px; }
   .tile img { width: 56px; height: 56px; }
@@ -395,10 +395,9 @@ button:active { transform: scale(.98); }
   body.dock-full { --sheet-h: 0px; }
   body.dock-full #panel { transform: translateY(105%); visibility: hidden; }
   body.dock-full #dock { left: 0; right: 0; bottom: 0; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); max-height: calc(100dvh - 76px - env(safe-area-inset-top)); }
-  /* the map ends at the bar (only its rounded corners overlap), so no pin hides under it: panning brings everything into reach */
-  body.dock-full #map { bottom: max(0px, calc(var(--dock) - 30px)); }
-  body.dock-full #map-bottom { bottom: calc(var(--dock) + 36px); }   /* fixed to the screen, not the map: above the bar and the attribution (i) */
-  body.dock-full :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: 20px; }
+  body.dock-full #map-bottom { bottom: calc(var(--dock) + 36px); }   /* above the attribution (i), as without the bar */
+  body.dock-full :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: var(--dock); }
+  /* the map itself stays put under the bar: covering pins is fine, moving them is not (Davis, 30 Dec) */
   #map { position: absolute; }   /* a fixed #map is a stacking context that keeps map cards under the sheet */
   .legend-chip { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; color: var(--text); }
   .legend { background: none; box-shadow: none; padding: 0; }

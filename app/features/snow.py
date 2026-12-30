@@ -46,6 +46,8 @@ BLUES = ["#d3e6fb", "#a9cdf6", "#7db1ee", "#5292e2", "#2f72cc", "#2453a8", "#3d3
 # Snowfall, like the weather apps: blues for a little, then yellow, orange and red for a lot, so the big totals on the ridges stand out
 # from across the state (Davis, after OpenSnow's map). Lightness turns at 8", on purpose.
 SNOWFALL = ["#cfe2f7", "#9ec5ee", "#6aa2e2", "#3a76cf", "#1f4aa6", "#ffe45c", "#ffb02e", "#f26b21", "#d62f2f", "#a3238f"]
+# temperature: blues below freezing, warm colours above, a sharp change at 32 F / 0 C (the rain/snow line)
+TEMPS = ["#4b2a7f", "#3a4ea6", "#3478bf", "#5aa3d6", "#a9d3ee", "#fde8a8", "#f9c06a", "#ef8a47", "#d9533a", "#a82a3a"]
 WINDS = ["#fde7c8", "#fbcb95", "#f5a65f", "#e67d39", "#cb5526", "#a1341f", "#74201f", "#4a1420"]
 FALL = {"imperial": [.1, 1, 2, 4, 6, 8, 12, 18, 24, 36], "metric": [.25, 2, 5, 10, 15, 20, 30, 45, 60, 90]}
 SCALES = {
@@ -54,8 +56,9 @@ SCALES = {
     "depth": {"imperial": [1, 3, 6, 12, 18, 24, 36, 48, 72, 100], "metric": [2, 8, 15, 30, 45, 60, 90, 120, 180, 250]},
     "swe": {"imperial": [.1, .5, 1, 2, 4, 6, 8, 12, 18, 24], "metric": [2, 12, 25, 50, 100, 150, 200, 300, 450, 600]},
     "wind": {"imperial": [10, 20, 30, 40, 50, 60, 80, 100], "metric": [15, 30, 50, 65, 80, 100, 130, 160]},
+    "temp": {"imperial": [-40, 0, 10, 20, 28, 32, 36, 45, 55, 65], "metric": [-40, -18, -12, -7, -2, 0, 2, 7, 13, 18]},
 }
-UNITS = {"fall": ("in", "cm", IN), "season": ("in", "cm", IN), "depth": ("in", "cm", IN), "swe": ("in water", "mm water", 25.4), "wind": ("mph", "km/h", None)}
+UNITS = {"fall": ("in", "cm", IN), "season": ("in", "cm", IN), "depth": ("in", "cm", IN), "swe": ("in water", "mm water", 25.4), "wind": ("mph", "km/h", None), "temp": ("°F", "°C", None)}
 LAYERS = {  # id: (label, scale, hours after which it counts as old)
     "depth_est": ("Snow depth, corrected with stations", "depth", 48), "snodas_depth": ("Snow depth (SNODAS model)", "depth", 48),
     "snodas_swe": ("Water in the snow (SNODAS model)", "swe", 48),
@@ -65,11 +68,12 @@ LAYERS = {  # id: (label, scale, hours after which it counts as old)
     "hrrr_24h": ("Forecast snow, next 24 h (HRRR)", "fall", 12), "hrrr_48h": ("Forecast snow, up to 48 h (HRRR)", "fall", 12),
     **{f"wind_{lv}_{h:02d}": (("Gusts" if lv == "sfc" else "Ridge wind") + (f", in {h} h" if h else ", now"), "wind", 12)
        for lv, hours in grids.WIND_HOURS.items() for h in hours},
+    **{f"temp_{h:02d}": ("Temperature" + (f", in {h} h" if h else ", now"), "temp", 12) for h in grids.TEMP_HOURS},
 }
 
 
 def palette(kind: str) -> list[str]:
-    return WINDS if kind == "wind" else SNOWFALL if kind in ("fall", "season") else BLUES
+    return WINDS if kind == "wind" else TEMPS if kind == "temp" else SNOWFALL if kind in ("fall", "season") else BLUES
 
 
 def shown(name: str, a: np.ndarray, units: str) -> np.ndarray:
@@ -77,12 +81,14 @@ def shown(name: str, a: np.ndarray, units: str) -> np.ndarray:
     kind = LAYERS[name][1]
     if kind == "wind":
         return a[2] * (2.23694 if units == "imperial" else 3.6)
+    if kind == "temp":
+        return a[0] * 1.8 + 32 if units == "imperial" else a[0]
     return a[0] / (UNITS[kind][2] if units == "imperial" else 1)
 
 
 def age_hours(tags: dict, name: str) -> float:
     """Age of what it describes: the end of an observation, the start of a forecast window, the model run for wind."""
-    t = tags["issued"] if name.startswith("wind") else tags["valid_from"] if name.startswith(("fc", "hrrr")) else tags["valid_to"]
+    t = tags["issued"] if name.startswith(("wind", "temp")) else tags["valid_from"] if name.startswith(("fc", "hrrr")) else tags["valid_to"]
     return (datetime.now(timezone.utc) - grids.parse(t)).total_seconds() / 3600
 
 
@@ -104,7 +110,7 @@ def layers(units: str = Query("imperial", pattern="^(imperial|metric)$")):
         a, tags = r
         v, pal, steps = shown(name, a, units), palette(kind), SCALES[kind][units]
         out.append({"id": name, "label": label, "kind": kind, "unit": UNITS[kind][units == "metric"], **{k: tags[k] for k in ("valid_from", "valid_to", "issued", "source")},
-                    "max": round(float(np.nanmax(v)), 1), "scale": [{"from": s, "color": c} for s, c in zip(steps, pal)],
+                    "max": round(float(np.nanmax(v)), 1), **({"min": round(float(np.nanmin(v)), 1)} if kind == "temp" else {}), "scale": [{"from": s, "color": c} for s, c in zip(steps, pal)],
                     "old": age_hours(tags, name) > old, "age_hours": round(age_hours(tags, name), 1)})
     for model in FALL_MODELS:
         out += fall_layers(model, units)
@@ -295,6 +301,42 @@ def finer(v: np.ndarray) -> np.ndarray:
     up = zoom(np.where(ok, v, 0).astype("float32"), FINE, order=1, grid_mode=True, mode="nearest")
     w = zoom(ok.astype("float32"), FINE, order=1, grid_mode=True, mode="nearest")
     return np.where(w > .5, up / np.maximum(w, 1e-6), np.nan)
+
+
+@router.get("/freezing/{name}")
+def freezing_line(name: str):
+    """The 0 C line of a temperature layer as GeoJSON lines: snow above it, rain (or a mix) below."""
+    at = LAYERS.get(name, ("", ""))[1] == "temp" and stamp(name)
+    if not at:
+        raise HTTPException(404, "No such temperature layer, or not downloaded yet")
+    return Response(freezing(name, at), media_type="application/geo+json", headers={"Cache-Control": "max-age=600"})
+
+
+@lru_cache(maxsize=20)
+def freezing(name: str, _stamp: int) -> bytes:
+    """Edges of the below-freezing area (no data filled from the nearest cell), minus the grid's own border, smoothed."""
+    import shapely
+    from rasterio.features import shapes
+    from scipy.ndimage import distance_transform_edt
+    a = grids.read(name)[0][0]
+    bad = ~np.isfinite(a)
+    if bad.all():
+        return b'{"type":"Feature","properties":{},"geometry":null}'
+    if bad.any():
+        a = a[tuple(distance_transform_edt(bad, return_distances=False, return_indices=True))]
+    rings = [shapely.geometry.shape(g).boundary for g, v in shapes((a < 0).astype("uint8"), transform=grids.TRANSFORM) if v == 1]
+    w, s_, e, n = grids.array_bounds(*grids.SHAPE, grids.TRANSFORM)
+    border = shapely.box(w, s_, e, n).exterior.buffer(grids.RES * 1.5)
+    lines = shapely.unary_union(rings).difference(border).simplify(grids.RES * .6)
+    out = []
+    for ln in getattr(lines, "geoms", [lines]):
+        if ln.is_empty or ln.length < grids.RES * 4:
+            continue
+        xy = np.asarray(ln.coords)
+        k = min(5, len(xy))   # a light running mean: the 500 m stair steps become a smooth line
+        sm = np.column_stack([np.convolve(np.pad(xy[:, i], (k // 2, k // 2), mode="edge"), np.ones(k) / k, mode="valid") for i in (0, 1)])
+        out.append([[round(math.degrees(x / grids._R), 4), round(math.degrees(2 * math.atan(math.exp(y / grids._R)) - math.pi / 2), 4)] for x, y in sm])
+    return json.dumps({"type": "Feature", "properties": {}, "geometry": {"type": "MultiLineString", "coordinates": out}}, separators=(",", ":")).encode()
 
 
 @router.get("/wind/{name}")
@@ -573,6 +615,20 @@ def weather_at(lat, lon, elev, at_once=False):
     while n > 1 and not np.isfinite(w["temp"][n - 1]):
         n -= 1
     return ({**d, "near": True} if near else d), w, n
+
+
+@router.get("/days")
+def days(lat: float = Query(ge=40, le=48), lon: float = Query(ge=-77, le=-66), elev: float | None = Query(None, ge=0, le=2000)):
+    """The next 10 days at one place: daily snow, rain, chance, low/high, gusts (Open-Meteo). Resorts outside our grid are allowed."""
+    if elev is None:
+        try:
+            elev = ground(lat, lon)
+        except Exception:
+            elev = 500
+    try:
+        return JSONResponse(point.days_ahead(lat, lon, elev), headers={"Cache-Control": "max-age=1800"})
+    except Exception as e:
+        raise HTTPException(503, f"No 10-day forecast right now ({e})") from e
 
 
 @router.get("/point")

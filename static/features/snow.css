@@ -101,3 +101,14 @@
   .wx-ticks .wx-s { display: inline; }
   .wx-two { grid-template-columns: 1fr; gap: 4px; }   /* radar: snow and rain scales one above the other, so their numbers don't touch */
 }
+
+/* next 10 days (snowDays in snow.js) */
+.snow-days-box { margin: 10px 0 4px; }
+.d-title { margin: 0 0 4px; } .d-title small { color: var(--text-2); }
+.snow-days text { text-anchor: middle; font-size: 11px; fill: var(--text-2); font-variant-numeric: tabular-nums; }
+.snow-days .d-wd { fill: var(--text); font-weight: 600; } .snow-days .d-wd.on { fill: var(--sun-text); }
+.snow-days .d-pc { font-size: 10px; }
+.snow-days .d-sn { fill: var(--text); font-weight: 700; font-size: 12px; }
+.snow-days .d-rn { fill: #2e8b57; font-size: 10px; }
+.snow-days .d-hi { fill: var(--text); font-weight: 600; }
+.snow-days .d-zero { stroke: var(--line); stroke-width: 2; }

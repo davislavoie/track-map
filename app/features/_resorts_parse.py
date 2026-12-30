@@ -226,10 +226,16 @@ def mrg(page, now):
             "updated": stamp(r"Updated:\s*[A-Z][a-z]+day (?P<mo>[A-Z][a-z]+) (?P<d>\d+), (?P<y>\d{4}) (?P<h>\d+):(?P<mi>\d\d) " + AP, t, now)}
 
 
+def utc_as_local(t: float) -> float:
+    """A time read as Vermont time that the page really printed in UTC (Bromley, seen 30 Dec 2026: "12:09 PM" at 7:09 AM)."""
+    from zoneinfo import ZoneInfo
+    return t + datetime.fromtimestamp(t, ZoneInfo("America/New_York")).utcoffset().total_seconds()
+
+
 def bromley(page, now):
     t = lines(page)
     r = {"season_cm": inches(find(r"(\d+(?:\.\d+)?)\s*" + Q + r"\s*Season Snowfall", t, "season total")[1]),
-         "updated": stamp(r"Updated:\s*[A-Z][a-z]+day, (?P<mo>[A-Z][a-z]+) (?P<d>\d+)[a-z]{2}, (?P<y>\d{4}) at (?P<h>\d+):(?P<mi>\d\d)(?::\d\d)? " + AP, t, now)}
+         "updated": utc_as_local(stamp(r"Updated:\s*[A-Z][a-z]+day, (?P<mo>[A-Z][a-z]+) (?P<d>\d+)[a-z]{2}, (?P<y>\d{4}) at (?P<h>\d+):(?P<mi>\d\d)(?::\d\d)? " + AP, t, now))}
     for key, label in (("new24_cm", "24[ -]Hour"), ("new48_cm", "48[ -]Hour"), ("new7_cm", "7[ -]Day")):   # only there once they have some
         m = re.search(r"(\d+(?:\.\d+)?)\s*" + Q + rf"\s*(?:Last )?{label}", t, re.I)
         if m:

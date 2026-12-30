@@ -148,7 +148,7 @@ export function init(ctx) {
     const s = r.sensors.map(x => `<tr><td>${esc(x.name)}<br><small>${T.imp(u) ? `${Math.round(x.km / 1.609)} mi` : `${Math.round(x.km)} km`} away, ${T.ago(x.time)}</small></td><td>${T.temp(x.road_c, u)}</td><td>${T.temp(x.air_c, u)}</td><td>${esc(x.surface || '–')}</td></tr>`);
     return `${r.closures.map(c => `<p class="rs-warn"><b>${esc(c.road || 'Road')}</b> ${esc(c.text)}</p>`).join('')}
       ${s.length ? `<table><tr><th>Road sensor</th><th>Road</th><th>Air</th><th>Surface</th></tr>${s.join('')}</table>` : ''}
-      ${!r.closures.length && !s.length ? '<p class="note">No road sensors or closures listed within ${U() === 'imperial' ? '15 miles' : '25 km'}.</p>' : ''}
+      ${!r.closures.length && !s.length ? `<p class="note">No road sensors or closures listed within ${U() === 'imperial' ? '15 miles' : '25 km'}.</p>` : ''}
       ${r.errors.length ? `<p class="note rs-old">Not everything could be read, so closures may be missing (${r.errors.map(esc).join('; ')}).</p>` : ''}
       <p class="note">${esc(r.credit)}. <a href="https://newengland511.org/" target="_blank" rel="noopener">Full road map</a></p>`;
   }
@@ -166,14 +166,15 @@ export function init(ctx) {
       <h3>Live cams</h3>${camsHtml(d.cams || [], L.cams, 'own')}${d.cams_note ? `<p class="note" style="margin-top:6px">${esc(d.cams_note)}</p>` : ''}
       <h3>Roads</h3>${d.road_note ? `<p>${esc(d.road_note)}</p>` : ''}${d.road_cams.length ? camsHtml(d.road_cams.map(c => ({ ...c, kind: 'road', src: c.url })), null, 'road') : ''}
       <div id="rs-roads" style="margin-top:8px">${roads ? roadsHtml(roads, u) : '<p class="note">Loading road weather…</p>'}</div>
-      <h3>Forecast at the top</h3>${w ? `<table class="num"><tr><th>${T.height(w.elev, u)}</th><th>Snow</th><th>Rain</th><th>Low / high</th><th>Gust</th></tr>
-        ${w.days.map(x => `<tr><td>${T.day(x.date)}${x.partial ? ' <small>rest</small>' : ''}</td><td>${T.snow(x.snow_cm, u)}</td><td>${x.rain_mm ? T.water(x.rain_mm, u) : '0'}</td><td>${T.temp(x.tmin, u)} / ${T.temp(x.tmax, u)}</td><td>${T.wind(x.gust_max, u)}</td></tr>`).join('')}</table>
+      <h3>Forecast at the top</h3>${w ? `<div id="rs-days"></div>
         <p class="note">Now ${T.temp(w.now.temp, u)}, wind ${T.compass(w.now.dir)} ${T.wind(w.now.wind, u)}. A model, fetched ${T.ago(w.fetched)}. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></p>` : '<p class="note">No forecast right now.</p>'}
       <h3>The mountain</h3>${fact ? `<p>${fact} <span class="note">(${link(f.source, 'source')})</span></p>` : ''}
       <p>${d.top ? `Lifts from ${T.height(d.base_m, u)} to ${T.height(d.top.m, u)}.` : `Base at ${T.height(d.base_m, u)}.`} <span class="note">${esc(d.elevations)}</span></p>
       ${d.phone ? `<p>Phone ${esc(d.phone)}</p>` : ''}
       ${links.length ? `<p class="rs-links" style="margin-top:8px">${links.map(([k, v]) => link(v, k)).join('')}</p>` : ''}
       <p class="note" style="margin-top:14px">Facts, links, cams and rules checked ${T.day(d.checked)}.</p>`;
+    const top = d.top || { lat: d.lat, lon: d.lon, m: d.base_m };   // the next 10 days at the top of the lifts (snow.js snowDays)
+    if (w) ctx.snowDays?.(detailEl.querySelector('#rs-days'), top.lat, top.lon, top.m);
   }
 
   detailEl.addEventListener('click', e => {

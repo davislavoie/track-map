@@ -3,7 +3,7 @@
 import * as T from './_snow_text.js';
 import { inArea } from '../area.js';
 
-const LAYERS = ['snow-depth', 'snow-fall', 'snow-wind', 'snow-radar'];   // only one picture at a time
+const LAYERS = ['snow-depth', 'snow-fall', 'snow-wind', 'snow-temp', 'snow-radar'];   // only one picture at a time
 
 export function init(ctx) {
   const { map, state, esc, $ } = ctx;
@@ -77,7 +77,7 @@ export function init(ctx) {
     return !Number.isInteger(d) ? '' : d === 0 ? 'Now' : `${d > 0 ? '+' : ''}${d} day${Math.abs(d) > 1 ? 's' : ''}|${d > 0 ? '+' : ''}${d}d`;
   };
   const nowStep = () => { const f = fallLine(); return f.length ? f.filter(l => l.past).length : 0; };   // slider index of the last measured step (season is 0)
-  const HOURS = [0, 6, 12, 24, 36, 48];
+  const HOURS = [0, 6, 12, 24, 36, 48], TEMP_HOURS = [0, 3, 6, 9, 12, 18, 24, 36, 48];
   const KINDS = {
     'snow-fall': {
       title: 'Snowfall', get now() { return nowStep() + .5; },
@@ -89,6 +89,9 @@ export function init(ctx) {
     'snow-wind': {
       title: 'Wind', get options() { return [['sfc', 'Ground gusts'], ['ridge', U() === 'imperial' ? 'Ridge (~4,750 ft)' : 'Ridge (~1,450 m)']]; }, optLabel: 'Height', option: () => dock.s.level,
       steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h|+${h}` : 'Now']), play: [0, 5], speed: 1300,
+    },
+    'snow-temp': {   // HRRR 2 m temperature moved to our ground height; the freezing line on top (snow above it, rain below)
+      title: 'Temperature', steps: () => TEMP_HOURS.map(h => [`temp_${String(h).padStart(2, '0')}`, h ? ([6, 12, 24, 48].includes(h) ? `+${h} h|+${h}` : '') : 'Now']), play: [0, TEMP_HOURS.length - 1], speed: 900,
     },
     'snow-radar': {
       title: 'Radar: snow and rain', radar: true,
@@ -231,7 +234,7 @@ export function init(ctx) {
       else if (l.missing) when = `No data${l.error ? `: ${l.error}` : ' yet'}`;
       else {
         when = l.valid_from === l.valid_to ? T.dayHour(l.valid_to) : `${T.dayHour(l.valid_from)} – ${T.dayHour(l.valid_to)}`;
-        scale = bar(l.scale, l.unit) + `<small class="wx-sub">${esc(l.label)} · most in the region ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}${l.old ? ` · <span class="snow-old">old data, ${T.ago(l.kind === 'wind' ? l.issued : l.valid_to)}</span>` : ''}</small>`;
+        scale = bar(l.scale, l.unit) + `<small class="wx-sub">${esc(l.label)} · ${l.kind === 'temp' ? `${Math.round(l.min)} to ${Math.round(l.max)} ${esc(l.unit)} in the region; the dark line is freezing` : `most in the region ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}`}${l.old ? ` · <span class="snow-old">old data, ${T.ago(['wind', 'temp'].includes(l.kind) ? l.issued : l.valid_to)}</span>` : ''}</small>`;
         about = `${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && dock.s.model === 'hrrr' ? ' HRRR runs every hour and reaches 48 hours.' : ''}`;
       }
     }
@@ -258,6 +261,7 @@ export function init(ctx) {
   async function draw() {
     const on = active();
     if (on !== 'snow-wind' && map.getLayer('snow-arrows')) { map.removeLayer('snow-arrows'); map.removeSource('snow-arrows'); }
+    if (on !== 'snow-temp' && map.getSource('snow-freeze')) { for (const id of ['snow-freeze-label', 'snow-freeze', 'snow-freeze-halo']) map.getLayer(id) && map.removeLayer(id); map.removeSource('snow-freeze'); }
     if (!on) { clearPicture(); renderDock(); return; }
     renderDock();
     if (!ready()) return;
@@ -276,7 +280,22 @@ export function init(ctx) {
         const data = await ctx.json(arrowsUrl(l));
         if (mine === drawing && active() === on && ready()) arrows(data);
       }
+      if (on === 'snow-temp') {
+        const data = await ctx.json(`api/snow/freezing/${l.id}?v=${encodeURIComponent(l.issued)}`);
+        if (mine === drawing && active() === on && ready()) freezeLine(data);
+      }
     } catch (e) { failed = e.message; renderDock(); console.error('snow layer', e); }
+  }
+
+  /** The 0 C line: a bold forest-green line on a white halo, labelled with the freezing point along it. */
+  function freezeLine(data) {
+    if (map.getSource('snow-freeze')) return map.getSource('snow-freeze').setData(data);
+    map.addSource('snow-freeze', { type: 'geojson', data });
+    const z = (a, b) => ['interpolate', ['linear'], ['zoom'], 6, a, 12, b];
+    map.addLayer({ id: 'snow-freeze-halo', type: 'line', source: 'snow-freeze', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': z(4, 7), 'line-opacity': .85 } });
+    map.addLayer({ id: 'snow-freeze', type: 'line', source: 'snow-freeze', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#14452f', 'line-width': z(1.8, 3.2) } });
+    map.addLayer({ id: 'snow-freeze-label', type: 'symbol', source: 'snow-freeze', minzoom: 8, layout: { 'symbol-placement': 'line', 'text-field': T.imp(U()) ? '32°F' : '0°C', 'text-size': 11, 'symbol-spacing': 320, 'text-font': ['Noto Sans Bold'] },
+      paint: { 'text-color': '#14452f', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
   }
 
   function arrows(data) {
@@ -332,6 +351,7 @@ export function init(ctx) {
   add('snow-depth', 'Snow depth', 'What is on the ground');
   add('snow-fall', 'Snowfall', 'Measured, and forecast up to 3 days');
   add('snow-wind', 'Wind', 'Gusts and ridge wind, now to 48 h');
+  add('snow-temp', 'Temperature', 'And the freezing line: snow above it, rain below, now to 48 h');
   add('snow-radar', 'Radar: snow and rain', 'The last 6, 24 or 72 hours, looping');
 
   // ---------------------------------------------------------- stations (drawn labels: raster base maps have no fonts)
@@ -536,6 +556,35 @@ export function init(ctx) {
   }
   ctx.snowReport = report;
 
+  // ---------------------------------------------------------- the next 10 days at one place: a chart (spot report and resort page)
+  /** Fill el with a 10-day chart for this place: snow bars in the map's snowfall colours, chance, rain, low and high. */
+  async function snowDays(el, lat, lon, elev) {
+    if (!el) return;
+    el.innerHTML = '<p class="note">Loading the next 10 days…</p>';
+    let d;
+    try { d = await ctx.json(`api/snow/days?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}${elev != null ? `&elev=${Math.round(elev)}` : ''}`); }
+    catch (e) { el.innerHTML = `<p class="note">No 10-day forecast right now (${esc(e.message)}).</p>`; return; }
+    const u = U(), F = T.imp(u), days = d.days, W = Math.max(300, el.clientWidth || 340), cw = W / days.length, BAR = 70, TOP = 30, H = TOP + BAR + 58;
+    const v = cm => (F ? cm / 2.54 : cm), most = Math.max(F ? 4 : 10, ...days.map(x => v(x.snow_cm || 0)));
+    const scale = (info?.layers || []).find(l => l.kind === 'fall' && l.scale)?.scale || [];
+    const colour = cm => { const x = v(cm); let c = '#6aa2e2'; for (const s of scale) if (x >= s.from) c = s.color; return c; };
+    const day = t => new Date(`${t}T12:00`);
+    let svg = '';
+    days.forEach((x, i) => {
+      const cx = i * cw + cw / 2, h = x.snow_cm > 0 ? Math.max(2, v(x.snow_cm) / most * BAR) : 0, wd = day(x.date).toLocaleDateString(undefined, { weekday: 'short' });
+      svg += `<text x="${cx}" y="12" class="d-wd${i === 0 ? ' on' : ''}">${i === 0 ? 'Today' : esc(wd)}</text>`
+        + `<text x="${cx}" y="24" class="d-pc">${x.chance != null ? `${x.chance}%` : ''}</text>`
+        + (h ? `<rect x="${cx - cw * .32}" y="${TOP + BAR - h}" width="${cw * .64}" height="${h}" rx="3" fill="${colour(x.snow_cm)}"/>` : `<line x1="${cx - cw * .25}" x2="${cx + cw * .25}" y1="${TOP + BAR - .5}" y2="${TOP + BAR - .5}" class="d-zero"/>`)
+        + (x.snow_cm >= .25 ? `<text x="${cx}" y="${TOP + BAR - h - 4}" class="d-sn">${T.snow(x.snow_cm, u, false)}</text>` : '')
+        + `<text x="${cx}" y="${TOP + BAR + 14}" class="d-rn">${x.rain_mm >= 1 ? `${F ? (x.rain_mm / 25.4).toFixed(2).replace(/^0/, '') : Math.round(x.rain_mm)} rain` : ''}</text>`
+        + `<text x="${cx}" y="${TOP + BAR + 32}" class="d-hi">${T.temp(x.tmax, u).replace(/[FC]$/, '')}</text><text x="${cx}" y="${TOP + BAR + 48}" class="d-lo">${T.temp(x.tmin, u).replace(/[FC]$/, '')}</text>`;
+    });
+    el.innerHTML = `<p class="d-title"><b>Next 10 days</b> <small>snow in ${F ? 'inches' : 'cm'}, chance of snow or rain, high / low at ${T.height(d.elev, u)}</small></p>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" class="snow-days" role="img" aria-label="${esc(days.map(x => `${x.date}: ${T.snow(x.snow_cm, u)} snow, ${T.temp(x.tmin, u)} to ${T.temp(x.tmax, u)}`).join('; '))}">${svg}</svg>
+      <p class="note">${esc(d.source)}, fetched ${T.ago(d.fetched)}. Past a few days these are trends, not amounts.</p>`;
+  }
+  ctx.snowDays = snowDays;
+
   function renderReport() {
     const { d, name } = shown, u = U(), w = d.weather, a = d.analysis, box = tabEl.querySelector('#snow-report');
     const seen = new Map(d.observed_days.map(x => [x.date, x.snow_cm])), i = d.info;
@@ -546,6 +595,7 @@ export function init(ctx) {
       <dl class="stats" style="margin:12px 0">
         <div><dt>On the ground</dt><dd>${T.snow(d.now.depth_est_cm, u)}</dd></div><div><dt>Fell in 72 h</dt><dd>${T.snow(d.now.snow72_cm, u)}</dd></div><div><dt>Next 48 h</dt><dd>${T.range([d.now.fc48_cm, d.now.hrrr48_cm], u)}</dd></div></dl>
       <p class="note">Depth as of ${t(i.depth_est_cm, 'valid_to')}; the SNODAS model alone says ${T.snow(d.now.depth_cm, u)}. Snowfall to ${t(i.snow72_cm, 'valid_to')}.</p>
+      <div id="snow-days" class="snow-days-box"></div>
       ${w ? `<div class="snow-chart" id="snow-hours"></div><div class="scroll"><table><tr><th>Day</th><th>Fell (analysis)</th><th>Snow (model)</th><th>Rain</th><th>Low / high</th><th>Gust</th></tr>
         ${w.daily.map(x => dayRow(x, u, seen.get(x.date) ?? null)).join('')}</table></div>
       ${a.crusts.length ? `<p style="margin-top:8px"><b>Layers, newest first</b></p>${[...a.crusts].reverse().map(c => `<p>${c.kind[0].toUpperCase()}${c.kind.slice(1)} from ${T.dayHour(c.formed)}, now under ${T.snow(c.buried_cm, u)} of later snow (before settling).</p>`).join('')}` : ''}
@@ -553,6 +603,7 @@ export function init(ctx) {
         Wind is for open ground at this height; woods see far less. "Analysis" days end at 7 am. Weather fetched ${T.ago(w.fetched)}${w.near ? ', for a place nearby: updating' : ''}. <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>` : ''}</div>`;
     box.querySelector('.close').addEventListener('click', () => { shown = null; request++; box.innerHTML = ''; marker?.remove(); marker = null; });
     if (w) drawHours(box.querySelector('#snow-hours'), w, u);
+    snowDays(box.querySelector('#snow-days'), d.lat, d.lon, d.elev);
   }
 
   /** Four small charts with one time axis: temperature, snow, rain, wind. */

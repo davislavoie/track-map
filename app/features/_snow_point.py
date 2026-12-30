@@ -365,3 +365,36 @@ def daily(w: dict, offset: int, n: int) -> list[dict]:
                     "wind_max": round(float(w["wind"][s].max()), 1), "gust_max": round(float(np.nanmax(w["gust"][s])), 1),
                     "forecast": ix[-1] >= n, "partial": ix[0] < n <= ix[-1]})
     return out
+
+
+# ------------------------------------------------------------ the next 10 days, one place (a chart on the spot report and resort page)
+DAYS_AHEAD = 10
+DAY_VARS = ["snowfall_sum", "rain_sum", "precipitation_probability_max", "temperature_2m_max", "temperature_2m_min", "wind_gusts_10m_max"]
+_days: dict = {}           # (cell, height to 50 m) -> (fetched, days); asked for one place at a time, so a small memory is enough
+_days_lock = threading.Lock()
+
+
+def days_ahead(lat: float, lon: float, elev: float) -> dict:
+    """Open-Meteo's daily forecast for 10 days (its best model mix: HRRR first, then GFS and ECMWF), at this height. Cached 3 h."""
+    c, h = cell_of(lat, lon), int(round(elev / 50) * 50)
+    with _days_lock:
+        hit = _days.get((c, h))
+    if hit and time.time() - hit[0] < TTL:
+        return hit[1]
+    if not _allow(len(DAY_VARS) / 10 * DAYS_AHEAD / 14 + .1):
+        if hit:
+            return hit[1]
+        raise RuntimeError("the free weather limit for today is used up")
+    r = requests.get("https://api.open-meteo.com/v1/forecast", headers=HEADERS, timeout=30, params={
+        "latitude": f"{c[0]:.2f}", "longitude": f"{c[1]:.2f}", "elevation": h, "daily": ",".join(DAY_VARS), "forecast_days": DAYS_AHEAD,
+        "timezone": "America/New_York", "wind_speed_unit": "ms"})
+    r.raise_for_status()
+    d = r.json()["daily"]
+    out = {"fetched": time.time(), "elev": h, "source": "Open-Meteo (best mix of models: HRRR, then GFS and ECMWF)",
+           "days": [{"date": d["time"][i], "snow_cm": d["snowfall_sum"][i], "rain_mm": d["rain_sum"][i], "chance": d["precipitation_probability_max"][i],
+                     "tmax": d["temperature_2m_max"][i], "tmin": d["temperature_2m_min"][i], "gust_max": d["wind_gusts_10m_max"][i]} for i in range(len(d["time"]))]}
+    with _days_lock:
+        if len(_days) > 2000:
+            _days.clear()
+        _days[(c, h)] = (out["fetched"], out)
+    return out
