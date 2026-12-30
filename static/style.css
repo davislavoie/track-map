@@ -1,5 +1,6 @@
 /* House style, shared with the sunset dashboard: calm near-grey surfaces, dark "ink" for what is pressed or selected, Titillium Web.
-   Colour is kept for data (activity types, snow, danger). Sunset orange marks what this map is about: the ski spot finder's scores. */
+   Colour is kept for data (activity types, snow, danger). Bright green is the accent: buttons, switches, selection, highlights and the hover glow on the map (Davis, 29 Dec: orange read as Strava,
+   blue as a river). The variables keep their old --sun names. */
 @font-face { font-family: "Titillium Web"; font-weight: 400; font-display: swap; src: url(vendor/titillium-400.woff2) format("woff2"); }
 @font-face { font-family: "Titillium Web"; font-weight: 600; font-display: swap; src: url(vendor/titillium-600.woff2) format("woff2"); }
 @font-face { font-family: "Titillium Web"; font-weight: 700; font-display: swap; src: url(vendor/titillium-700.woff2) format("woff2"); }
@@ -15,8 +16,8 @@
   --accent: #3a3b3f;        /* ink: pressed, selected, links */
   --on-accent: #f7f8fd;
   --selected: rgb(58 59 63 / .08);
-  --sun: #e07b00;
-  --sun-tint: rgb(224 123 0 / .12); --sun-solid: #e8650a;
+  --sun: #12a150;
+  --sun-tint: rgb(22 178 90 / .14); --sun-solid: #16b25a;
   --good: #008562; --bad: #d33b00; --warn: #a75d00;
   --shadow: 0 8px 24px rgb(0 0 0 / .14), 0 0 0 1px rgb(0 0 0 / .05);
   --shadow-card: 0 0 0 1px rgb(0 0 0 / .05), 0 1px 3px rgb(0 0 0 / .06);
@@ -42,8 +43,8 @@
     --accent: #f2f4f8;
     --on-accent: #202125;
     --selected: rgb(248 250 250 / .12);
-    --sun: #f39c12;
-    --sun-tint: rgb(243 156 18 / .16); --sun-solid: #ea6c10;
+    --sun: #3ddc84;
+    --sun-tint: rgb(61 220 132 / .16); --sun-solid: #22c06a;
     --good: #2fc796; --bad: #ff7a4d; --warn: #ffbb52;
     --shadow: 0 8px 24px rgb(0 0 0 / .45), 0 0 0 1px rgb(0 0 0 / .3);
     --shadow-card: 0 0 0 1px rgb(255 255 255 / .06);
