@@ -56,7 +56,7 @@ SCALES = {
     "depth": {"imperial": [1, 3, 6, 12, 18, 24, 36, 48, 72, 100], "metric": [2, 8, 15, 30, 45, 60, 90, 120, 180, 250]},
     "swe": {"imperial": [.1, .5, 1, 2, 4, 6, 8, 12, 18, 24], "metric": [2, 12, 25, 50, 100, 150, 200, 300, 450, 600]},
     "wind": {"imperial": [10, 20, 30, 40, 50, 60, 80, 100], "metric": [15, 30, 50, 65, 80, 100, 130, 160]},
-    "temp": {"imperial": [-60, 0, 10, 20, 28, 32, 36, 45, 55, 65], "metric": [-50, -18, -12, -7, -2, 0, 2, 7, 13, 18]},
+    "temp": {"imperial": [-40, 0, 10, 20, 28, 32, 36, 45, 55, 65], "metric": [-40, -18, -12, -7, -2, 0, 2, 7, 13, 18]},
 }
 UNITS = {"fall": ("in", "cm", IN), "season": ("in", "cm", IN), "depth": ("in", "cm", IN), "swe": ("in water", "mm water", 25.4), "wind": ("mph", "km/h", None), "temp": ("°F", "°C", None)}
 LAYERS = {  # id: (label, scale, hours after which it counts as old)

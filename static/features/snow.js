@@ -91,7 +91,7 @@ export function init(ctx) {
       steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h|+${h}` : 'Now']), play: [0, 5], speed: 1300,
     },
     'snow-temp': {   // HRRR 2 m temperature moved to our ground height; the freezing line on top (snow above it, rain below)
-      title: 'Temperature', steps: () => TEMP_HOURS.map(h => [`temp_${String(h).padStart(2, '0')}`, h ? (h % 12 === 0 || h === 6 ? `+${h} h|+${h}` : '') : 'Now']), play: [0, TEMP_HOURS.length - 1], speed: 900,
+      title: 'Temperature', steps: () => TEMP_HOURS.map(h => [`temp_${String(h).padStart(2, '0')}`, h ? ([6, 12, 24, 48].includes(h) ? `+${h} h|+${h}` : '') : 'Now']), play: [0, TEMP_HOURS.length - 1], speed: 900,
     },
     'snow-radar': {
       title: 'Radar: snow and rain', radar: true,
