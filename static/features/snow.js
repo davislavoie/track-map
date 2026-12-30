@@ -536,6 +536,35 @@ export function init(ctx) {
   }
   ctx.snowReport = report;
 
+  // ---------------------------------------------------------- the next 10 days at one place: a chart (spot report and resort page)
+  /** Fill el with a 10-day chart for this place: snow bars in the map's snowfall colours, chance, rain, low and high. */
+  async function snowDays(el, lat, lon, elev) {
+    if (!el) return;
+    el.innerHTML = '<p class="note">Loading the next 10 days…</p>';
+    let d;
+    try { d = await ctx.json(`api/snow/days?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}${elev != null ? `&elev=${Math.round(elev)}` : ''}`); }
+    catch (e) { el.innerHTML = `<p class="note">No 10-day forecast right now (${esc(e.message)}).</p>`; return; }
+    const u = U(), F = T.imp(u), days = d.days, W = Math.max(300, el.clientWidth || 340), cw = W / days.length, BAR = 70, TOP = 30, H = TOP + BAR + 58;
+    const v = cm => (F ? cm / 2.54 : cm), most = Math.max(F ? 4 : 10, ...days.map(x => v(x.snow_cm || 0)));
+    const scale = (info?.layers || []).find(l => l.kind === 'fall' && l.scale)?.scale || [];
+    const colour = cm => { const x = v(cm); let c = '#6aa2e2'; for (const s of scale) if (x >= s.from) c = s.color; return c; };
+    const day = t => new Date(`${t}T12:00`);
+    let svg = '';
+    days.forEach((x, i) => {
+      const cx = i * cw + cw / 2, h = x.snow_cm > 0 ? Math.max(2, v(x.snow_cm) / most * BAR) : 0, wd = day(x.date).toLocaleDateString(undefined, { weekday: 'short' });
+      svg += `<text x="${cx}" y="12" class="d-wd${i === 0 ? ' on' : ''}">${i === 0 ? 'Today' : esc(wd)}</text>`
+        + `<text x="${cx}" y="24" class="d-pc">${x.chance != null ? `${x.chance}%` : ''}</text>`
+        + (h ? `<rect x="${cx - cw * .32}" y="${TOP + BAR - h}" width="${cw * .64}" height="${h}" rx="3" fill="${colour(x.snow_cm)}"/>` : `<line x1="${cx - cw * .25}" x2="${cx + cw * .25}" y1="${TOP + BAR - .5}" y2="${TOP + BAR - .5}" class="d-zero"/>`)
+        + (x.snow_cm >= .25 ? `<text x="${cx}" y="${TOP + BAR - h - 4}" class="d-sn">${T.snow(x.snow_cm, u, false)}</text>` : '')
+        + `<text x="${cx}" y="${TOP + BAR + 14}" class="d-rn">${x.rain_mm >= 1 ? `${F ? (x.rain_mm / 25.4).toFixed(2).replace(/^0/, '') : Math.round(x.rain_mm)} rain` : ''}</text>`
+        + `<text x="${cx}" y="${TOP + BAR + 32}" class="d-hi">${T.temp(x.tmax, u).replace(/[FC]$/, '')}</text><text x="${cx}" y="${TOP + BAR + 48}" class="d-lo">${T.temp(x.tmin, u).replace(/[FC]$/, '')}</text>`;
+    });
+    el.innerHTML = `<p class="d-title"><b>Next 10 days</b> <small>snow in ${F ? 'inches' : 'cm'}, chance of snow or rain, high / low at ${T.height(d.elev, u)}</small></p>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" class="snow-days" role="img" aria-label="${esc(days.map(x => `${x.date}: ${T.snow(x.snow_cm, u)} snow, ${T.temp(x.tmin, u)} to ${T.temp(x.tmax, u)}`).join('; '))}">${svg}</svg>
+      <p class="note">${esc(d.source)}, fetched ${T.ago(d.fetched)}. Past a few days these are trends, not amounts.</p>`;
+  }
+  ctx.snowDays = snowDays;
+
   function renderReport() {
     const { d, name } = shown, u = U(), w = d.weather, a = d.analysis, box = tabEl.querySelector('#snow-report');
     const seen = new Map(d.observed_days.map(x => [x.date, x.snow_cm])), i = d.info;
@@ -546,6 +575,7 @@ export function init(ctx) {
       <dl class="stats" style="margin:12px 0">
         <div><dt>On the ground</dt><dd>${T.snow(d.now.depth_est_cm, u)}</dd></div><div><dt>Fell in 72 h</dt><dd>${T.snow(d.now.snow72_cm, u)}</dd></div><div><dt>Next 48 h</dt><dd>${T.range([d.now.fc48_cm, d.now.hrrr48_cm], u)}</dd></div></dl>
       <p class="note">Depth as of ${t(i.depth_est_cm, 'valid_to')}; the SNODAS model alone says ${T.snow(d.now.depth_cm, u)}. Snowfall to ${t(i.snow72_cm, 'valid_to')}.</p>
+      <div id="snow-days" class="snow-days-box"></div>
       ${w ? `<div class="snow-chart" id="snow-hours"></div><div class="scroll"><table><tr><th>Day</th><th>Fell (analysis)</th><th>Snow (model)</th><th>Rain</th><th>Low / high</th><th>Gust</th></tr>
         ${w.daily.map(x => dayRow(x, u, seen.get(x.date) ?? null)).join('')}</table></div>
       ${a.crusts.length ? `<p style="margin-top:8px"><b>Layers, newest first</b></p>${[...a.crusts].reverse().map(c => `<p>${c.kind[0].toUpperCase()}${c.kind.slice(1)} from ${T.dayHour(c.formed)}, now under ${T.snow(c.buried_cm, u)} of later snow (before settling).</p>`).join('')}` : ''}
@@ -553,6 +583,7 @@ export function init(ctx) {
         Wind is for open ground at this height; woods see far less. "Analysis" days end at 7 am. Weather fetched ${T.ago(w.fetched)}${w.near ? ', for a place nearby: updating' : ''}. <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>` : ''}</div>`;
     box.querySelector('.close').addEventListener('click', () => { shown = null; request++; box.innerHTML = ''; marker?.remove(); marker = null; });
     if (w) drawHours(box.querySelector('#snow-hours'), w, u);
+    snowDays(box.querySelector('#snow-days'), d.lat, d.lon, d.elev);
   }
 
   /** Four small charts with one time axis: temperature, snow, rain, wind. */

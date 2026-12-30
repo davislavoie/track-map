@@ -18,7 +18,7 @@ HEADER = os.getenv("CLIENT_IP_HEADER", "").strip()
 # (pattern, kind, burst, rate): the first that matches counts
 RULES = [
     (re.compile(r"/api/(gaps/|terrain/view/|terrain/sun/[^/]+/\d)"), "slow tiles", 400, 8),       # drawn from big files, some from far away
-    (re.compile(r"/api/(here|spots|places|(land|snow|terrain|trees)/point|land/trail|snow/ski|terrain/(horizon|viewpoints|sun/))"), "questions", 80, 2),
+    (re.compile(r"/api/(here|spots|places|(land|snow|terrain|trees)/point|snow/days|land/trail|snow/ski|terrain/(horizon|viewpoints|sun/))"), "questions", 80, 2),
     (re.compile(r"/api/"), "the rest", 2500, 60),
 ]
 SAFE = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY",

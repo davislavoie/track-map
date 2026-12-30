@@ -575,6 +575,20 @@ def weather_at(lat, lon, elev, at_once=False):
     return ({**d, "near": True} if near else d), w, n
 
 
+@router.get("/days")
+def days(lat: float = Query(ge=40, le=48), lon: float = Query(ge=-77, le=-66), elev: float | None = Query(None, ge=0, le=2000)):
+    """The next 10 days at one place: daily snow, rain, chance, low/high, gusts (Open-Meteo). Resorts outside our grid are allowed."""
+    if elev is None:
+        try:
+            elev = ground(lat, lon)
+        except Exception:
+            elev = 500
+    try:
+        return JSONResponse(point.days_ahead(lat, lon, elev), headers={"Cache-Control": "max-age=1800"})
+    except Exception as e:
+        raise HTTPException(503, f"No 10-day forecast right now ({e})") from e
+
+
 @router.get("/point")
 def spot(lat: float = Query(ge=grids.REGION[1], le=grids.REGION[3]), lon: float = Query(ge=grids.REGION[0], le=grids.REGION[2]),
          elev: float | None = Query(None, ge=0, le=2000)):
