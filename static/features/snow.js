@@ -3,7 +3,7 @@
 import * as T from './_snow_text.js';
 import { inArea } from '../area.js';
 
-const LAYERS = ['snow-depth', 'snow-fall', 'snow-wind', 'snow-radar'];   // only one picture at a time
+const LAYERS = ['snow-depth', 'snow-fall', 'snow-wind', 'snow-temp', 'snow-radar'];   // only one picture at a time
 
 export function init(ctx) {
   const { map, state, esc, $ } = ctx;
@@ -77,7 +77,7 @@ export function init(ctx) {
     return !Number.isInteger(d) ? '' : d === 0 ? 'Now' : `${d > 0 ? '+' : ''}${d} day${Math.abs(d) > 1 ? 's' : ''}|${d > 0 ? '+' : ''}${d}d`;
   };
   const nowStep = () => { const f = fallLine(); return f.length ? f.filter(l => l.past).length : 0; };   // slider index of the last measured step (season is 0)
-  const HOURS = [0, 6, 12, 24, 36, 48];
+  const HOURS = [0, 6, 12, 24, 36, 48], TEMP_HOURS = [0, 3, 6, 9, 12, 18, 24, 36, 48];
   const KINDS = {
     'snow-fall': {
       title: 'Snowfall', get now() { return nowStep() + .5; },
@@ -89,6 +89,9 @@ export function init(ctx) {
     'snow-wind': {
       title: 'Wind', get options() { return [['sfc', 'Ground gusts'], ['ridge', U() === 'imperial' ? 'Ridge (~4,750 ft)' : 'Ridge (~1,450 m)']]; }, optLabel: 'Height', option: () => dock.s.level,
       steps: () => HOURS.map(h => [`wind_${dock.s.level}_${String(h).padStart(2, '0')}`, h ? `+${h} h|+${h}` : 'Now']), play: [0, 5], speed: 1300,
+    },
+    'snow-temp': {   // HRRR 2 m temperature moved to our ground height; the freezing line on top (snow above it, rain below)
+      title: 'Temperature', steps: () => TEMP_HOURS.map(h => [`temp_${String(h).padStart(2, '0')}`, h ? (h % 12 === 0 || h === 6 ? `+${h} h|+${h}` : '') : 'Now']), play: [0, TEMP_HOURS.length - 1], speed: 900,
     },
     'snow-radar': {
       title: 'Radar: snow and rain', radar: true,
@@ -231,7 +234,7 @@ export function init(ctx) {
       else if (l.missing) when = `No data${l.error ? `: ${l.error}` : ' yet'}`;
       else {
         when = l.valid_from === l.valid_to ? T.dayHour(l.valid_to) : `${T.dayHour(l.valid_from)} – ${T.dayHour(l.valid_to)}`;
-        scale = bar(l.scale, l.unit) + `<small class="wx-sub">${esc(l.label)} · most in the region ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}${l.old ? ` · <span class="snow-old">old data, ${T.ago(l.kind === 'wind' ? l.issued : l.valid_to)}</span>` : ''}</small>`;
+        scale = bar(l.scale, l.unit) + `<small class="wx-sub">${esc(l.label)} · ${l.kind === 'temp' ? `${Math.round(l.min)} to ${Math.round(l.max)} ${esc(l.unit)} in the region; the dark line is freezing` : `most in the region ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}`}${l.old ? ` · <span class="snow-old">old data, ${T.ago(['wind', 'temp'].includes(l.kind) ? l.issued : l.valid_to)}</span>` : ''}</small>`;
         about = `${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && dock.s.model === 'hrrr' ? ' HRRR runs every hour and reaches 48 hours.' : ''}`;
       }
     }
@@ -258,6 +261,7 @@ export function init(ctx) {
   async function draw() {
     const on = active();
     if (on !== 'snow-wind' && map.getLayer('snow-arrows')) { map.removeLayer('snow-arrows'); map.removeSource('snow-arrows'); }
+    if (on !== 'snow-temp' && map.getSource('snow-freeze')) { for (const id of ['snow-freeze-label', 'snow-freeze', 'snow-freeze-halo']) map.getLayer(id) && map.removeLayer(id); map.removeSource('snow-freeze'); }
     if (!on) { clearPicture(); renderDock(); return; }
     renderDock();
     if (!ready()) return;
@@ -276,7 +280,22 @@ export function init(ctx) {
         const data = await ctx.json(arrowsUrl(l));
         if (mine === drawing && active() === on && ready()) arrows(data);
       }
+      if (on === 'snow-temp') {
+        const data = await ctx.json(`api/snow/freezing/${l.id}?v=${encodeURIComponent(l.issued)}`);
+        if (mine === drawing && active() === on && ready()) freezeLine(data);
+      }
     } catch (e) { failed = e.message; renderDock(); console.error('snow layer', e); }
+  }
+
+  /** The 0 C line: a bold forest-green line on a white halo, labelled with the freezing point along it. */
+  function freezeLine(data) {
+    if (map.getSource('snow-freeze')) return map.getSource('snow-freeze').setData(data);
+    map.addSource('snow-freeze', { type: 'geojson', data });
+    const z = (a, b) => ['interpolate', ['linear'], ['zoom'], 6, a, 12, b];
+    map.addLayer({ id: 'snow-freeze-halo', type: 'line', source: 'snow-freeze', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': z(4, 7), 'line-opacity': .85 } });
+    map.addLayer({ id: 'snow-freeze', type: 'line', source: 'snow-freeze', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#14452f', 'line-width': z(1.8, 3.2) } });
+    map.addLayer({ id: 'snow-freeze-label', type: 'symbol', source: 'snow-freeze', minzoom: 8, layout: { 'symbol-placement': 'line', 'text-field': T.imp(U()) ? '32°F' : '0°C', 'text-size': 11, 'symbol-spacing': 320, 'text-font': ['Noto Sans Bold'] },
+      paint: { 'text-color': '#14452f', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
   }
 
   function arrows(data) {
@@ -332,6 +351,7 @@ export function init(ctx) {
   add('snow-depth', 'Snow depth', 'What is on the ground');
   add('snow-fall', 'Snowfall', 'Measured, and forecast up to 3 days');
   add('snow-wind', 'Wind', 'Gusts and ridge wind, now to 48 h');
+  add('snow-temp', 'Temperature', 'And the freezing line: snow above it, rain below, now to 48 h');
   add('snow-radar', 'Radar: snow and rain', 'The last 6, 24 or 72 hours, looping');
 
   // ---------------------------------------------------------- stations (drawn labels: raster base maps have no fonts)

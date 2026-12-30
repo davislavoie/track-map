@@ -1,4 +1,6 @@
 """Snowpack rules, height correction and parsing. No network."""
+import json
+import math
 from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
@@ -235,3 +237,14 @@ def test_six_hour_slices_add_up_to_the_72h_analysis(tmp_path, monkeypatch):
     grids.write("obs_72h", one * 24, valid_from=grids.iso(end - timedelta(hours=72)), valid_to=grids.iso(end), issued="", source="test")
     assert float(np.nanmax(snow._sum(names))) == pytest.approx(24)        # 12 x 1 cm scaled to the 72 h total
     assert float(np.nanmax(snow._sum(names[:6]))) == pytest.approx(12)    # half way: half of it
+
+
+def test_freezing_line_runs_between_cold_and_warm_not_along_the_border(tmp_path, monkeypatch):
+    monkeypatch.setattr(grids, "DIR", tmp_path)
+    a = np.full(grids.SHAPE, 3.0, "float32")
+    a[:, : grids.SHAPE[1] // 2] = -3.0                       # west half below freezing
+    grids.write("temp_00", a, valid_from="2026-12-30T12:00Z", valid_to="2026-12-30T12:00Z", issued="2026-12-30T12:00Z", source="test")
+    g = json.loads(snow.freezing("temp_00", snow.stamp("temp_00")))["geometry"]
+    lons = [p[0] for line in g["coordinates"] for p in line]
+    mid = math.degrees((grids.TRANSFORM.c + grids.SHAPE[1] // 2 * grids.RES) / grids._R)
+    assert len(g["coordinates"]) == 1 and max(abs(x - mid) for x in lons) < .01   # one north-south line in the middle

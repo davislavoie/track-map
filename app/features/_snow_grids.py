@@ -7,6 +7,7 @@
   hrrr_24h/48h                         HRRR, a second opinion, 3 km                          cm
   obs6_/fc6_/hrrr6_YYYYMMDDHH          6 h slices ending then (analysis, NBM, HRRR) for the running total on the time slider   cm
   wind_sfc_HH, wind_ridge_HH           wind HH hours ahead: NBM 10 m, HRRR 850 hPa           m/s (bands u, v, gust)
+  temp_HH                              2 m temperature HH hours ahead (HRRR), moved to our ground height   C
 
 Every file carries valid_from, valid_to, issued and source as tags, so nothing is shown without its time.
 """
@@ -287,6 +288,8 @@ def _save_snowfall(name, fname, files, hours, src):
 NBM = "https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.{0:%Y%m%d}/{0:%H}/core/blend.t{0:%H}z.core.f{1:03d}.co.grib2"
 HRRR = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{0:%Y%m%d}/conus/hrrr.t{0:%H}z.wrfsfcf{1:02d}.grib2"
 WIND_HOURS = {"sfc": (0, 6, 12, 24, 36, 48), "ridge": (0, 6, 12, 24, 36)}   # HRRR ends at 48 h, up to 12 h after the run started
+TEMP_HOURS = (0, 3, 6, 9, 12, 18, 24, 36, 48)   # temperature and the freezing line, from HRRR
+LAPSE = 6.5e-3   # C per m
 
 
 def messages(url: str, wanted: dict[str, str]) -> dict[str, tuple]:
@@ -370,7 +373,7 @@ def update_hrrr():
     c = latest_cycle(HRRR, 48)
     s = _start(c)
     have = tags("hrrr_48h")
-    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)) and any(DIR.glob("hrrr6_*.tif")):
+    if have and have["issued"] == iso(c) and have["valid_from"] == iso(c + timedelta(hours=s)) and any(DIR.glob("hrrr6_*.tif")) and tags("temp_00") and tags("temp_00")["issued"] == iso(c):
         return
     src = "NOAA HRRR"
 
@@ -403,6 +406,17 @@ def update_hrrr():
         u, v = hrrr_to_earth(_to_grid(*m["u"][:3]), _to_grid(*m["v"][:3]), lon)
         t = iso(c + timedelta(hours=f))
         write(f"wind_ridge_{h:02d}", np.stack([u, v, np.hypot(u, v)]), valid_from=t, valid_to=t, issued=iso(c), source=src + ", 850 hPa")
+    # temperature near the ground, moved from HRRR's smooth terrain to ours (6.5 C per km): on a slope that decides rain or snow
+    g = read("ground")
+    model_h = _to_grid(*messages(HRRR.format(c, max(s, 1)), {"h": ":HGT:surface:"})["h"][:3])
+    for h in TEMP_HOURS:
+        f = min(s + h, 48)
+        m = messages(HRRR.format(c, f), {"t": ":TMP:2 m above ground:"})["t"]
+        temp = _to_grid(m[0] - (273.15 if "K" in m[3] else 0), m[1], m[2])   # GDAL normally hands GRIB temperatures over in C already
+        if g is not None:
+            temp = temp + LAPSE * (model_h - g[0][0])
+        t = iso(c + timedelta(hours=f))
+        write(f"temp_{h:02d}", temp, valid_from=t, valid_to=t, issued=iso(c), source=src + ", 2 m, moved to the real ground height")
 
 
 # ------------------------------------------------------------ radar (NOAA MRMS: rate + surface precipitation type)
