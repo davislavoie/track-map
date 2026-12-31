@@ -72,8 +72,10 @@ export async function init(ctx) {
       map.addSource('pois', { type: 'geojson', data: points(), attribution: 'Places: Vermont River Conservancy, Green Mountain Club, ATC/NPS, USFS, Ski Vermont, © OpenStreetMap' });
       // fewer pins zoomed out (Davis, 30 Dec): ski resorts always; huts, lean-tos and public swimming holes and falls from zoom 10;
       // campground shelters and spots without public access from zoom 12; parking from 11 (below)
-      map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', filter: ['==', ['get', 't'], 'resort'], layout: pinLayout(), paint: pinPaint });
-      map.addLayer({ id: 'pois-mid', type: 'symbol', source: 'pois', minzoom: 10, filter: ['all', ['!=', ['get', 't'], 'resort'], ['<', ['get', 'rank'], 4]], layout: pinLayout(), paint: pinPaint }, 'pois');
+      // names stay with their pins (Davis, 31 Dec): resorts named at every zoom, the middle group as soon as it shows; smaller far out
+      const named = from => ({ 'text-field': ['step', ['zoom'], '', from, ['get', 'name']], 'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 12] });
+      map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', filter: ['==', ['get', 't'], 'resort'], layout: pinLayout(named(0)), paint: pinPaint });
+      map.addLayer({ id: 'pois-mid', type: 'symbol', source: 'pois', minzoom: 10, filter: ['all', ['!=', ['get', 't'], 'resort'], ['<', ['get', 'rank'], 4]], layout: pinLayout(named(10)), paint: pinPaint }, 'pois');
       map.addLayer({ id: 'pois-minor', type: 'symbol', source: 'pois', minzoom: 12, filter: ['>=', ['get', 'rank'], 4], layout: pinLayout(), paint: pinPaint }, 'pois-mid');
     } else map.getSource('pois').setData(points());
     const park = show.trailheads && landVersion;
