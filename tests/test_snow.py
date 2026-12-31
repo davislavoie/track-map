@@ -248,3 +248,18 @@ def test_freezing_line_runs_between_cold_and_warm_not_along_the_border(tmp_path,
     lons = [p[0] for line in g["coordinates"] for p in line]
     mid = math.degrees((grids.TRANSFORM.c + grids.SHAPE[1] // 2 * grids.RES) / grids._R)
     assert len(g["coordinates"]) == 1 and max(abs(x - mid) for x in lons) < .01   # one north-south line in the middle
+
+
+def test_snow_spread_by_height_moves_snow_uphill_without_adding_any(tmp_path, monkeypatch):
+    monkeypatch.setattr(grids, "DIR", tmp_path)
+    snow._orography.cache_clear()
+    h, w = grids.SHAPE
+    yy, xx = np.mgrid[0:h, 0:w]
+    ground = 300 + 900 * np.exp(-((yy - h / 2) ** 2 + (xx - w / 2) ** 2) / (2 * 6 ** 2))     # a 1,200 m peak about 3 km wide
+    grids.write("ground", ground.astype("float32"), valid_from="", valid_to="", issued="", source="test")
+    zc, norm = snow._orography(snow.stamp("ground"))
+    f = np.exp(snow.OROGRAPHY_K * (ground - zc)) / norm
+    assert f[h // 2, w // 2] > 1.05 and f[h // 2, w // 2 + 12] < 1     # more on the top, less on the lower slopes
+    win = np.s_[h // 2 - 20:h // 2 + 21, w // 2 - 20:w // 2 + 21]
+    assert abs(f[win].mean() - 1) < .03                                  # around the peak, the total stays about the same
+    assert np.allclose(f[:10, :10], 1, atol=.01)                         # flat ground: nothing changes

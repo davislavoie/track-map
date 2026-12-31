@@ -39,7 +39,27 @@ export function init(ctx) {
     }
     map.setPaintProperty('snow-img', 'raster-resampling', resampling);
   }
+  // Zoomed in (9+), snowfall comes as map pieces spread over the terrain by height (snow.py fine_tile, an estimate): more on the
+  // ridges, less in the valleys, each 2.5-4 km square's total kept. The coarse picture fades out there so the two don't mix.
+  const FINE_Z = 9;
+  let fineUrl = null;
+  function fine(l) {
+    const url = `${new URL('api/snow/fine/', document.baseURI).href}${l.id}/{z}/{x}/{y}.png?units=${U()}&v=${encodeURIComponent(l.issued + l.valid_to)}`;
+    if (url === fineUrl && map.getLayer('snow-fine')) return;
+    noFine();
+    fineUrl = url;
+    map.addSource('snow-fine', { type: 'raster', tiles: [url], tileSize: 256, minzoom: FINE_Z, maxzoom: 15 });
+    map.addLayer({ id: 'snow-fine', type: 'raster', source: 'snow-fine', minzoom: FINE_Z, paint: { 'raster-opacity': dock.s.opacity, 'raster-fade-duration': 0 } }, ctx.belowTracks());
+    map.setPaintProperty('snow-img', 'raster-opacity', ['step', ['zoom'], dock.s.opacity, FINE_Z, 0]);
+  }
+  function noFine() {
+    fineUrl = null;
+    if (map.getLayer('snow-fine')) map.removeLayer('snow-fine');
+    if (map.getSource('snow-fine')) map.removeSource('snow-fine');
+    if (map.getLayer('snow-img')) map.setPaintProperty('snow-img', 'raster-opacity', dock.s.opacity);
+  }
   function clearPicture() {
+    noFine();
     for (const id of ['snow-arrows', 'snow-img']) {
       if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource(id)) map.removeSource(id);
@@ -196,7 +216,8 @@ export function init(ctx) {
   dock.el.addEventListener('input', e => {
     if (!e.target.matches('[data-opacity]')) return;
     dock.s.opacity = +e.target.value; keep();
-    if (map.getLayer('snow-img')) map.setPaintProperty('snow-img', 'raster-opacity', dock.s.opacity);
+    if (map.getLayer('snow-img')) map.setPaintProperty('snow-img', 'raster-opacity', map.getLayer('snow-fine') ? ['step', ['zoom'], dock.s.opacity, FINE_Z, 0] : dock.s.opacity);
+    if (map.getLayer('snow-fine')) map.setPaintProperty('snow-fine', 'raster-opacity', dock.s.opacity);
   });
   dock.el.addEventListener('keydown', e => {   // arrow keys step through time when the bar has focus
     const key = active();
@@ -235,7 +256,7 @@ export function init(ctx) {
       else {
         when = l.valid_from === l.valid_to ? T.dayHour(l.valid_to) : `${T.dayHour(l.valid_from)} – ${T.dayHour(l.valid_to)}`;
         scale = bar(l.scale, l.unit) + `<small class="wx-sub">${esc(l.label)} · ${l.kind === 'temp' ? `${Math.round(l.min)} to ${Math.round(l.max)} ${esc(l.unit)} in the region; the dark line is freezing` : `most in the region ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}`}${l.old ? ` · <span class="snow-old">old data, ${T.ago(['wind', 'temp'].includes(l.kind) ? l.issued : l.valid_to)}</span>` : ''}</small>`;
-        about = `${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && dock.s.model === 'hrrr' ? ' HRRR runs every hour and reaches 48 hours.' : ''}`;
+        about = `${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && dock.s.model === 'hrrr' ? ' HRRR runs every hour and reaches 48 hours.' : ''}${key === 'snow-fall' ? ' Zoomed in, each 2.5-4 km square of data is spread over the terrain by height: about 8% more snow for every 100 m above the surroundings, less in the valleys, the square\'s total kept. That rate comes from the snow stations, so it is an estimate: wind, sun and trees change a lot.' : ''}`;
       }
     }
     $d('.wx-when').textContent = when;
@@ -266,7 +287,7 @@ export function init(ctx) {
     renderDock();
     if (!ready()) return;
     const mine = ++drawing;
-    if (on === 'snow-radar') return radar.show(mine);
+    if (on === 'snow-radar') { noFine(); return radar.show(mine); }
     try {
       await loadInfo();
       const l = layerInfo(current(on));
@@ -274,6 +295,7 @@ export function init(ctx) {
       renderDock();
       if (!l || l.missing) return clearPicture();
       picture(layerUrl(l), info.corners, l.id.startsWith('snodas') ? 'nearest' : 'linear');
+      if (['fall', 'season'].includes(l.kind)) fine(l); else noFine();
       const st = steps(on), i = index(on);   // the neighbours: stepping or playing is then instant
       for (const k of [i - 1, i + 1]) { const n = st[k] && layerInfo(st[k][0]); if (n && !n.missing) fetchAhead(n); }
       if (on === 'snow-wind') {
