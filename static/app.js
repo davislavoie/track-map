@@ -217,9 +217,13 @@ DARK.addEventListener('change', () => (state.base === 'topo' ? setBase('topo') :
 // ------------------------------------------------------------ 3D terrain
 // Real relief is barely visible from far out, so it's stronger there and close to natural up close.
 const exaggeration = z => +(z >= 12.5 ? 1.3 : z <= 8 ? 3.5 : 3.5 - (z - 8) / 4.5 * 2.2).toFixed(1);
+// The flat (2D) map keeps the terrain too, seen from straight above, like Strava's: the camera has perspective, so when you pan the
+// peaks slide a touch faster than the valleys and the map feels 3D (Davis, 30 Dec). Gentler than the tilted view.
+const flatExaggeration = z => +(z >= 13 ? 1.2 : z <= 9 ? 1.6 : 1.6 - (z - 9) / 4 * .4).toFixed(2);
+const wantExaggeration = z => (state.terrain ? exaggeration(z) : flatExaggeration(z));
 map.on('zoomend', () => {
-  const t = map.getTerrain(), want = exaggeration(map.getZoom());
-  if (t && !flight && Math.abs(t.exaggeration - want) >= 0.2) map.setTerrain({ source: 'dem', exaggeration: want });
+  const t = map.getTerrain(), want = wantExaggeration(map.getZoom());
+  if (t && !flight && Math.abs(t.exaggeration - want) >= (state.terrain ? 0.2 : 0.05)) map.setTerrain({ source: 'dem', exaggeration: want });
 });
 function skyFor() {
   return darkBase()
@@ -240,7 +244,7 @@ map.touchPitch.enable(); map.touchZoomRotate.enableRotation();
 let twoFingers = false;
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => { twoFingers = e.touches.length > 1; }, { passive: true });
 map.on('pitch', () => { if (twoFingers && !state.terrain && map.getPitch() > 5) go3D(); });
-createOrbit({ map, MercatorCoordinate: maplibregl.MercatorCoordinate, busy: () => !!flight, before3D: go3D });   // mouse: right-drag or ctrl-drag turns and tilts around the point under the mouse
+createOrbit({ map, MercatorCoordinate: maplibregl.MercatorCoordinate, busy: () => !!flight, before3D: go3D, is3D: () => state.terrain });   // mouse: right-drag or ctrl-drag turns and tilts around the point under the mouse
 
 // Middle button drags the map, like the left one (MapLibre only pans with the left button). Short glide on release.
 {
@@ -278,7 +282,7 @@ function applyTerrain(animate = true) {
     if (animate && map.getPitch() < 30) map.easeTo({ pitch: 62, bearing: map.getBearing() || -15, duration: 900 });
   } else {
     stopFlight();
-    map.setTerrain(null);
+    map.setTerrain({ source: 'dem', exaggeration: flatExaggeration(map.getZoom()) });   // still there, seen from above (see flatExaggeration)
     if (animate) map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
   }
 }

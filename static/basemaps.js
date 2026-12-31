@@ -19,8 +19,8 @@ const WORLD = PUBLIC
 export const PHOTOS = { 2024: [30, 19], 2023: [15, 20], 2022: [30, 19] };
 const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
-  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c', stream: '#3b8bf0', streamEdge: 'rgba(255,255,255,.55)' },
-  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .5, contourEdge: 'rgba(0,0,0,.25)', water: '#d6e9f8', stream: '#4d9bff', streamEdge: 'rgba(0,0,0,.45)' },
+  winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c', stream: '#5b98e0', streamEdge: 'rgba(255,255,255,.4)' },
+  satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .5, contourEdge: 'rgba(0,0,0,.25)', water: '#d6e9f8', stream: '#79aef0', streamEdge: 'rgba(0,0,0,.35)' },
   topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#7b7f86', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .5, water: '#4f7c9d', stream: '#6fa0c8' },
   dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#a9adb4', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .25, water: '#8fb4d0', stream: '#3f6f96' },
 };
@@ -66,10 +66,10 @@ function names(c, feet) {
   });
   const river = cls('river', 'canal'), brook = ['!', river];
   const water = [
-    ...(c.streamEdge ? [{ id: 'w-river-edge', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 8, filter: river, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.streamEdge, 'line-width': z(8, 1.8, 12, 3.4, 16, 6) } },
-      { id: 'w-stream-edge', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 12, filter: brook, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.streamEdge, 'line-opacity': z(12, 0, 13, 1), 'line-width': z(12, 1.4, 16, 3.4) } }] : []),
-    { id: 'w-river', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 8, filter: river, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.stream, 'line-width': z(8, 1, 12, 2, 16, 4) } },
-    { id: 'w-stream', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 12, filter: brook, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.stream, 'line-opacity': z(12, 0, 13, .9), 'line-width': z(12, .6, 16, 1.8) } },
+    ...(c.streamEdge ? [{ id: 'w-river-edge', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 8, filter: river, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.streamEdge, 'line-width': z(8, 1.2, 12, 2.2, 16, 3.8) } },
+      { id: 'w-stream-edge', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 12, filter: brook, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.streamEdge, 'line-opacity': z(12, 0, 13, 1), 'line-width': z(12, 1, 16, 2.2) } }] : []),
+    { id: 'w-river', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 8, filter: river, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.stream, 'line-width': z(8, .7, 12, 1.3, 16, 2.4) } },
+    { id: 'w-stream', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 12, filter: brook, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.stream, 'line-opacity': z(12, 0, 13, .9), 'line-width': z(12, .5, 16, 1.2) } },
   ];
   return [
     ...water,

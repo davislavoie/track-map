@@ -24,7 +24,7 @@ export function turn(v, dBearing, bearing, dPitch) {
   return [r[0] + a2 * h[0], r[1] + a2 * h[1], u2];
 }
 
-export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy = () => false, speed = { turn: .32, tilt: .28 } }) {
+export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy = () => false, is3D = () => !!map.getTerrain(), speed = { turn: .32, tilt: .28 } }) {
   const box = map.getCanvasContainer();
   let drag = null;          // { pivot: MercatorCoordinate, x, y, moved, button }
   let vel = [0, 0];         // pixels per ms, for the glide after release
@@ -155,7 +155,7 @@ export function createOrbit({ map, MercatorCoordinate, before3D = () => {}, busy
   }
   function begin() {
     // first real movement: go 3D if needed, fix the pivot, freeze the centre's height so MapLibre doesn't re-level it mid-drag
-    const fresh = !map.getTerrain();
+    const fresh = !is3D();   // the flat map has terrain too now (seen from above), so ask which view it is
     if (fresh) before3D();
     map.stop();
     drag.clamped = map.getCenterClampedToGround?.();
