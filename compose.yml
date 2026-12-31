@@ -51,12 +51,14 @@ services:
       GEO_READ_ONLY: "1"
       SNOW_DIR: /data/cache/snow
       OPEN_METEO_DAILY: "2500"
+      BROUTER_URL: http://brouter:17777   # route planning for visitors: plan, import, export only, nothing stored (routes.py)
+      MAP_HOSTS: ${MAP_HOSTS:-}           # the names the map is opened by: changes from other sites are refused (segments.guard)
     volumes:
       - {type: bind, source: "${MAP_DATA:-${HOME}/.cache/track-map-data}", target: /data/geo, read_only: true, bind: {create_host_path: false}}
       - public-cache:/data/cache
     ports:
       - "${MAP_BIND:-127.0.0.1}:8092:8090"
-    networks: [public]
+    networks: [public, routing]   # routing: only to reach BRouter, which has no internet access
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

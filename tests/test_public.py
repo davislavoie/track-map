@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PREFIXES = {"cams", "features", "foliage", "gaps", "here", "land", "places", "powder", "resorts", "shelters", "snow", "spots", "status", "swims", "terrain", "traces", "trees", "winter", "zones"}
-PRIVATE = ["notes", "notes/x", "activities", "activities/1", "activities/1/photos", "photos", "photos/x/preview", "heatmap", "routes", "routes/1", "routes/1/export.gpx", "routes/status",
+PREFIXES = {"cams", "features", "foliage", "gaps", "here", "land", "places", "powder", "resorts", "routes", "shelters", "snow", "spots", "status", "swims", "terrain", "traces", "trees", "winter", "zones"}
+PRIVATE = ["notes", "notes/x", "activities", "activities/1", "activities/1/photos", "photos", "photos/x/preview", "heatmap", "routes", "routes/1", "routes/1/export.gpx", "routes/1/duplicate",
            "segments", "segments/1", "segments/suggestions", "stats"]
 PROBE = """
 import json, sys
@@ -28,8 +28,8 @@ print("RESULT" + json.dumps(out))
 """
 
 
-OWN_FILES = ["features/heatmap.js", "features/routes.js", "features/segments.js", "features/stats.js", "features/_routes_logic.js", "features/routes.css", "features/stats.css",
-             "features/../features/routes.js", "tiles/my-tracks.jpg", "tiles/heatmap.jpg", "tiles/photos.jpg", "tiles/planned-routes.jpg"]
+OWN_FILES = ["features/heatmap.js", "features/segments.js", "features/stats.js", "features/stats.css",
+             "features/../features/heatmap.js", "tiles/my-tracks.jpg", "tiles/heatmap.jpg", "tiles/photos.jpg", "tiles/planned-routes.jpg"]
 
 
 def line(name, access, at=(-72.8, 44.5)):
@@ -45,7 +45,7 @@ def probe(tmp_path, public, **more):
     (tmp_path / "geo/spots/spots.json.gz").write_bytes(gzip.compress(json.dumps({"spots": [line("Open line", {"1": .95}), line("Private line", {"1": .5, "4": .5}, (-72.6, 44.7))]}).encode()))
     (tmp_path / "own/my_zones.json").write_text(json.dumps({"zones": [{"id": "planted", "name": "SECRET-ZONE", "kind": "tour", "status": "open", "confidence": "high", "parking": None}]}))
     env = {**os.environ, "GEO_DIR": str(tmp_path / "geo"), "DATA_DIR": str(tmp_path / "own"), "CACHE_DIR": str(tmp_path / "cache"), "PUBLIC": public, "APP_NAME": "", **more, "PYTHONPATH": os.pathsep.join([str(ROOT), os.getenv("PYTHONPATH", "")])}
-    r = subprocess.run([sys.executable, "-c", PROBE, json.dumps(PRIVATE), json.dumps([*OWN_FILES, "openapi.json", "robots.txt", "tiles/powder.jpg", "features/spots.js", "features/_snow_text.js"])], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+    r = subprocess.run([sys.executable, "-c", PROBE, json.dumps(PRIVATE), json.dumps([*OWN_FILES, "openapi.json", "robots.txt", "tiles/powder.jpg", "features/spots.js", "features/_snow_text.js", "features/routes.js", "features/_routes_logic.js"])], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     assert "RESULT" in r.stdout, r.stderr[-2000:]
     return json.loads(r.stdout.split("RESULT")[1])
 
@@ -53,12 +53,13 @@ def probe(tmp_path, public, **more):
 def test_public_map_has_nothing_personal(tmp_path):
     d = probe(tmp_path, "1")
     assert d["routes"] and {p.split("/")[2] for p, _ in d["routes"]} <= PREFIXES
-    assert {m for _, m in d["routes"]} <= {"GET", "HEAD"}                      # nothing can be saved or deleted
+    # nothing can be saved or deleted: the only other calls plan, import or write out a route that is not stored (routes.py)
+    assert {(p, m) for p, m in d["routes"] if m not in ("GET", "HEAD")} <= {("/api/routes/plan", "POST"), ("/api/routes/import", "POST"), ("/api/routes/export.{kind}", "POST")}
     assert set(d["private"].values()) == {404}
     assert d["store"] and not {"app.mine", "app.photos"} & set(d["loaded"])
     assert "SECRET-ZONE" not in d["zones"] and d["own_zone"] == 404
-    assert not {"heatmap", "routes", "segments", "stats"} & set(d["features"]) and {"spots", "trails", "land"} <= set(d["features"])
-    assert "data-public" in d["page"] and not any(x in d["page"] for x in ("api/activities", "api/photos", "features/routes.js", "features/heatmap.js"))
+    assert not {"heatmap", "segments", "stats"} & set(d["features"]) and {"spots", "trails", "land", "routes"} <= set(d["features"])
+    assert "data-public" in d["page"] and not any(x in d["page"] for x in ("api/activities", "api/photos", "features/heatmap.js"))
     s = d["spots"]
     assert sorted(x["name"] for x in s["spots"]) == ["Open line", "Private line"]      # private land is shown on the public map too (marked, with a warning)
     assert not {"skied", "been"} & set(s["spots"][0]) and "hidden_skied" not in s
@@ -67,7 +68,7 @@ def test_public_map_has_nothing_personal(tmp_path):
 def test_public_map_hands_out_no_personal_files_and_has_its_own_name(tmp_path):
     d = probe(tmp_path, "1", APP_NAME='Kv "&" ista')
     assert {f: d["files"][f] for f in OWN_FILES} == dict.fromkeys(OWN_FILES, 404) and d["files"]["openapi.json"] == 404
-    assert all(d["files"][f] == 200 for f in ("robots.txt", "tiles/powder.jpg", "features/spots.js", "features/_snow_text.js"))
+    assert all(d["files"][f] == 200 for f in ("robots.txt", "tiles/powder.jpg", "features/spots.js", "features/_snow_text.js", "features/routes.js", "features/_routes_logic.js"))
     assert json.loads(d["manifest"])["name"] == 'Kv "&" ista' and "<title>Kv &quot;&amp;&quot; ista</title>" in d["page"]
     for x in (d["page"], d["raw"], d["manifest"]):
         assert "Track Map" not in x and "activities" not in x.lower()

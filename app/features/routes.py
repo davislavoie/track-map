@@ -11,6 +11,8 @@
   POST   /api/routes/{id}/duplicate
   GET    /api/routes/{id}/export.gpx  (or .tcx)
   GET    /api/routes/status           is BRouter up, is the terrain model there
+  POST   /api/routes/export.gpx       {name, profile, points} -> the file, nothing saved (or .tcx)
+The public map has only status, plan, import and the unsaved export: its saved routes stay in each visitor's browser.
 
 `straight` on a point means: go straight to it from the point before (off-trail); otherwise follow trails.
 Saved routes are user data, the only thing in this app that can't be rebuilt. They live in DATA_DIR/routes.sqlite.
@@ -47,7 +49,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from ..data import DATA_DIR, haversine, simplify
-from ..mode import NAME
+from ..mode import NAME, PUBLIC
 from .segments import guard
 
 log = logging.getLogger("track-map")
@@ -825,6 +827,17 @@ def duplicate_route(rid: str, req: Request):
     return insert(clean_name(r["name"][:93] + " (copy)"), r["profile"], r["points"], r["plan"])
 
 
+@router.post("/routes/export.{kind}")
+async def export_unsaved(kind: Literal["gpx", "tcx"], req: Request):
+    """A route that is not saved here (the public map keeps them in the browser): planned again, then written out."""
+    b = await read(req, RouteIn)
+    plan = await run_in_threadpool(make_plan, b.profile, dump(b.points))
+    body = (to_gpx if kind == "gpx" else to_tcx)(b.name, b.profile, plan)
+    file = re.sub(r"[^A-Za-z0-9]+", "-", b.name).strip("-").lower()[:60] or "route"
+    return Response(body, media_type=f"application/{'gpx+xml' if kind == 'gpx' else 'vnd.garmin.tcx+xml'}",
+                    headers={"Content-Disposition": f'attachment; filename="{file}.{kind}"', **NO_CACHE})
+
+
 @router.get("/routes/{rid}/export.{kind}")
 def export_route(rid: str, kind: Literal["gpx", "tcx"]):
     r = load(rid)
@@ -832,3 +845,8 @@ def export_route(rid: str, kind: Literal["gpx", "tcx"]):
     file = re.sub(r"[^A-Za-z0-9]+", "-", r["name"]).strip("-").lower()[:60] or "route"
     return Response(body, media_type=f"application/{'gpx+xml' if kind == 'gpx' else 'vnd.garmin.tcx+xml'}",
                     headers={"Content-Disposition": f'attachment; filename="{file}.{kind}"', **NO_CACHE})
+
+
+if PUBLIC:   # nothing stored on the server for visitors: planning, import and the unsaved export only
+    STATELESS = {"/routes/status", "/routes/plan", "/routes/import", "/routes/export.{kind}"}
+    router.routes = [r for r in router.routes if getattr(r, "path", None) in STATELESS and (r.path != "/routes/export.{kind}" or "POST" in r.methods)]

@@ -52,7 +52,7 @@ export async function init(ctx) {
   let edit = null;           // {id, name, profile, hist, savedAs} while a route is open
   let plan = null;           // the server's answer for the points; while busy, for the points before the last change
   let view = 'list';         // what the Plan page shows: 'build' or 'list'
-  let cameFrom = 'activities';
+  let cameFrom = 'home';
   let mode = false;          // new points are off-trail
   let lastEnd = null;        // an end chosen before there is a start
   let picking = null;        // 'start' or 'end': the next tap on the map sets it
@@ -69,7 +69,49 @@ export async function init(ctx) {
   const active = () => !!edit && view === 'build' && onPage();
   const fingerprint = () => JSON.stringify([edit.name.trim(), profile(), points()]);
   const dirty = () => !!edit && points().length > 0 && fingerprint() !== edit.savedAs;
-  const send = (url, method, body, opts) => ctx.json(url, { method, headers: JSON_HEADERS, body: body && JSON.stringify(body), ...opts });
+  const server = (url, method, body, opts) => ctx.json(url, { method, headers: JSON_HEADERS, body: body && JSON.stringify(body), ...opts });
+  // The public map stores nothing for visitors: My routes lives in this browser (localStorage), and the server only plans, imports
+  // and writes files (routes.py). The calls below look the same either way.
+  const LOCAL = !ctx.MINE, HOME = ctx.MINE ? 'activities' : 'ski', KEY = 'routes-local', MAX_LOCAL = 100;
+  const shelf = { all: () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }, put: rs => localStorage.setItem(KEY, JSON.stringify(rs)) };
+  const outline = plan => {   // what the list needs, like the server's: a light line, the totals, the box
+    const t = plan.track, step = Math.max(1, Math.ceil(t.lon.length / 300));
+    return { line: t.lon.filter((_, i) => i % step === 0 || i === t.lon.length - 1).map((x, i) => [+x.toFixed(5), +t.lat[Math.min(i * step, t.lat.length - 1)].toFixed(5)]),
+      stats: { distance: plan.stats.distance, gain: plan.stats.gain, time: plan.stats.time }, bbox: plan.bbox };
+  };
+  const entryOf = r => ({ id: r.id, name: r.name, profile: r.profile, created: r.created, updated: r.updated, line: r.line, stats: r.stats, bbox: r.bbox });
+  async function local(url, method, body) {
+    const m = url.match(/^api\/routes(?:\/([0-9a-f]{32}))?(?:\/(restore|duplicate))?$/);
+    if (!m) return undefined;
+    const [, id, act] = m, all = shelf.all(), at = all.findIndex(r => r.id === id), now = Date.now() / 1000;
+    const planned = async (profile, pts) => server('api/routes/plan', 'POST', { profile, points: pts });
+    const full = async r => ({ ...entryOf(r), points: r.points, plan: await planned(r.profile, r.points) });
+    const add = async (name, profile, pts) => {
+      if (all.filter(r => !r.deleted).length >= MAX_LOCAL) throw new Error(`There are already ${MAX_LOCAL} saved routes in this browser: delete some first`);
+      const plan = await planned(profile, pts), r = { id: crypto.randomUUID().replace(/-/g, ''), name, profile, points: pts, created: now, updated: now, ...outline(plan) };
+      shelf.put([r, ...all]);
+      return { ...entryOf(r), points: pts, plan };
+    };
+    if (id && at < 0) throw new Error('No such route');
+    if (!id && method === 'GET') return all.filter(r => !r.deleted).sort((a, b) => b.updated - a.updated).map(entryOf);
+    if (!id && method === 'POST') return add(body.name, body.profile, body.points);
+    const r = all[at];
+    if (act === 'duplicate') return add(`${r.name.slice(0, 93)} (copy)`, r.profile, r.points);
+    if (act === 'restore') { delete r.deleted; shelf.put(all); return entryOf(r); }
+    if (method === 'GET') return full(r);
+    if (method === 'DELETE') { r.deleted = now; shelf.put(all.filter(x => !x.deleted || x.deleted > now - 30 * 86400)); return { deleted: id }; }
+    if (method === 'PUT') {
+      Object.assign(r, body.name ? { name: body.name } : {}, body.profile ? { profile: body.profile } : {}, body.points ? { points: body.points } : {}, { updated: now });
+      const plan = await planned(r.profile, r.points);
+      Object.assign(r, outline(plan)); shelf.put(all);
+      return { ...entryOf(r), points: r.points, plan };
+    }
+    return undefined;
+  }
+  const send = async (url, method = 'GET', body, opts) => {
+    if (LOCAL) { const got = await local(url, method, body); if (got !== undefined) return got; }
+    return server(url, method === 'GET' ? undefined : method, body, opts);
+  };
   const unitM = () => (state.units === 'imperial' ? 1609.344 : 1000);
   const sportOf = k => L.PROFILES.find(p => p.key === k)?.label || '';
   const point = (lat, lon, more) => ({ lat: +lat.toFixed(6), lon: +lon.toFixed(6), ...more });
@@ -110,7 +152,7 @@ export async function init(ctx) {
     mode = !!route.points.at(-1)?.straight && route.points.length < 20;
   }
   function open(route, { id = null, savedAs = false, plan: ready = null, fit = true } = {}) {
-    cameFrom = onPage() && view === 'list' ? 'list' : 'activities';
+    cameFrom = onPage() && view === 'list' ? 'list' : 'home';
     call?.abort(); busy = false;
     start(route, id);
     if (savedAs) edit.savedAs = fingerprint();
@@ -133,7 +175,7 @@ export async function init(ctx) {
   const blank = () => ({ name: '', profile: L.PROFILES.some(p => p.key === localStorage.getItem('plan-profile')) ? localStorage.getItem('plan-profile') : 'hike', points: [] });
   function create() {
     if (!dirty()) return open(blank());
-    view = 'build'; cameFrom = 'activities';       // an unfinished one is waiting: go on with it
+    view = 'build'; cameFrom = 'home';       // an unfinished one is waiting: go on with it
     ctx.showTab('plan');
     if (PHONE.matches) ctx.setSheet('peek');
     sync(); look(plan?.bbox);
@@ -149,7 +191,7 @@ export async function init(ctx) {
     drop();
     if (cameFrom === 'list') return myRoutes();
     view = 'list';
-    ctx.showTab('activities');
+    ctx.showTab(HOME);
     if (PHONE.matches) ctx.setSheet('peek');
   }
   function myRoutes() {
@@ -164,12 +206,12 @@ export async function init(ctx) {
     if (edit?.id === id && view === 'list' && dirty()) { view = 'build'; cameFrom = 'list'; sync(); return look(plan?.bbox); }
     if (!await mayLeave()) return;
     try {
-      const r = await ctx.json(`api/routes/${id}`);
+      const r = await send(`api/routes/${id}`);
       open(r, { id, savedAs: true, plan: r.plan });
     } catch (e) { toast(`Couldn't open that route: ${e.message}`); }
   }
   async function refreshList() {
-    try { saved = await ctx.json('api/routes', { cache: 'no-cache' }); } catch { return; }
+    try { saved = await send('api/routes', 'GET', undefined, { cache: 'no-cache' }); } catch { return; }
     drawSaved();
     if (onPage() && view === 'list') renderRows();
   }
@@ -265,8 +307,18 @@ export async function init(ctx) {
       return r.id;
     } catch (e) { flash(`Not saved: ${e.message}`); toast(`Not saved: ${e.message}`); }
   }
-  function fetchFile(id, kind) {
+  async function fetchFile(id, kind) {
     const a = document.createElement('a');
+    if (LOCAL) {   // saved in this browser: the server plans it again and writes the file, keeping nothing
+      const r = shelf.all().find(x => x.id === id);
+      if (!r) return toast('That route is not in this browser any more');
+      const res = await fetch(`api/routes/export.${kind}`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name: r.name, profile: r.profile, points: r.points }) });
+      if (!res.ok) return toast(`Couldn't make the file (${res.status})`);
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = `${r.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60) || 'route'}.${kind}`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return;
+    }
     a.href = `api/routes/${id}/export.${kind}`; a.download = '';
     a.click();
   }
@@ -401,7 +453,7 @@ export async function init(ctx) {
     const listing = onPage() && view === 'list';
     put('rt-saved', listing || ctx.isLayerOn('planned-routes') ? many(saved.filter(r => r.id !== edit?.id).map(r => feature(line(r.line), { id: r.id }))) : EMPTY);
   }
-  ctx.addLayerToggle({ id: 'planned-routes', group: 'Routes', label: 'Planned routes', desc: 'Everything in My routes', tile: 'planned-routes', show: drawSaved, hide: drawSaved });
+  ctx.addLayerToggle({ id: 'planned-routes', group: 'Routes', label: 'Planned routes', desc: 'Everything in My routes', tile: ctx.MINE ? 'planned-routes' : undefined, show: drawSaved, hide: drawSaved });
   let hot = null;
   function hover(id, fromMap) {
     if (id === hot || !map.getSource('rt-saved')) return;
@@ -943,9 +995,9 @@ export async function init(ctx) {
     <div id="rt-draft"></div>
     <input type="search" id="rt-find" placeholder="Search your routes" aria-label="Search your routes">
     <ol class="rt-rows" id="rt-rows"></ol>
-    <section class="rt-group"><h3>Start from an activity</h3>
+    <section class="rt-group"${LOCAL ? ' hidden' : ''}><h3>Start from an activity</h3>
       <input type="search" id="rt-search" placeholder="Search your activities" aria-label="Search your activities">
-      <ol class="list" id="rt-found"></ol></section>`;
+      <ol class="list" id="rt-found"></ol></section>${LOCAL ? '<p class="note">Saved in this browser only: nothing is kept on the server. Export a GPX to keep a route anywhere else.</p>' : ''}`;
   function renderList() {
     $('rt-draft').innerHTML = dirty() && points().length > 1 ? `<button type="button" class="rt-draft" data-act="resume"><b>${esc(edit.name.trim() || 'Unfinished route')}</b><span>${plan ? `${fmt.dist(plan.stats.distance)} · ` : ''}not saved yet · continue</span>${ICON.next}</button>` : '';
     renderRows(); renderFound();
@@ -1018,7 +1070,7 @@ export async function init(ctx) {
     else if (d.act === 'new') { if (await mayLeave()) open(blank()); }
     else if (d.act === 'resume') { view = 'build'; cameFrom = 'list'; sync(); look(plan?.bbox); }
     else if (d.act === 'pick') $('rt-file').click();
-    else if (d.act === 'leave') ctx.showTab('activities');
+    else if (d.act === 'leave') ctx.showTab(HOME);
   });
   mine.addEventListener('mouseover', e => hover(e.target.closest('.rt-row')?.dataset.id ?? null));
   mine.addEventListener('mouseleave', () => hover(null));
@@ -1029,7 +1081,7 @@ export async function init(ctx) {
 
   // ------------------------------------------------------------ the way in
   ctx.addPill?.({ id: 'create-route', label: 'Create route', icon: ICON.create, primary: true, side: 'corner', onClick: create });
-  ctx.addPill?.({ id: 'my-routes', label: 'My routes', icon: ICON.saved, side: 'float', onClick: () => (onPage() && view === 'list' ? ctx.showTab('activities') : myRoutes()) });
+  ctx.addPill?.({ id: 'my-routes', label: 'My routes', icon: ICON.saved, side: 'float', onClick: () => (onPage() && view === 'list' ? ctx.showTab(HOME) : myRoutes()) });
 
   // "Plan from this" on an activity
   const from = document.createElement('button');

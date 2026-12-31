@@ -19,6 +19,7 @@ HEADER = os.getenv("CLIENT_IP_HEADER", "").strip()
 RULES = [
     (re.compile(r"/api/(gaps/|terrain/view/|terrain/sun/[^/]+/\d)"), "slow tiles", 400, 8),       # drawn from big files, some from far away
     (re.compile(r"/api/(here|spots|places|(land|snow|terrain|trees)/point|snow/days|land/trail|snow/ski|terrain/(horizon|viewpoints|sun/))"), "questions", 80, 2),
+    (re.compile(r"/api/routes/(plan|import|export)"), "routing", 60, 1),   # BRouter work: a route being drawn asks often, a script must not
     (re.compile(r"/api/"), "the rest", 2500, 60),
 ]
 SAFE = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY",
