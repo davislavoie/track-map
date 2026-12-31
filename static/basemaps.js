@@ -118,11 +118,11 @@ export function style(base, o) {
     s.sources.beyond = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Outside VT and NH: ${WORLD.credit}` };
     s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
       { id: 'beyond', type: 'raster', source: 'beyond', paint: { 'raster-saturation': -.9, 'raster-brightness-min': .35, 'raster-contrast': -.1 } },
-      { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150 } });
+      { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150, 'raster-contrast': .3, 'raster-brightness-max': .8 } });   // darker woods, bright snow: contrast like Strava's (Davis, 31 Dec)
     if (PHOTOS[o.photo]) {   // Vermont's spring photos, leaves off: single trees show. Black and white, so they read like snow
       s.sources.photo = { type: 'raster', tiles: [`${VCGI}/IMG_VCGI_CLR${o.photo}_WM_CACHE/ImageServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: 11, maxzoom: PHOTOS[o.photo][1],
         bounds: [-73.44, 42.72, -71.46, 45.02], attribution: `Leaf-off photos ${o.photo}: VCGI` };
-      s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .2, 'raster-brightness-min': .03, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
+      s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .45, 'raster-brightness-min': .03, 'raster-brightness-max': .76, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
     }
   } else if (base === 'satellite') {
     s.sources.base = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Imagery ${WORLD.credit}` };
@@ -146,10 +146,12 @@ export function style(base, o) {
   }
   if (c.shade) {   // soft relief shading over the pictures: in 2D the ridges stand up out of the map
     s.sources.relief = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14, tiles: [DEM], attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' };
-    // over the photos (zoom 12 on) the shading fades out: they have real shadows, and the coarse terrain tiles band into swirls up close
-    const ex = base === 'winter' && PHOTOS[o.photo] ? z(8, c.shade + .15, 11.5, c.shade, 12.5, 0) : z(8, c.shade + .15, 13, c.shade);
-    s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': ex, 'hillshade-shadow-color': 'rgba(0,0,0,.55)',
-      'hillshade-highlight-color': 'rgba(255,255,255,.35)', 'hillshade-accent-color': 'rgba(0,0,0,.25)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
+    // winter: deep shading that stays over the photos (their spring shadows are faint) and only thins out past zoom 14, where the
+    // coarse terrain tiles would band; dark shadows and almost no white wash, so ridges and valleys stand out like on Strava's map
+    const winter = base === 'winter';
+    const ex = winter ? z(8, .8, 12, .6, 14, .4, 15.5, .15) : z(8, c.shade + .15, 13, c.shade);
+    s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': ex, 'hillshade-shadow-color': winter ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.55)',
+      'hillshade-highlight-color': winter ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.35)', 'hillshade-accent-color': winter ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.25)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
   }
   const hide = on => l => (on ? l : { ...l, layout: { ...l.layout, visibility: 'none' } });
   const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(l => l.id.startsWith('w-') ? l : hide(l.id.startsWith('r-') || l.id === 'n-road-name' ? o.roads : o.names)(l))];
