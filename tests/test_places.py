@@ -79,6 +79,7 @@ def places(tmp_path, monkeypatch):
     monkeypatch.setattr(spots, "base", lambda: json.loads(gzip.decompress((tmp_path / "spots.json.gz").read_bytes())) if (tmp_path / "spots.json.gz").exists() else {"spots": []})
     monkeypatch.setitem(P._state, "stamp", None)
     monkeypatch.setitem(P._state, "index", None)
+    monkeypatch.setattr(P, "INDEX_CACHE", tmp_path / "places-index.pkl")   # never the server's own copy
     return db
 
 
@@ -272,3 +273,12 @@ def test_one_row_per_real_thing():
     # only OSM's copy matched the words typed: ours takes its place
     out = P._consolidate([osm, park], [jay])
     assert out == [jay]
+
+
+def test_index_kept_on_disk(places):
+    """After a restart the index loads from disk instead of being rebuilt; a change to the sources makes it stale."""
+    assert P.search("camel hump")
+    assert P.INDEX_CACHE.exists()
+    stamp = P._state["stamp"]
+    assert P._from_disk(stamp) is not None
+    assert P._from_disk((0, 0, None, None)) is None

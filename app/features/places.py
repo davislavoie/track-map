@@ -14,6 +14,7 @@ import heapq
 import json
 import logging
 import math
+import pickle
 import os
 import re
 import sqlite3
@@ -242,13 +243,44 @@ def _index() -> _Index | None:
         return _state["index"]
     with _lock:
         if _state["stamp"] != stamp:
-            try:
-                _state["index"] = _build(DB)
-            except Exception:
-                log.exception("places: could not read %s", DB)
-                _state["index"] = _EMPTY
+            _state["index"] = _from_disk(stamp) or _built(stamp)
             _state["stamp"] = stamp
         return _state["index"]
+
+
+# The built index on disk: after a restart it loads in well under a second instead of being rebuilt (5 s alone, 40 s while the
+# rest of the server starts up: the first search waited that long, Davis 31 Dec). Keyed by the sources and this code.
+INDEX_CACHE = Path(os.getenv("CACHE_DIR", "/tmp")) / "places-index.pkl"
+
+
+def _key(stamp) -> str:
+    code = Path(__file__).stat().st_mtime_ns, Path(__file__).with_name("resorts.json").stat().st_mtime_ns
+    return repr((stamp, code))
+
+
+def _from_disk(stamp) -> _Index | None:
+    try:
+        with INDEX_CACHE.open("rb") as f:
+            key, idx = pickle.load(f)
+        return idx if key == _key(stamp) else None
+    except Exception:
+        return None
+
+
+def _built(stamp) -> _Index:
+    try:
+        idx = _build(DB)
+    except Exception:
+        log.exception("places: could not read %s", DB)
+        return _EMPTY
+    try:
+        tmp = INDEX_CACHE.with_suffix(".tmp")
+        with tmp.open("wb") as f:
+            pickle.dump((_key(stamp), idx), f, protocol=pickle.HIGHEST_PROTOCOL)
+        tmp.replace(INDEX_CACHE)
+    except OSError as e:
+        log.warning("places: index not kept on disk: %s", e)
+    return idx
 
 
 # ------------------------------------------------------------ coordinates
