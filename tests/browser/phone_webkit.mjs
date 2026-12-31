@@ -8,7 +8,8 @@ const fails = [], errors = [];
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) fails.push(what); };
 
 const b = await webkit.launch();
-const c = await b.newContext({ ...devices['iPhone 15'] });
+const c = await b.newContext({ ...devices['iPhone 15'], colorScheme: process.env.DARK ? 'dark' : 'light' });
+const SHOTS = process.env.SHOTS, sfx = process.env.DARK ? '-dark' : '';   // a folder: phone screenshots of each tab at the middle size
 await c.addInitScript(() => {
   localStorage.clear();
   // iOS keyboard: visualViewport shrinks; the page is scrolled only if the focused field would be covered; it rises over ~300 ms
@@ -27,7 +28,7 @@ await c.addInitScript(() => {
   document.addEventListener('focusout', e => { if (e.target.matches('input')) window.__hide = setTimeout(() => { window.__kbUp = 0; __kb(0); document.documentElement.style.minHeight = ''; }, 400); });   // iOS: focus moving to another field keeps the keyboard   // iOS: the keyboard leaves a moment later
 });
 const g = await c.newPage();
-g.on('pageerror', e => errors.push(String(e).slice(0, 300)));
+g.on('pageerror', e => errors.push(`${String(e).slice(0, 200)} @ ${(e.stack || '').split('\n').slice(3, 9).join(' < ')}`));
 await g.goto(url);
 await g.waitForFunction(() => document.querySelectorAll('#tabbar button').length >= 4, null, { timeout: 30000 });
 await g.waitForTimeout(2500);
@@ -48,10 +49,10 @@ const base = await fixed();
 for (const want of [2, 1]) { await g.tap('#handle'); await settle(); check(await detent() === want, `grabber tap -> detent ${want}`); check(await fixed() === base, `buttons + tab row unchanged at detent ${want}`); }
 await g.tap('#tabbar button:has-text("Ski")'); await settle();
 check(await detent() === 0, 'tapping the open tab collapses'); check(await fixed() === base, 'buttons + tab row unchanged collapsed');
-check(await g.isVisible('#search'), 'collapsed: the search field shows');
+check(await g.isVisible('#search-btn') && !(await g.isVisible('#search')), 'collapsed: grabber + tabs only; the search button sits on the map');
 check(await g.evaluate(() => { const b = document.getElementById('pill-create-route'), r = b?.getBoundingClientRect(); return !!r && r.width > 30 && r.right > innerWidth - 60 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#pill-create-route') === b; }), 'collapsed: Create route shows, bottom right, tappable');
 await g.tap('#tabbar button:has-text("Resorts")'); await settle();
-check(await detent() === 1 && (await g.innerText('#sheet-title')) === 'Resorts', 'collapsed + another tab: opens a third on it');
+check(await detent() === 1 && (await g.textContent('#sheet-title')) === 'Resorts', 'collapsed + another tab: opens a third on it');
 await g.tap('#tabbar button:has-text("Ski")'); await settle();
 
 // drags with real-timed touch events (WebKit has Touch/TouchEvent with iPhone emulation): slow drags settle near, flicks go one step
@@ -96,16 +97,20 @@ for (const start of [1, 0]) {
     const r = document.getElementById('search').getBoundingClientRect(), w = document.getElementById('sheet-wrap').getBoundingClientRect();
     __tr.push([Math.round(performance.now() - t0), Math.round(r.top), scrollY, Math.round(visualViewport.offsetTop + visualViewport.height - w.bottom), document.body.classList.contains('searching')]);
     if (performance.now() - t0 < 1400) requestAnimationFrame(f); }; requestAnimationFrame(f); });
-  await g.tap('#panel-top .searchbar'); await wait(1500);
-  const tr = await g.evaluate(() => __tr), tops = tr.map(t => t[1]), gaps = tr.filter(t => t[4]).map(t => t[3]);
+  await g.tap('#search-btn'); await wait(1500);
+  const tr = await g.evaluate(() => __tr), tops = tr.filter(t => t[4]).map(t => t[1]), gaps = tr.filter(t => t[4]).map(t => t[3]);
   const moves = tops.slice(1).filter((t, i) => t !== tops[i]).length;
   check(await g.evaluate(() => document.activeElement?.id === 'search' && !document.getElementById('search').readOnly), `from ${start}: the field has focus (keyboard asked for)`);
   check(await g.evaluate(() => __iosScrolled) === 0 && await g.evaluate(() => scrollY) === 0, `from ${start}: iOS had no reason to scroll the page`);
   { const st = tops.slice(1).map((v, k) => v - tops[k]), back = st.filter(d => d > 0).reduce((a, d) => a + d, 0), uniq = new Set(tops).size;
     check(back <= 14, `from ${start}: the field rises in one direction (spring overshoot ${back}px)`);
     check(uniq >= 6, `from ${start}: it glides, not jumps (${uniq} positions on the way: ${[...new Set(tops)].slice(0, 10)})`);
-    check(Math.max(...st.map(Math.abs)) < 160, `from ${start}: no frame jumps 160px or more (max ${Math.max(...st.map(Math.abs))})`);
-    check(new Set(tops.slice(-10)).size === 1 && tops.at(-1) < 60, `from ${start}: it lands under the top and holds (${tops.at(-1)})`); void moves; }
+    check(Math.max(...st.map(Math.abs)) < 160, `from ${start}: no frame jumps 160px or more (max ${Math.max(...st.map(Math.abs))}; ${JSON.stringify(tr.filter(t => t[4]).slice(0, 8).map(t => [t[0], t[1]]))})`);
+    void moves; }
+  await settle();   // headless WebKit draws slowly: judge the landing once the spring is done, not at a fixed time
+  { const a = await g.evaluate(() => Math.round(document.getElementById('search').getBoundingClientRect().top)); await wait(300);
+    const z = await g.evaluate(() => Math.round(document.getElementById('search').getBoundingClientRect().top));
+    check(a === z && z < 60, `from ${start}: it lands under the top and holds (${a}, ${z})`); }
   check(Math.max(...gaps) <= 1, `from ${start}: no map between sheet and keyboard on any frame (${[...new Set(gaps)]})`);
   const wb = await g.evaluate(() => document.getElementById('sheet-wrap').getBoundingClientRect().bottom), vh = await g.evaluate(() => visualViewport.height);
   check(await g.evaluate(() => [10, 30, 56].every(d => document.getElementById('sheet-wrap').contains(document.elementFromPoint(innerWidth / 2, visualViewport.height + d)))),
@@ -132,7 +137,7 @@ for (const start of [1, 0]) {
 }
 // swipe down from search: one motion, back where it started
 { const before = await detent();
-  await g.tap('#panel-top .searchbar'); await settle(); await wait(500);
+  await g.tap('#search-btn'); await settle(); await wait(500);
   await g.evaluate(() => { window.__c = []; const t0 = performance.now(); const f = () => { __c.push(Math.round(document.getElementById('panel').getBoundingClientRect().top)); if (performance.now() - t0 < 1600) requestAnimationFrame(f); }; requestAnimationFrame(f); });
   await drag(await grabY(), (await grabY()) + 160, 120, 4); await wait(1700); await settle();
   const c = await g.evaluate(() => __c), st = c.slice(1).map((v, k) => v - c[k]);
@@ -140,14 +145,14 @@ for (const start of [1, 0]) {
   check(st.filter((d, k) => d !== 0 && st.slice(0, k).some(x => x !== 0) && st.slice(Math.max(0, k - 8), k).every(x => x === 0)).length === 0, `swipe down from search: one motion (${[...new Set(c)].slice(0, 14)})`);
 }
 // a place result drops a pin with a name and ×; one tap on × removes it
-await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'camels hump', { delay: 30 }); await wait(2500);
+await g.tap('#search-btn'); await settle(); await g.type('#search', 'camels hump', { delay: 30 }); await wait(2500);
 await g.tap('#places .place'); await wait(2200);
 check(await g.isVisible('.place-pin'), 'result: pin with its name on the map');
 await g.tap('.pin-x'); await wait(500);
 check(!(await g.isVisible('.place-pin')), 'one tap on × removes the pin');
 await g.evaluate(() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); });
 // letters typed while the sheet is still rising go to the hidden field and carry over to the real one
-await g.tap('#panel-top .searchbar'); await g.keyboard.type('bo', { delay: 20 }); await settle(); await wait(400);
+await g.tap('#search-btn'); await g.keyboard.type('bo', { delay: 20 }); await settle(); await wait(400);
 check(await g.evaluate(() => document.activeElement?.id === 'search' && document.getElementById('search').value === 'bo'), `typed during the spring: kept (${await g.evaluate(() => document.getElementById('search').value)})`);
 await g.keyboard.type('lton valley', { delay: 20 }); await wait(2500);
 // iOS sends mouseover + mousemove to the touched row before the click: if that changes the page, the first tap is lost
@@ -158,7 +163,7 @@ await g.keyboard.type('lton valley', { delay: 20 }); await wait(2500);
   check(ok, 'iOS hover events leave the touched result in place (one tap is enough)'); }
 await g.tap('#search-cancel'); await settle();
 // a resort from search opens its page in the Resorts tab, in one tap; no '0 activities' noise while searching
-await g.tap('#panel-top .searchbar'); await settle(); await g.keyboard.type('jay peak', { delay: 20 }); await wait(1500);
+await g.tap('#search-btn'); await settle(); await g.keyboard.type('jay peak', { delay: 20 }); await wait(1500);
 { const rows = await g.evaluate(() => [...document.querySelectorAll('#places .place')].map(b => b.innerText.replace(/\s+/g, ' ').trim()));
   check(rows.length && /Ski resort/.test(rows[0]), `jay peak: the resort first (${rows[0]})`);
   check(rows.filter(r => /Ski resort/.test(r)).length === 1 && !rows.some(r => /Parking/.test(r)), `jay peak: one resort row, no resort parking (${rows.length} rows)`);
@@ -169,9 +174,37 @@ check(await g.evaluate(() => /Jay Peak/.test([...document.querySelectorAll('#pan
 await g.evaluate(() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); });
 await g.tap('#tabbar button:has-text("Ski")'); await settle();
 // a result tap
-await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'stowe', { delay: 30 }); await wait(2500);
+await g.tap('#search-btn'); await settle(); await g.type('#search', 'stowe', { delay: 30 }); await wait(2500);
 await g.tap('#places .place'); await wait(1500);
 check(!(await g.evaluate(() => document.body.classList.contains('searching'))) && await g.isVisible('#tabbar') && await g.evaluate(() => scrollY) === 0, 'result tap: search closes, tabs back, no scroll');
+
+// ---------------------------------------------------------------- every tab at the middle size (Davis lives there, 1 Jan)
+const toTab = async id => { await g.tap(`#tabbar [data-tab=${id}]`); await settle(); if (await detent() !== 1) { await g.tap(`#tabbar [data-tab=${id}]`); await settle(); } };
+const whole = sel => g.evaluate(sel => { const t = document.getElementById('tabbar').getBoundingClientRect().top, p = document.getElementById('panel').getBoundingClientRect().top;
+  const e = [...document.querySelectorAll(sel)].find(x => x.offsetHeight); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= p - 1 && r.bottom <= t + 1; }, sel);
+await g.evaluate(() => { const i = document.getElementById('search'); if (i.value) { i.value = ''; i.dispatchEvent(new Event('input')); } });
+for (const id of ['ski', 'weather', 'resorts']) await toTab(id);
+check(await detent() === 1 && !(await g.evaluate(() => !!window.tm.getLayer('snow-img'))), 'Ski -> Weather -> Resorts, nothing picked: no weather layer on the map');
+await toTab('weather');
+check(await whole('.wx-start [data-pick=snow-radar]') && await g.isVisible('.wx-hint'), 'Weather, nothing on: layer choices + hint at the middle size');
+if (SHOTS) await g.screenshot({ path: `${SHOTS}/v5-weather-pick${sfx}.png` });
+await g.tap('.wx-start [data-pick=snow-radar]'); await wait(3500); await settle();
+check(await g.evaluate(() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win) === 'next6', 'radar opens on Next 6 h');
+{ const [a, n, z] = (await g.evaluate(() => document.querySelector('.wx-dock').dataset.span)).split(' ').map(Number);
+  check(Math.abs((n - a) / 36e5 - 2) < 0.25 && (z - n) / 36e5 > 4.5 && (z - n) / 36e5 <= 6.1, `radar window: ${((n - a) / 36e5).toFixed(2)} h back, ${((z - n) / 36e5).toFixed(2)} h ahead`); }
+check(/^NOW/.test(await g.textContent('.wx-tag')) && (await g.$$eval('.wx-ticks b', x => x.length)) >= 6, 'radar: NOW and hour ticks');
+for (const [sel, what] of [['.wx-top', 'chips'], ['.wx-now-row', 'play + time'], ['.wx-track', 'slider'], ['.wx-scale .wx-lg', 'legend']]) check(await whole(sel), `Weather at the middle size: ${what} whole above the tabs`);
+check(await g.evaluate(() => [...document.querySelectorAll('.wx-lg-n span, .wx-ticks b')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 11)), 'legend and tick labels at least 11 px');
+if (SHOTS) await g.screenshot({ path: `${SHOTS}/v5-weather${sfx}.png` });
+await g.tap('.wx-wins [data-win=next72]'); await wait(2500); await settle();
+if (SHOTS) await g.screenshot({ path: `${SHOTS}/v5-weather-72h${sfx}.png` });
+for (const [id, sel, what] of [['ski', '.spot', 'first ski pick'], ['ski', '.spots-modes', 'ski modes'], ['resorts', '.rs-item', 'first resort'], ['plan', '.rt-acts', 'Create route'], ['activities', '#list li', 'first activity']]) {
+  await toTab(id); await wait(1500);
+  if (id === 'resorts' && await g.isVisible('#rs-detail [data-back]')) { await g.tap('#rs-detail [data-back]'); await wait(800); }   // a search result left a resort open
+  check(await whole(sel), `${id} at the middle size: ${what} whole above the tabs`);
+  if (SHOTS && what !== 'ski modes') await g.screenshot({ path: `${SHOTS}/v5-${id}${sfx}.png` });
+}
+check(await fixed() === base, 'buttons + tab row unchanged after the tab tour');
 await g.screenshot({ path: '/tmp/out-webkit.png' }).catch(() => {});
 check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await b.close();

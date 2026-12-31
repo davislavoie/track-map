@@ -392,15 +392,12 @@ html[data-public] #totals, html[data-public] #list { display: none; }
 
 /* ---------- Weather tab, sheet header bits (both sizes) ---------- */
 .wx-sum { margin: 0 0 10px; font-size: 15px; } .wx-sum b { color: var(--sun-text); font-size: 17px; } .wx-sum small { color: var(--text-2); display: block; font-size: 12px; }
-.wx-pick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px 12px; padding: 0 18px; touch-action: pan-x; }
 .chip-btn { flex: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13.5px; }
 .chip-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .row-link { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; border: 0; border-top: 1px solid var(--line); background: none; padding: 0; text-align: left; font-size: 15px; font-weight: 600; color: var(--text); }
 .row-link small { color: var(--text-2); font-weight: 400; font-size: 12.5px; margin-right: auto; } .row-link span { margin-left: auto; color: var(--text-2); font-size: 20px; }
 .settings-foot { margin-top: 14px; }
-.wx-opts-here { margin: -2px 0 12px; }
-@media (min-width: 721px) { .wx-opts-here { display: none !important; } }   /* the bar at the bottom of the map has them */
-#tabbar, #sheet-head, #sheet-dock, #search-cancel, #search-hint { display: none; }
+#tabbar, #sheet-head, #sheet-dock, #search-cancel, #search-hint, #search-btn { display: none; }
 
 /* ---------- phone: one Find My-style sheet (sheet.js, Davis 31 Dec) ----------
    The tab row IS the bottom of the sheet: collapsed, the sheet is a floating glass pill (grabber + tabs); pulled up, the same shape grows
@@ -440,6 +437,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   #sheet-back { margin-left: -8px; background: none; }
   /* the search field: under the grabber, at the top of the card, so it shows in every size (Apple Maps, iOS 26) */
   #panel-top { display: flex; align-items: center; gap: 10px; padding: 0 12px 10px; flex: none; touch-action: none; }
+  body:not(.searching) #panel-top { display: none; }   /* the map's search button opens it */
   #panel-top .searchbar { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 0; border-radius: 22px; background: var(--tab-on); box-shadow: none; }
   #panel-top .searchbar:focus-within { box-shadow: 0 0 0 2px var(--sun); }
   #search-cancel { display: none; flex: none; border: 0; background: none; padding: 6px 2px; color: var(--accent); font-weight: 600; font-size: 16px; }
@@ -456,7 +454,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   #panel .places { background: none; border-bottom-color: var(--glass-line); }
   #tabs, #panel-handle, #mini-search, #pills, #pill-my-routes { display: none !important; }
   /* Create route: gold, bottom right, just above the (i) and the collapsed sheet. Fixed: the sheet covers it when raised (Davis, 31 Dec) */
-  #map-bottom { position: fixed; right: 10px; bottom: calc(var(--wrap-b) + 140px + 40px); z-index: 1; }
+  #map-bottom { position: fixed; right: 10px; bottom: calc(var(--wrap-b) + 84px + 40px); z-index: 1; }
   .searchbar { padding: 4px 12px 4px 6px; } .searchbar input { font-size: 17px; }   /* under 16 px makes iPhones zoom in */
   .stats { grid-template-columns: repeat(3, 1fr); } .stats dd { font-size: 16px; }
 
@@ -467,12 +465,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   body:not(.page-weather) #sheet-dock > [data-dock-key="weather"], body:not(.page-sky) #sheet-dock > [data-dock-key="sky"], body:not(.tab-plan) #sheet-dock > [data-dock-key="routes"] { display: none; }
   body.page-weather:not(.searching) #panel:has(#sheet-dock [data-dock-key="weather"]) #sheet-head { display: none; }
   #sheet-dock > * { border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); }
-  #sheet-dock .wx-dock { padding: 6px 12px 8px; gap: 2px; }
-  #sheet-dock :is(.wx-step, .wx-sub, .wx-opts) { display: none; }
-  #sheet-dock .wx-icon { width: 30px; height: 30px; }
-  #sheet-dock .wx-play { width: 36px; height: 36px; flex: none; }
-  #sheet-dock .wx-bar { height: 8px; }
-  #sheet-dock .wx-bar-n { font-size: 10.5px; }
+  #sheet-dock > .wx-dock { background: none; box-shadow: none; padding: 0 6px 6px; }   /* the Weather page's top, in the card itself */
 
   /* route editing: its bar takes the tab row's place, in the sheet */
   #topbar { position: fixed; left: 8px; right: 8px; top: auto; bottom: var(--wrap-b); z-index: 6; padding: 0; }
@@ -493,7 +486,9 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .glass-stack .round + .round { border-top: .5px solid rgb(127 127 127 / .35); }
   .glass-stack .round.on, .glass-stack .round[aria-pressed="true"] { background: none; color: var(--sun-text); }
   #compass { width: 44px; height: 44px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 2px 12px rgb(0 0 0 / .2); }
-  :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(var(--wrap-b) + 140px); }   /* just above the collapsed sheet; never moves */
+  #search-btn { display: grid; position: fixed; z-index: 1; top: calc(env(safe-area-inset-top) + 10px); left: 10px; width: 44px; height: 44px; color: var(--text);
+    background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 2px 12px rgb(0 0 0 / .2); border: .5px solid var(--glass-line); }
+  :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(var(--wrap-b) + 84px); }   /* just above the collapsed sheet; never moves */
   .maplibregl-ctrl-bottom-left { left: 0; }
 
   /* the Layers pop-up springs out of its button, to the left of the capsule; tap the map or the button to close */
@@ -510,13 +505,13 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   /* bars marked data-full (webcam viewer): the whole screen, over the sheet, until closed */
   #dock { left: 0; right: 0; top: 0; bottom: 0; z-index: 8; border-radius: 0; max-height: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
-  .legend { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; left: 10px; right: auto; max-width: 46vw; max-height: 24vh; font-size: 11px; background: none; box-shadow: none; padding: 0; }
+  .legend { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; left: 62px; right: auto; max-width: 46vw; max-height: 24vh; font-size: 11px; background: none; box-shadow: none; padding: 0; }
   .legend-chip { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; color: var(--text); }
   .legend:not(.open) > div { display: none; }
   .legend.open { background: var(--surface); box-shadow: var(--shadow); padding: 8px 10px 10px; border-radius: 14px; }
   .legend.open .legend-chip { margin-bottom: 8px; box-shadow: none; background: var(--surface-2); }
   /* map cards: a card of their own just above the collapsed sheet, over everything. The route menu and the hover tip keep their place. */
-  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(var(--wrap-b) + 140px); width: auto; max-width: none !important; transform: none !important; z-index: 6; }
+  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(var(--wrap-b) + 84px); width: auto; max-width: none !important; transform: none !important; z-index: 6; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-tip { display: none; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-content { flex: 1; min-width: 0; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; padding: 14px 16px; font-size: 14px; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-close-button { width: 44px; height: 44px; font-size: 26px; line-height: 44px; }
@@ -527,3 +522,12 @@ html[data-public] #totals, html[data-public] #list { display: none; }
 @media (min-width: 721px) { #sheet-wrap { display: contents; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(.4); } }
 @media (prefers-reduced-motion: reduce) { .settings { animation: none !important; } }
+@media (max-width: 720px) {   /* every tab useful at the sheet's middle size (Davis, 1 Jan) */
+  #list-view > #chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 2px 14px 4px; }
+  #list-view > #chips .chip { flex: none; }
+  #list-view > #chips::-webkit-scrollbar, .wx-wins::-webkit-scrollbar { display: none; }
+  #rt-mine > .rt-head { display: none; }
+  /* no title row: the lit tab says where you are, and the row is worth a list item. Sub-pages (Sun & Moon) keep it for their back button. */
+  #panel:not(:has(#sheet-back:not([hidden]))) #sheet-head { display: none; }
+  #panel > section:first-of-type, #panel > .feature-tab { padding-top: 2px; }
+}

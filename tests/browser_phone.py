@@ -66,13 +66,13 @@ def run(p, public=False):
 FIELD = "() => { const r = document.getElementById('search').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }"
 def run_search(g, drag, base, touch):
     """The search field, with the fake keyboard: full sheet fitted above the keyboard, field in view, results between, nothing jumps."""
-    before = g.inner_text("#sheet-title"), g.evaluate(DETENT)
+    before = g.text_content("#sheet-title"), g.evaluate(DETENT)
     # record the field's top every frame from the tap on
     g.evaluate("""() => { window.__tops = []; const t0 = performance.now(); const f = () => { const r = document.getElementById('search').getBoundingClientRect();
       const w = document.getElementById('sheet-wrap').getBoundingClientRect();
       __tops.push([Math.round(performance.now() - t0), Math.round(r.top), scrollY, Math.round(visualViewport.offsetTop + visualViewport.height - w.bottom), document.body.classList.contains('searching')]); if (performance.now() - t0 < 1400) requestAnimationFrame(f); }; requestAnimationFrame(f); }""")
-    g.tap("#panel-top .searchbar"); g.wait_for_timeout(1500)
-    trace = g.evaluate("__tops"); tops = [t[1] for t in trace]
+    g.tap("#search-btn"); g.wait_for_timeout(1500)
+    trace = g.evaluate("__tops"); tops = [t[1] for t in trace if t[4]]   # the field shows once search is open (the map's button opens it)
     if "-v" in sys.argv: print("   trace:", trace[::3])
     vv = g.evaluate("() => [visualViewport.height, visualViewport.offsetTop, scrollY]")
     print("   viewport/offset/scroll:", vv)
@@ -115,20 +115,20 @@ def run_search(g, drag, base, touch):
     g.keyboard.press("Escape"); g.evaluate("() => document.querySelectorAll('.maplibregl-popup-close-button').forEach(b => b.click())"); g.wait_for_timeout(400)
     g.evaluate("() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); }"); g.wait_for_timeout(600)
     # Cancel: back to the tab and size from before
-    g.tap("#tabbar button:has-text('Ski')") if g.inner_text("#sheet-title") != "Ski" else None; g.wait_for_timeout(600)
-    before = g.inner_text("#sheet-title"), g.evaluate(DETENT)
-    g.tap("#panel-top .searchbar"); g.wait_for_timeout(1200); g.tap("#search-cancel"); g.wait_for_timeout(1200)
-    check((g.inner_text("#sheet-title"), g.evaluate(DETENT)) == before and g.is_visible("#tabbar"), f"Cancel: back to {before}")
+    g.tap("#tabbar button:has-text('Ski')") if g.text_content("#sheet-title") != "Ski" else None; g.wait_for_timeout(600)
+    before = g.text_content("#sheet-title"), g.evaluate(DETENT)
+    g.tap("#search-btn"); g.wait_for_timeout(1200); g.tap("#search-cancel"); g.wait_for_timeout(1200)
+    check((g.text_content("#sheet-title"), g.evaluate(DETENT)) == before and g.is_visible("#tabbar"), f"Cancel: back to {before}")
     # swipe down on the field area: search ends the same way
-    g.tap("#panel-top .searchbar"); g.wait_for_timeout(1200)
+    g.tap("#search-btn"); g.wait_for_timeout(1200)
     y = g.evaluate("() => document.getElementById('handle').getBoundingClientRect().top + 8"); drag(y, y + 90, 60, 6); g.wait_for_timeout(800)
-    check((g.inner_text("#sheet-title"), g.evaluate(DETENT)) == before and not g.evaluate("() => document.body.classList.contains('searching')"), "swipe down: search ends, back as before")
+    check((g.text_content("#sheet-title"), g.evaluate(DETENT)) == before and not g.evaluate("() => document.body.classList.contains('searching')"), "swipe down: search ends, back as before")
 
 with sync_playwright() as p:
     b, g, drag, labels, touch = run(p)
     print("tabs:", labels)
     check(labels == ["Ski", "Weather", "Resorts", "Routes", "Activities"], "private tabs: Ski Weather Resorts Routes Activities")
-    check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Ski", "first launch: Ski at the middle size")
+    check(g.evaluate(DETENT) == 1 and g.text_content("#sheet-title") == "Ski", "first launch: Ski at the middle size")
     base, row = g.evaluate(BUTTONS), g.evaluate(TABROW)
     def same(what):
         check(g.evaluate(BUTTONS) == base, f"map buttons and map unchanged ({what})")
@@ -137,20 +137,20 @@ with sync_playwright() as p:
     print("   detents:", ds)
     check(len(ds) == 3, "three detents")
     top = lambda: g.evaluate("() => document.getElementById('panel').getBoundingClientRect().top")
-    check(abs(top() - 844 * 2 / 3) < 30 or ds[1] == ds[0] + 120, f"middle: the sheet's top near 2/3 of the screen ({round(top())})")
+    check(abs(top() - 844 * 0.6) < 30, f"middle: the sheet shows 40% of the screen (its top at {round(top())})")
 
     # taps: another tab keeps the size; the open tab collapses; a tab tapped while collapsed opens a quarter
     for name in ["Resorts", "Routes", "Activities", "Ski"]:
         g.tap(f"#tabbar button:has-text('{name}')"); g.wait_for_timeout(900)
-        check(g.inner_text("#sheet-title") == name and g.get_attribute(f"#tabbar button:has-text('{name}')", "aria-selected") == "true" and g.evaluate(DETENT) == 1, f"tab {name} shows, still the middle size")
+        check(g.text_content("#sheet-title") == name and g.get_attribute(f"#tabbar button:has-text('{name}')", "aria-selected") == "true" and g.evaluate(DETENT) == 1, f"tab {name} shows, still the middle size")
     same("after tab taps")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 0, "tap on the open tab collapses")
-    check(g.evaluate(HEIGHT) == round(ds[0]), "collapsed: grabber, search field and tabs only"); same("collapsed")
-    check(g.evaluate("() => { const f = document.getElementById('search').getBoundingClientRect(), t = document.getElementById('tabbar').getBoundingClientRect(); return f.height > 20 && f.bottom <= t.top && f.top > t.top - 70; }"), "collapsed: the search field shows just above the tabs")
-    g.tap("#tabbar button:has-text('Resorts')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Resorts", "tab tap while collapsed: a quarter with that tab")
+    check(g.evaluate(HEIGHT) == round(ds[0]), "collapsed: grabber and tabs only"); same("collapsed")
+    check(g.is_visible("#search-btn") and not g.is_visible("#search"), "collapsed: no search field in the sheet; the search button is on the map")
+    g.tap("#tabbar button:has-text('Resorts')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 1 and g.text_content("#sheet-title") == "Resorts", "tab tap while collapsed: a quarter with that tab")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900)
 
-    head = lambda: g.evaluate("() => document.getElementById('sheet-head').getBoundingClientRect().top + 20")
+    head = lambda: g.evaluate("() => document.getElementById('handle').getBoundingClientRect().top + 10")
     grab = lambda: g.evaluate("() => document.getElementById('handle').getBoundingClientRect().top + 8")
     tabs_y = lambda: g.evaluate("() => document.getElementById('tabbar').getBoundingClientRect().top + 30")
     near = lambda h: min(range(3), key=lambda i: abs(ds[i] - h))
@@ -172,14 +172,48 @@ with sync_playwright() as p:
     g.tap("#handle"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 2, "grabber tap at a quarter: full")
     same("after all drags")
 
-    # Weather: a layer comes on, its time bar heads the Weather page and fits the quarter sheet
-    g.tap("#tabbar button:has-text('Weather')"); g.wait_for_timeout(300); g.tap("#handle"); g.wait_for_timeout(2500)
-    check(g.evaluate(DETENT) == 1, "Weather at a quarter")
-    check(g.evaluate("() => !!document.querySelector('[data-wx][aria-pressed=true]')"), "Weather: a weather layer is on")
-    check(g.evaluate("""() => { const d = document.querySelector('#sheet-dock .wx-dock'), t = document.getElementById('tabbar'); if (!d) return false;
-      const r = d.getBoundingClientRect(); return r.height > 40 && r.top >= document.getElementById('panel').getBoundingClientRect().top && r.bottom <= t.getBoundingClientRect().top + 1; }"""), "Weather: the time bar shows whole above the tabs at a quarter")
+    # Weather: cycling through the tabs draws nothing; the layer choices show until one is tapped (Davis, 1 Jan)
+    g.tap("#handle"); g.wait_for_timeout(900)   # back to the middle
+    pic = "() => ['snow-radar','snow-fall','snow-wind','snow-temp','snow-depth'].filter(id => document.querySelector(`[data-pick=${id}][aria-pressed=true]`) || 0).length + (window.tm.getLayer('snow-img') ? 10 : 0)"
+    for name in ["Ski", "Weather", "Resorts"]:
+        g.tap(f"#tabbar button:has-text('{name}')"); g.wait_for_timeout(1200)
+        if name == "Weather":
+            check(g.is_visible(".wx-start [data-pick=snow-radar]") and g.is_visible(".wx-hint"), "Weather with nothing on: the layer choices and a hint")
+    check(g.evaluate(DETENT) == 1 and not g.evaluate("() => !!window.tm.getLayer('snow-img')"), "Ski -> Weather -> Resorts with nothing picked: no weather on the map")
+    g.tap("#tabbar button:has-text('Weather')"); g.wait_for_timeout(900)
+    g.tap(".wx-start [data-pick=snow-radar]"); g.wait_for_timeout(3500)
+    check(g.evaluate("() => !!document.querySelector('#sheet-dock .wx-dock') && document.querySelector('.wx-layer span').textContent === 'Radar'"), "tapping Radar turns it on, its bar heads the page")
+    check(g.evaluate("() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win") == "next6", "radar opens on Next 6 h")
+    win = g.evaluate("""() => { const big = document.querySelector('.wx-big').textContent, tag = document.querySelector('.wx-tag').textContent,
+      labels = [...document.querySelectorAll('.wx-ticks b')].map(b => b.textContent); return [big, tag, labels]; }""")
+    print("   radar:", win)
+    check(win[1].startswith("NOW") and len(win[2]) >= 6, f"radar: NOW and hour ticks ({win[1]}, {win[2]})")
+    check(g.evaluate("""() => { const f = [...document.querySelectorAll('.wx-ticks span')]; return f.length > 0; }"""), "radar: slider ticks drawn")
+    # everything the Weather page needs at the middle size is whole above the tab row
+    VIS = """sel => { const t = document.getElementById('tabbar').getBoundingClientRect().top, p = document.getElementById('panel').getBoundingClientRect().top;
+      return [...document.querySelectorAll(sel)].filter(e => e.offsetHeight).every(e => { const r = e.getBoundingClientRect(); return r.top >= p - 1 && r.bottom <= t + 1; }) && !!document.querySelector(sel)?.offsetHeight; }"""
+    for sel, what in [(".wx-top", "chips"), (".wx-now-row", "play + time"), (".wx-track", "slider"), (".wx-scale .wx-lg", "legend")]:
+        check(g.evaluate(VIS, sel), f"Weather at the middle size: the {what} show whole above the tabs")
+    g.tap(".wx-wins [data-win=next72]"); g.wait_for_timeout(2500)
+    labels = g.evaluate("() => [...document.querySelectorAll('.wx-ticks b')].map(b => b.textContent)")
+    check(g.evaluate("() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win") == "next72" and len(labels) >= 2, f"Next 72 h: day ticks ({labels})")
+    g.tap(".wx-layer"); g.wait_for_timeout(500)
+    check(g.evaluate("() => document.querySelectorAll('#sheet-dock .wx-wins [data-pick]').length") == 6, "layers button: the layer chips in the same row")
+    g.tap(".wx-wins [data-pick=snow-fall]"); g.wait_for_timeout(3000)
+    check(g.evaluate("() => document.querySelector('.wx-layer span').textContent") == "Snowfall" and g.evaluate("() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win") == "next72", "Snowfall: opens on Next 72 h")
+    for sel, what in [(".wx-now-row", "time"), (".wx-scale .wx-lg", "legend")]:
+        check(g.evaluate(VIS, sel), f"Snowfall at the middle size: the {what} show whole above the tabs")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(600)
-    check(g.evaluate("() => { const d = document.querySelector('#sheet-dock .wx-dock'); return !d || !d.offsetHeight; }"), "Ski: no weather bar")
+    check(g.evaluate("() => { const d = document.querySelector('#sheet-dock .wx-dock'); return !d || !d.offsetHeight; }") and g.evaluate("() => !!window.tm.getLayer('snow-img')"), "Ski: no weather bar, the picked layer stays on the map")
+    g.tap("#tabbar button:has-text('Weather')"); g.wait_for_timeout(900)
+    check(g.evaluate("() => document.querySelector('.wx-layer span')?.textContent") == "Snowfall" and g.evaluate("() => document.querySelector('.wx-start').hidden"), "back on Weather: the layer as left")
+    # each tab's first useful content is whole above the tab row at the middle size
+    for tab_id, sel, what in [("ski", ".spot", "first ski pick"), ("ski", ".spots-modes", "ski modes"), ("resorts", ".rs-item", "first resort row"), ("plan", ".rt-acts", "Create route"),
+                              ("activities", "#list li", "first activity")]:
+        g.tap(f"#tabbar [data-tab={tab_id}]"); g.wait_for_timeout(2500)
+        if g.evaluate(DETENT) != 1: g.tap(f"#tabbar [data-tab={tab_id}]"); g.wait_for_timeout(900)
+        check(g.evaluate("""sel => { const t = document.getElementById('tabbar').getBoundingClientRect().top, p = document.getElementById('panel').getBoundingClientRect().top,
+          e = [...document.querySelectorAll(sel)].find(x => x.offsetHeight); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= p && r.bottom <= t + 1; }""", sel), f"{tab_id} at the middle size: the {what} shows whole")
     same("weather layer on")
     g.tap("#layers-btn"); g.wait_for_timeout(600); check(g.is_visible("#settings"), "Layers pop-up opens")
     g.tap("#layers-btn"); g.wait_for_timeout(400); check(not g.is_visible("#settings"), "Layers button closes it")

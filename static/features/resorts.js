@@ -50,13 +50,13 @@ export function init(ctx) {
     const u = U(), rows = sorted(), n = data.resorts.filter(r => r.today.open).length, when = data.analysis_info.snow24_cm;
     listEl.innerHTML = `<div class="chips"><button class="chip" data-state="" aria-pressed="${!only}">All</button>${STATES.map(s => `<button class="chip" data-state="${s}" aria-pressed="${only === s}">${s}</button>`).join('')}
         <button class="chip" id="rs-open" aria-pressed="${openOnly}">Open today <span class="n">${n}</span></button></div>
-      <p class="note">Sorted by the new snow each resort reports. ${data.refreshing ? 'Reading the reports now…' : `Reports read ${data.updated ? T.ago(data.updated) : 'never'}.`}</p>
+      <p class="note rs-sorted">Sorted by the new snow each resort reports. ${data.refreshing ? 'Reading the reports now…' : `Reports read ${data.updated ? T.ago(data.updated) : 'never'}.`}</p>
       <ul class="rs-list">${rows.map(r => {
         const t = r.today, mine = r.analysis?.top?.snow24_cm, v = fresh(r);
-        const sub = [status(r), t.open && of(t, 'trails'), baseText(t, u) && `base ${baseText(t, u)}`].filter(Boolean).join(' · ');
+        const sub = [status(r), t.open && of(t, 'trails')].filter(Boolean).join(' · '), base = baseText(t, u);
         return `<li><button class="rs-item" data-id="${r.id}"><b><i class="rs-dot ${t.open ? 'open' : t.open == null ? 'unknown' : ''}"></i>${esc(r.name)}<small>${r.state}</small></b>
-          <span class="new">${v == null ? '<small>not reported</small>' : T.snow(v, u)}</span>
-          <span class="sub">${esc(sub)}${mine != null ? `<br>Snow analysis: ${T.snow(mine, u)} at the top` : ''}</span></button></li>`;
+          <span class="new">${v == null ? '<small>not reported</small>' : `${T.snow(v, u)}<small>24 h</small>`}${base ? `<small class="rs-base">base ${esc(base)}</small>` : ''}</span>
+          <span class="sub">${esc(sub)}${mine != null ? `<span class="rs-an"><br>Snow analysis: ${T.snow(mine, u)} at the top</span>` : ''}</span></button></li>`;
       }).join('') || '<li class="note">No resort matches.</li>'}</ul>
       <p class="note">New snow is for 24 hours, or for "recent" where the resort gives no period. The snow analysis is NOAA's, ${when ? `for 24 h to ${T.dayHour(when.valid_to)}${when.old ? ' (old)' : ''}` : 'not loaded yet'}, and covers northern Vermont and New Hampshire only.</p>
       <details data-k="mw"><summary>${esc(data.summit_cams.name)} cams</summary>${camsHtml(data.summit_cams.cams, data.summit_cams.page, 'mw')}</details>

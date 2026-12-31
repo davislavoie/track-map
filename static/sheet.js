@@ -66,9 +66,9 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, on
     stop();
     if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { h = target; write(); onSettle?.(idx); return; }
     spring = { x: h, v: v || carry };
-    let t0 = performance.now();
+    let t0 = null;   // the first frame steps one display frame, however late it comes (a stalled frame must not jump)
     const frame = now => {
-      const dt = Math.max(0, (now - t0) / 1000); t0 = now;
+      const dt = t0 == null ? 1 / 60 : Math.min(1 / 30, Math.max(0, (now - t0) / 1000)); t0 = now;   // a stalled frame runs the spring slow, never jumps
       const done = springStep(spring, target, dt, params);
       h = spring.x;
       if (done) { anim = 0; spring = null; write(); onSettle?.(idx); } else { anim = requestAnimationFrame(frame); write(); }

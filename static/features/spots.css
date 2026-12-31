@@ -48,3 +48,35 @@
 .spot-note select, .spot-note textarea { font: inherit; font-size: 16px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
 .spot-note textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .spot-note .link { justify-self: start; }
+
+/* phone: the sheet's middle size shows the snow headline, the modes and the first picks; filters fold behind a button, the about text goes last */
+.spots-bar { display: flex; align-items: center; gap: 8px; }
+.spots-bar .spots-modes { flex: 1; min-width: 0; }
+.spots-filter-btn { display: none; }
+@media (max-width: 720px) {
+  .spots { display: flex; flex-direction: column; margin-bottom: 8px; }
+  .spots > h2 { display: none; }
+  .spots > .sub:first-of-type { order: 9; margin-top: 10px; }
+  .spots-bar { order: -2; }
+  .spots-bar .spots-modes { margin: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+  .spots-modes button { flex: 1 0 auto; padding: 5px 8px; }
+  .spots-filter-btn { display: grid; place-items: center; position: relative; flex: none; width: 36px; height: 34px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); }
+  .spots-filter-btn[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
+  .spots-filter-btn i { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--sun-solid); color: var(--on-sun); font: 700 10px/16px inherit; font-style: normal; }
+  .spots:not(.filters-open) :is(.spots-filters, .spots-avy) { display: none; }
+  .spots-filters { order: -1; margin-top: 8px; }
+  .spots-note { margin: 6px 0 0; padding: 6px 10px; font-size: 12.5px; }
+  .spots-snow:not(.open) { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0; border-bottom: 6px solid var(--surface-2); }
+  .spots .sub[aria-live] { order: 8; margin: 8px 0 0; }   /* the count goes under the picks */
+  .spots-cards { margin-top: 2px; }
+  .spots-more { order: 8; }
+  .spot { margin-top: 5px; }
+  .spot-head { padding: 6px 10px; gap: 0 10px; align-items: center; }
+  .spot-head b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spot-head > span:nth-child(2) { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+  .spot-head > span:nth-child(2) > b { flex: 1 1 0; min-width: 0; }
+  .spot-head > span:nth-child(2) > small { flex-basis: 100%; }
+  .spot-head small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spot-head .spot-tag { flex: none; margin: 0; }
+  .spot-score { font-size: 19px; } .spot-score small { display: none; }
+}

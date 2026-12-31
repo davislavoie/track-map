@@ -961,8 +961,8 @@ addEventListener('resize', () => {
 
 // ------------------------------------------------------------ phone bottom sheet (sheet.js): a floating card over the map with four
 // detents. It covers the map buttons; nothing on the map moves or resizes when it does (Davis, 30-31 Dec).
-const SHEETS = ['down', 'peek', 'full'];   // collapsed (grabber + search + tabs), a third, full. Features may still say 'half': a third.
-const TABS_H = 62, GRAB_H = 16;   // style.css #tabbar height, the grabber strip above the search field
+const SHEETS = ['down', 'peek', 'full'];   // collapsed (grabber + tabs), the middle (40%), full. Features may still say 'half': a third.
+const TABS_H = 62, GRAB_H = 16;   // style.css #tabbar height, the grabber strip above the card's content
 const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' });
 document.body.append(probe);
 const insets = () => { const cs = getComputedStyle(probe); return { S: parseFloat(cs.paddingBottom) || 0, T: parseFloat(cs.paddingTop) || 0 }; };
@@ -971,13 +971,13 @@ const searching = () => document.body.classList.contains('searching');
     Searching, the frame runs from the top to just above the keyboard (searchFit), so full is what the visual viewport leaves. */
 function detents() {
   const { S, T } = insets(), vv = window.visualViewport, typing = document.activeElement?.matches?.('input, textarea, select');
-  const B = Math.max(S - 14, 8), down = GRAB_H + ($('panel-top').offsetHeight || 54) + TABS_H;
+  const B = Math.max(S - 14, 8), down = GRAB_H + TABS_H;   // the search field only shows while searching (the map's search button opens it)
   // Searching, the frame runs from under the status bar to the layout bottom, BEHIND the keyboard: iOS 26 Safari leaves its floating
   // address pill out of visualViewport, so "flush with the visual viewport" left a band of map above the keyboard (Davis's debug log,
   // 31 Dec: vv 344 of 635). The list gets bottom padding (--kb) so its last row can scroll clear of the keyboard instead.
   if (searching()) { const full = Math.round(innerHeight - (vv?.offsetTop || 0) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }
   void typing; const V = innerHeight;   // the keyboard never resizes the sheet outside search (it came back too small after Cancel)
-  const full = Math.round(V - T - 10 - B), third = Math.min(full - 60, Math.max(Math.round(V / 3) - B, down + 120));
+  const full = Math.round(V - T - 10 - B), third = Math.min(full - 60, Math.max(Math.round(V * 0.4) - B, down + 150));   // Davis lives here: 40%
   return [down, third, full];
 }
 let sheet = null;
@@ -1023,7 +1023,7 @@ function initSheet() {   // after the tabs exist
   addEventListener('scroll', () => searching() && searchFit());   // iOS scrolls the page to show the focused field: undo it
   if (!PHONE.matches) p.style.transform = '';
 }
-// Phone search (Apple Maps style): the field sits under the grabber, so it shows even collapsed. Tapping it springs the sheet to full,
+// Phone search: the map's search button (top left) springs the sheet to full with the field under the grabber,
 // hides the tab row and shows Cancel. iOS then brings up the keyboard and scrolls the page to show the field: the scroll is undone and
 // the sheet's frame is fitted between the top of the screen and the keyboard (visual viewport), so the results fill exactly that space.
 let fitFrame = 0;
@@ -1197,10 +1197,10 @@ function handOff() {
   f.focus({ preventScroll: true });   // the keyboard is already up: moving the focus between fields keeps it
   if (f.value) { f.setSelectionRange(f.value.length, f.value.length); f.dispatchEvent(new Event('input')); }
 }
-$('panel-top').querySelector('.searchbar').addEventListener('click', e => {
+// The phone opens search from a round button at the top left of the map (the field took a row of the sheet; Davis, 1 Jan).
+$('search-btn').addEventListener('click', e => {
   if (!PHONE.matches || searching()) return;
   e.preventDefault();
-  if (sheet?.wasDrag()) return;
   proxy.value = ''; proxy.focus({ preventScroll: true });
   startSearch();
   clearTimeout(handOff.t); handOff.t = setTimeout(handOff, 700);   // in case the spring is interrupted

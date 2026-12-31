@@ -16,6 +16,7 @@ export async function init(ctx) {
   const host = document.getElementById('ski-spots');
   if (!host) return console.error('spots: the Ski tab is missing');
   const h = { elev: m => fmt.elev(m), dist: m => fmt.dist(m), snow: cm => snowText(cm, state.units) };
+  let filtersOpen = false;
   const want = { mode: 'today', steep: 'any', tree: 'any', drop: 0, walk: 0,  limit: 12,
     ...JSON.parse(localStorage.getItem('spots') || '{}'), limit: 12 };
   if (typeof want.tree !== 'string') want.tree = 'any';   // an older page saved the tree choice as NaN (stored as null)
@@ -86,12 +87,12 @@ export async function init(ctx) {
   function state0() { // what the snow allows, before any list of places
     if (want.mode === 'saved') return '';
     const r = data?.readiness;
-    if (want.mode === 'powder') return '<div class="spots-note">Where wind-blown snow collects and stays soft after a storm: lee slopes just under a ridge, from last winter\'s winds and the terrain. The same places build wind slabs.</div>';
-    if (!r || want.mode === 'terrain') return want.mode === 'terrain' ? '<div class="spots-note">Ignores the snow: where the hills, trees and walk in look best once there is good cover. Good for scouting.</div>' : '';
+    if (want.mode === 'powder') return '<div class="spots-note spots-snow">Where wind-blown snow collects and stays soft after a storm: lee slopes just under a ridge, from last winter\'s winds and the terrain. The same places build wind slabs.</div>';
+    if (!r || want.mode === 'terrain') return want.mode === 'terrain' ? '<div class="spots-note spots-snow">Ignores the snow: where the hills, trees and walk in look best once there is good cover. Good for scouting.</div>' : '';
     const high = r.depth_high_cm == null ? '' : ` Typical depth on the higher lines: ${h.snow(r.depth_high_cm)}${r.storm_high_cm >= 2 ? `, with ${h.snow(r.storm_high_cm)} forecast in 48 h` : ''}.`;
     const n = want.mode === 'storm' ? r.ready_storm : r.ready, when = want.mode === 'storm' ? 'after the next 48 h' : 'right now';
     const head = n === 0 ? `None of these places has enough snow ${when}.` : n < 150 ? `Only ${n} of ${fmt0(r.all)} places have enough snow ${when}.` : `${fmt0(n)} of ${fmt0(r.all)} places have enough snow ${when}.`;
-    return `<div class="spots-note"><b>${head}</b>${high}${n < 150 ? ' The list below is the least bad. Try Best terrain to scout for later.' : ''}</div>`;
+    return `<div class="spots-note spots-snow"><b>${head}</b>${high}${n < 150 ? ' The list below is the least bad. Try Best terrain to scout for later.' : ''}</div>`;
   }
   const fmt0 = n => n.toLocaleString();
 
@@ -161,9 +162,11 @@ export async function init(ctx) {
 
   function render() {
     const F = state.units === 'imperial', ft = (m, f) => (F ? f : `${m} m`);
-    host.innerHTML = `<div class="spots"><h2>Find a new spot</h2>
+    const nf = ['steep', 'tree'].filter(k => want[k] !== 'any').length + ['drop', 'walk'].filter(k => +want[k]).length;
+    host.innerHTML = `<div class="spots${filtersOpen ? ' filters-open' : ''}"><h2>Find a new spot</h2>
       <p class="sub">Ski lines picked out by computer from terrain, tree spacing, land records and the snow. Nobody has checked them on the ground.${ctx.MINE ? '' : ' Beta: Vermont and the White Mountains, where tree spacing is a rougher estimate. Lines mostly on private land are marked: ask the owner before you go. <button type="button" class="link" data-act="about">Safety and sources</button>'}</p>
-      <div class="spots-modes">${modes.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
+      <div class="spots-bar"><div class="spots-modes">${modes.map(([k, t]) => `<button type="button" data-mode="${k}" aria-pressed="${want.mode === k}">${t}</button>`).join('')}</div>
+        <button type="button" class="spots-filter-btn" data-act="filters" aria-expanded="${filtersOpen}" aria-label="Filters${nf ? `, ${nf} on` : ''}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>${nf ? `<i>${nf}</i>` : ''}</button></div>
       <div class="spots-filters">
         ${sel('steep', 'Steepness', [['any', 'Any steepness'], ['mellow', 'Mellow, under 16°'], ['medium', 'Medium, 14–22°'], ['steep', 'Steep, over 20°']])}
         ${sel('tree', 'Trees along the line', [['any', 'Any trees'], ['glade', 'Open hardwoods (glade-like)'], ['maple', 'Maple'], ['birch', 'Birch'], ['beech', 'Beech'], ['conifer', 'Conifers']])}
@@ -181,8 +184,10 @@ export async function init(ctx) {
   }
 
   host.addEventListener('click', e => {
+    if (e.target.closest('.spots-snow') && !e.target.closest('a, button')) e.target.closest('.spots-snow').classList.toggle('open');   // phone: two lines until tapped
     const b = e.target.closest('button'), id = e.target.closest('.spot')?.dataset.id, s = data?.spots.find(x => x.id === id);
     if (!b) return;
+    if (b.dataset.act === 'filters') { filtersOpen = !filtersOpen; render(); return; }   // phone: the filters fold behind a button
     if (b.dataset.look) { const k = b.dataset.look; ctx.setLayer(k, !ctx.isLayerOn(k)); render(); }
     else if (b.dataset.act === 'about') ctx.about?.();
     else if (b.dataset.act === 'report') ctx.about?.(s);
