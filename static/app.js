@@ -219,9 +219,9 @@ DARK.addEventListener('change', () => (state.base === 'topo' ? setBase('topo') :
 const exaggeration = z => +(z >= 12.5 ? 1.3 : z <= 8 ? 3.5 : 3.5 - (z - 8) / 4.5 * 2.2).toFixed(1);
 // The flat (2D) map keeps the terrain too, seen from straight above, like Strava's: the camera has perspective, so when you pan the
 // peaks slide a touch faster than the valleys and the map feels 3D (Davis, 30 Dec). Gentler than the tilted view.
-const flatExaggeration = z => +(z >= 13 ? 1.2 : z <= 9 ? 1.6 : 1.6 - (z - 9) / 4 * .4).toFixed(2);
+const flatExaggeration = z => +(z >= 13 ? 1.5 : z <= 9 ? 2.4 : 2.4 - (z - 9) / 4 * .9).toFixed(2);
 const wantExaggeration = z => (state.terrain ? exaggeration(z) : flatExaggeration(z));
-map.on('zoomend', () => {
+map.on('moveend', () => {   // also after the first jump to a saved or shared view
   const t = map.getTerrain(), want = wantExaggeration(map.getZoom());
   if (t && !flight && Math.abs(t.exaggeration - want) >= (state.terrain ? 0.2 : 0.05)) map.setTerrain({ source: 'dem', exaggeration: want });
 });
