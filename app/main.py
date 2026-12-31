@@ -74,10 +74,13 @@ for f in FEATURES:
         app.include_router(f.router, prefix="/api")
 
 
+SHELVED = {"segments", "stats"}   # tabs Davis never used (30 Dec 2026): off the page; their server code stays (notes and routes use it)
+
+
 @app.get("/api/features")
 def feature_list():
     """Front-end modules to load: static/features/<name>.js"""
-    return sorted(p.stem for p in (STATIC / "features").glob("*.js") if not p.stem.startswith("_") and (not PUBLIC or p.stem in PAGE))
+    return sorted(p.stem for p in (STATIC / "features").glob("*.js") if not p.stem.startswith("_") and p.stem not in SHELVED and (not PUBLIC or p.stem in PAGE))
 
 
 if PUBLIC:

@@ -124,7 +124,7 @@ def test_one_visitor_cannot_ask_for_everything():
 def test_own_map_still_has_it_all(tmp_path):
     d = probe(tmp_path, "0")
     assert "SECRET-ZONE" in d["zones"] and "data-public" not in d["page"] and "api/activities" in d["page"]
-    assert {"heatmap", "routes", "segments", "stats"} <= set(d["features"]) and "app.mine" in d["loaded"]
+    assert {"heatmap", "routes"} <= set(d["features"]) and not {"segments", "stats"} & set(d["features"]) and "app.mine" in d["loaded"]   # those two shelved 30 Dec
     assert d["spots"]["checked"] == 2 and "skied" in d["spots"]["spots"][0]
     assert set(d["files"][f] for f in OWN_FILES) == {200} and "<title>Track Map</title>" in d["page"] and "content-security-policy" not in d["head"]
 
