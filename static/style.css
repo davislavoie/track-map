@@ -344,7 +344,8 @@ body.panel-hidden #mini-search { display: inline-flex; }
   :root:has(#panel.sheet-down) { --sheet-h: calc(var(--down-h, 76px) + env(safe-area-inset-bottom)); }   /* grab bar + search row, or what a feature puts there */
   body.sky-card #panel-top { display: none; }   /* Sun & Moon: the grab bar sits on the graph */
   #panel.sheet-down { overflow: hidden; }
-  #panel.sheet-down > section, #panel.sheet-down #tabs { display: none; }
+  /* hidden while down, but shown as soon as a drag starts, so swiping up never shows an empty sheet (Davis, 30 Dec) */
+  #panel.sheet-down:not(.dragging) > section, #panel.sheet-down:not(.dragging) #tabs { display: none; }
   #panel-top { touch-action: pan-x; }   /* vertical swipes move the sheet; the tabs still scroll sideways */
   :root:has(#panel.sheet-peek) { --sheet-h: 34vh; }
   :root:has(#panel.sheet-half) { --sheet-h: 55vh; }
