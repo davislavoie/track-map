@@ -118,7 +118,8 @@ def test_every_word_must_start_a_word(places):
     assert P.search("hump camel")[0]["name"] == "Camel's Hump"
     assert P.search("camel xyzzy") == []
     assert P.search("umps") == []                                    # starts a word, not a fragment in the middle
-    assert P.search("bolt")[0]["name"] == "Bolton Mountain"          # typing a prefix works
+    assert P.search("bolt")[0]["name"] == "Bolton Valley"            # typing a prefix works; our resorts rank first (31 Dec)
+    assert "Bolton Mountain" in names(P.search("bolt"))
 
 
 def test_ranking_exact_then_prefix_then_kind(places):
@@ -249,7 +250,25 @@ def test_towns(places, tmp_path):
     t = lambda i, name, place, label, lat, lon: {"osm": i, "name": name, "place": place, "label": label, "lat": lat, "lon": lon, "pop": None}
     (tmp_path / "towns.json").write_text(json.dumps({"towns": [t(1, "Stowe", "town", "Town", 44.465, -72.685), t(2, "Lake Elmore", "hamlet", "Hamlet", 44.54, -72.53)]}))
     P._state["stamp"] = None
-    r = P.search("stowe")[0]
-    assert r["name"] == "Stowe" and r["kind"] == "town" and r["label"] == "Town" and "bbox" not in r
+    rs = P.search("stowe")
+    assert rs[0]["kind"] == "resort" and rs[0]["resort"] == "stowe"      # the resort first, opens its page
+    r = next(x for x in rs if x["kind"] == "town")
+    assert r["name"] == "Stowe" and r["label"] == "Town" and "bbox" not in r
     assert P.search("lake elmore")[0]["label"] == "Lake or pond"      # a hamlet comes after the lake of the same name
     assert "Lake Elmore" in names(P.search("lake elmore"))
+
+
+def test_one_row_per_real_thing():
+    """Davis, 31 Dec: 'Jay peak' listed the resort twice, its parking and three ski lines."""
+    jay = {"name": "Jay Peak", "nname": "jay peak", "kind": "resort", "resort": "jay", "lat": 44.936, "lon": -72.504}
+    osm = {"name": "Jay Peak Resort", "nname": "jay peak resort", "kind": "resort", "lat": 44.93, "lon": -72.50}
+    park = {"name": "Jay Peak Ski Area", "nname": "jay peak ski area", "kind": "parking", "lat": 44.92, "lon": -72.52}
+    far = {"name": "Jay Peak Resort", "nname": "jay peak resort", "kind": "resort", "lat": 45.5, "lon": -72.5}   # 60 km away: not the same
+    peak = {"name": "Jay Peak", "nname": "jay peak", "kind": "peak", "lat": 44.92, "lon": -72.53}
+    lines = [{"name": f"Jay Peak, side {i}", "nname": f"jay peak side {i}", "kind": "line", "lat": 44.92, "lon": -72.53} for i in range(3)]
+    out = P._consolidate([peak, jay, osm, park, far, *lines])
+    assert [e["name"] for e in out] == ["Jay Peak", "Jay Peak", "Jay Peak Resort", "Jay Peak, side 0", "Jay Peak, side 1"]
+    assert out[1]["kind"] == "resort" and out[2] is far
+    # only OSM's copy matched the words typed: ours takes its place
+    out = P._consolidate([osm, park], [jay])
+    assert out == [jay]
