@@ -51,7 +51,7 @@ export async function init(ctx) {
   sDay = () => s.day;
 
   // ---------------------------------------------------------- the tab
-  const tab = ctx.addTab({ id: 'sky', label: 'Sun & Moon', hidden: true, onShow: () => toggle(true), onHide: () => toggle(false) });
+  const tab = ctx.addTab({ id: 'sky', label: 'Sun & Moon', hidden: true, parent: 'weather', onShow: () => toggle(true), onHide: () => toggle(false) });
   tab.classList.add('sky-tab');
   tab.innerHTML = `<h2>Sun &amp; Moon</h2>
     <p class="sub">Sun and moon at the pin. Tap the map or drag the pin to move it; drag the graph at the bottom to change the time, ⌃ makes it bigger.</p>
@@ -333,15 +333,10 @@ export async function init(ctx) {
   ctx.onMapClick(e => { if (!s.on) return false; movePin(e.lngLat); return true; });
 
   // ---------------------------------------------------------- on while the tab is open
-  // Computer: the strip along the bottom of the map. Phone: the top of the bottom panel, under its grab bar, so the two are one card;
-  // the panel's down height follows the strip, and pulling it up shows the best places.
-  const root = document.documentElement, fit = new ResizeObserver(() => root.style.setProperty('--down-h', `${$('handle').offsetHeight + dock.offsetHeight}px`));
+  // Computer: the strip along the bottom of the map. Phone: the strip at the top of the sheet (ui.js setDock), so the graph stays
+  // in view at the sheet's lowest size; pulling it up shows the best places.
   function dockGraph(on) {
-    const phone = ctx.PHONE.matches;
-    ctx.setDock(on && !phone ? dock : null, 'sky');
-    document.body.classList.toggle('sky-card', on && phone);
-    if (on && phone) { $('handle').after(dock); fit.observe(dock); ctx.setSheet?.('down'); }
-    else { fit.disconnect(); root.style.removeProperty('--down-h'); if (dock.parentNode === $('panel')) { dock.remove(); ctx.setSheet?.('peek'); } }
+    ctx.setDock(on ? dock : null, 'sky');
     if (on) requestAnimationFrame(drawGraph);
     dock.querySelector('[data-more]').setAttribute('aria-expanded', `${dock.classList.contains('big')}`);
   }

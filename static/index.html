@@ -33,9 +33,16 @@
   <div id="toast" role="status" hidden></div>
 
   <aside id="panel" class="sheet-peek" aria-label="Activities">
-    <div class="handle" id="handle" aria-hidden="true"><span></span></div>
+    <div class="handle" id="handle" role="button" tabindex="0" aria-label="Resize sheet"><span></span></div>
+    <div id="sheet-dock" hidden></div>
+    <header id="sheet-head">
+      <button id="sheet-back" class="hbtn" type="button" aria-label="Back" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="sheet-title"></h2>
+      <button id="sheet-add" class="hbtn gold" type="button" aria-label="Create route" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="sheet-search" class="hbtn" type="button" aria-label="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg></button>
+    </header>
     <header id="panel-top">
-      <label class="searchbar"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2.5 19 9 8l4 6.5L16 10l5.5 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.500 5.500h.01" stroke="#ffc24d" stroke-width="4.500" stroke-linecap="round"/></svg></span><input id="search" type="search" placeholder="Search activities and places" aria-label="Search activities and places"></label>
+      <label class="searchbar"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2.5 19 9 8l4 6.5L16 10l5.5 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.500 5.500h.01" stroke="#ffc24d" stroke-width="4.500" stroke-linecap="round"/></svg></span><input id="search" type="search" placeholder="Search activities and places" aria-label="Search activities and places"></label><button id="search-cancel" type="button">Cancel</button>
       <nav id="tabs" class="main-tabs" role="tablist" hidden></nav>
     </header>
 
@@ -79,6 +86,7 @@
     </section>
   </aside>
   <div id="panel-handle"></div>
+  <nav id="tabbar" role="tablist" aria-label="Sections"></nav>
 
   <div id="menu-sports"><div id="chips" class="chips" role="group" aria-label="Activity types"></div><p>Click for only one type. Ctrl-click adds or removes, Shift-click takes a range.</p></div>
 

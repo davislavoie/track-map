@@ -29,7 +29,7 @@ const SHORT = { 'my-tracks': 'My tracks', heatmap: 'Heatmap', photos: 'Photos', 
 const DETAILS = ['map-names', 'map-roads', 'map-contours'];
 const BASE_NAMES = [['winter', 'Winter'], ['satellite', 'Satellite'], ['mono', 'Mono'], ['topo', 'Topo']];
 
-export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase, toggle3D, locate, onPanel }) {
+export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase, toggle3D, locate, onPanel, onGo }) {
   const root = document.documentElement, body = document.body;
 
   // ------------------------------------------------ round buttons
@@ -75,45 +75,25 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   // with its word (Davis, 30 Dec), My routes at the top right, Map and 3D at the bottom left, zoom / locate / compass small on the right.
   const actions = Object.assign(document.createElement('div'), { id: 'map-actions' }), style = Object.assign(document.createElement('div'), { id: 'map-style' });
   body.append(actions, style);
+  // Phone (FINAL-SPEC "Map buttons"): one glass capsule top right, Layers · Locate · 3D, the compass under it. Fixed: the sheet
+  // never moves them (Davis, 31 Dec); Create route, My routes, Sun & Moon, About and the sport filter live in the sheet instead.
+  const cluster = Object.assign(document.createElement('div'), { id: 'map-cluster', className: 'glass-stack' });
   function place() {
     const el = id => document.getElementById(id);
-    for (const b of [...(document.getElementById('map-side')?.children || [])]) (b.id === 'pill-create-route' ? $('map-bottom') : $('map-top')).append(b);
     if (PHONE.matches) {
-      el('locate')?.before(...['layers-btn', 'terrain'].map(el).filter(Boolean));
-      if (el('pill-my-routes')) $('map-top').append(el('pill-my-routes'));
-      if (el('pill-create-route')) $('map-bottom').append(el('pill-create-route'));
+      $('map-top').prepend(cluster);
+      cluster.append(...['layers-btn', 'locate', 'terrain'].map(el).filter(Boolean));
     } else {
+      cluster.remove();
+      if (el('locate')) $('map-top').insertBefore(el('locate'), el('compass'));
       style.append(...['layers-btn', 'terrain'].map(el).filter(Boolean));
       actions.append(...['pill-my-routes'].map(el).filter(Boolean));
-      if (el('pill-create-route')) $('map-bottom').append(el('pill-create-route'));
     }
+    if (el('pill-create-route')) $('map-bottom').append(el('pill-create-route'));
+    if (el('pill-my-routes') && PHONE.matches) $('map-top').append(el('pill-my-routes'));   // hidden there (style.css): the Routes tab has them
   }
-  PHONE.addEventListener('change', () => { place(); fit(); if (PHONE.matches && size === 'hidden') setPanel('normal'); });
+  PHONE.addEventListener('change', () => { place(); if (PHONE.matches && size === 'hidden') setPanel('normal'); });
   place();
-
-  // Short phone screens (an iPhone SE, any phone sideways): the right-hand column runs into Create route. Decided by the screen alone,
-  // once per size: the sheet moving never moves a button (Davis, 31 Dec).
-  // Then its last buttons move to a row beside its top. Create route itself never moves: it stays at the bottom right (Davis, 31 Dec).
-  const side = Object.assign(document.createElement('div'), { id: 'map-side', className: 'round-stack', hidden: true });
-  $('map-top').after(side);
-  let fitting = 0;
-  function fit() {
-    cancelAnimationFrame(fitting);
-    fitting = requestAnimationFrame(() => {
-      const top = $('map-top'), bottom = $('map-bottom');
-      for (const b of [...side.children]) (b.id === 'pill-create-route' ? bottom : top).append(b);   // as place() put them
-      side.hidden = true;
-      if (!PHONE.matches) { added.takeRecords(); return; }
-      const room = () => (bottom.children.length ? bottom.getBoundingClientRect().top : innerHeight - 120) - 8;   // never the sheet: swiping it must not move buttons
-      while (top.children.length > 2 && top.getBoundingClientRect().bottom > room()) { side.prepend(top.lastElementChild); side.hidden = false; }
-      added.takeRecords();   // our own moves: not a reason to fit again
-    });
-  }
-  addEventListener('resize', fit);
-  const added = new MutationObserver(fit);   // a feature adding a button later
-  added.observe($('map-top'), { childList: true });
-  fit();
-
   // ------------------------------------------------ pills
   let menu = null;   // the open drop-down: {pill, el}
   function closeMenu() { if (!menu) return; menu.el.hidden = true; menu.pill.setAttribute('aria-expanded', 'false'); menu = null; }
@@ -144,26 +124,31 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
     place();
     return b;
   }
-  document.addEventListener('pointerdown', e => { if (menu && !menu.el.contains(e.target) && !menu.pill.contains(e.target)) closeMenu(); });
+  document.addEventListener('pointerdown', e => {
+    if (menu && !menu.el.contains(e.target) && !menu.pill.contains(e.target)) closeMenu();
+    if (PHONE.matches && !$('settings').hidden && e.target.closest('#map') ) openSettings(false);   // the pop-up: tap the map to close
+  });
 
   /** A floating bar in place of the pills (route building), and a bar along the bottom of the map. null puts things back. */
   function setToolbar(el) { $('toolbar').replaceChildren(...(el ? [el] : [])); $('toolbar').hidden = !el; $('pills').hidden = !!el; }
-  const dockSize = new ResizeObserver(() => root.style.setProperty('--dock', `${$('dock').hidden ? 0 : $('dock').offsetHeight + 10}px`));
+  const dockSize = new ResizeObserver(() => root.style.setProperty('--dock', `${$('dock').hidden || PHONE.matches ? 0 : $('dock').offsetHeight + 10}px`));
   // On a phone, a bar marked data-full (weather, webcam viewer) takes the whole bottom of the screen: the panel with the search bar
   // slides away while it is up and comes back when it closes.
   const fullDock = () => body.classList.toggle('dock-full', PHONE.matches && [...docks.values()].some(d => d.hasAttribute('data-full')));
-  PHONE.addEventListener('change', () => fullDock());
+  PHONE.addEventListener('change', () => { const all = [...docks]; docks.clear(); all.forEach(([k, d]) => setDock(d, k)); });
   // Several bars can be up at once (weather layer, Sun & Moon, route stats, fly-through): each has a key, the newest is at the bottom.
   const docks = new Map();
+  // Phone: bars go in a strip at the top of the sheet (#sheet-dock, shown on every tab; the sheet's lowest size grows to show it),
+  // except data-full ones (webcam viewer), which cover the whole screen until closed.
   function setDock(el, key = 'main') {
-    if (el && docks.get(key) === el) return;   // the same bar again (it re-renders itself): keep its place
+    if (el && docks.get(key) === el && el.isConnected) return;   // the same bar again (it re-renders itself): keep its place
     docks.delete(key);
     if (el) docks.set(key, el);
-    const all = [...docks.values()];
-    $('dock').replaceChildren(...all.flatMap((d, i) => (i ? [Object.assign(document.createElement('hr'), { className: 'dock-gap' }), d] : [d])));
-    $('dock').hidden = !all.length;
+    const phone = PHONE.matches, all = [...docks.values()], strip = phone ? all.filter(d => !d.hasAttribute('data-full')) : [], main = all.filter(d => !strip.includes(d));
+    const fill = (box, list) => { box.replaceChildren(...list.flatMap((d, i) => (i ? [Object.assign(document.createElement('hr'), { className: 'dock-gap' }), d] : [d]))); box.hidden = !list.length; };
+    fill($('dock'), main); fill($('sheet-dock'), strip);
     fullDock();
-    root.style.setProperty('--dock', all.length ? `${$('dock').offsetHeight + 10}px` : '0px');
+    root.style.setProperty('--dock', main.length && !phone ? `${$('dock').offsetHeight + 10}px` : '0px');
     if (el) $('dock').scrollTop = $('dock').scrollHeight;   // the bar just opened is the one to see
   }
   dockSize.observe($('dock'));
@@ -185,7 +170,8 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       .map(([v, t]) => `<option value="${v}" ${String(state.photo || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
     box.innerHTML = `<section><h3>Map type</h3><div class="tiles">${BASE_NAMES.map(([k, n]) => tile(k, n, state.base === k, 'base')).join('')}</div>${photo}</section>
       ${SECTIONS.map(block).join('')}${block(['More', rest])}
-      <section><h3>Details</h3>${DETAILS.map(i => by.get(i)).filter(Boolean).map(l => `<label class="switch"><span>${esc(l.label)}</span><input type="checkbox" role="switch" data-detail="${l.id}" ${l.on ? 'checked' : ''}></label>`).join('')}</section>`;
+      <section><h3>Details</h3>${DETAILS.map(i => by.get(i)).filter(Boolean).map(l => `<label class="switch"><span>${esc(l.label)}</span><input type="checkbox" role="switch" data-detail="${l.id}" ${l.on ? 'checked' : ''}></label>`).join('')}</section>
+      <section class="settings-foot">${document.getElementById('tab-weather') ? '<button type="button" class="row-link" data-go="weather">Weather forecast <span aria-hidden="true">›</span></button>' : ''}${document.getElementById('pill-about') ? '<button type="button" class="row-link" data-go="about">About this map <span aria-hidden="true">›</span></button>' : ''}</section>`;
     for (const l of layers) if (l.on && l.controls) box.querySelector(`[data-controls="${l.id}"]`)?.append(l.controls);
     box.scrollTop = at;
     const shown = layers.filter(l => l.on && l.legend);
@@ -203,6 +189,8 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   $('settings-close').onclick = () => openSettings(false);
   $('layers-btn').onclick = () => openSettings($('settings').hidden);
   $('layers').addEventListener('click', e => {
+    const go = e.target.closest('[data-go]')?.dataset.go;
+    if (go) { openSettings(false); if (go === 'about') document.getElementById('pill-about')?.click(); else onGo?.(go); return; }
     const b = e.target.closest('.tile');
     if (!b) return;
     if (b.dataset.base) { setBase(b.dataset.base); renderSettings(); }

@@ -15,7 +15,7 @@ export function init(ctx) {
   // One weather picture at a time. Its switch is in Map settings; its choices (which hours, which model), the time slider with
   // play, and the colour scale live in a bar along the bottom of the map (the dock), like a weather app: pick the layer, the
   // menu closes, and the bar is there to scrub through time.
-  let info = null, infoUnits = null;                       // /api/snow/layers
+  let info = null, infoUnits = null, wxEl = null;   // /api/snow/layers; wxEl: the Weather tab (below)
   const active = () => LAYERS.find(ctx.isLayerOn);
   const layerInfo = id => info?.layers.find(l => l.id === id);
   const ready = () => !!map.getSource('tracks');
@@ -123,7 +123,7 @@ export function init(ctx) {
   // ---------------------------------------------------------- the dock
   const dock = {
     s: { model: 'nbm', level: 'sfc', at: {}, ...saved, ...(saved.look === 2 ? {} : { opacity: .8, look: 2 }) },   // look 2: brighter scale, more opaque
-    el: el(`<div class="wx-dock" data-full role="region" aria-label="Weather layer">
+    el: el(`<div class="wx-dock" role="region" aria-label="Weather layer">
       <div class="wx-head"><div class="wx-name"><b></b><span class="wx-when"></span></div>
         <button type="button" class="wx-icon" data-more aria-expanded="false" aria-label="About this layer" title="About this layer">i</button>
         <button type="button" class="wx-icon" data-off aria-label="Turn this layer off" title="Turn off">×</button></div>
@@ -211,7 +211,8 @@ export function init(ctx) {
 
   function renderDock() {
     const key = active();
-    if (!key) { stop(); ctx.setDock?.(null, 'weather'); return; }
+    if (wxEl && !wxEl.hidden) wxChips();
+    if (!key) { stop(); ctx.setDock?.(null, 'weather'); if (wxEl) wxEl.querySelector('.wx-opts-here').hidden = true; return; }
     const K = KINDS[key], st = steps(key), i = index(key);
     $d('.wx-name b').textContent = K.title;
     const time = $d('.wx-time'), chips = $d('.wx-chips'), opts = $d('.wx-opts'), more = $d('.wx-more');
@@ -241,6 +242,8 @@ export function init(ctx) {
     $d('.wx-when').textContent = when;
     opts.innerHTML = K.options ? `<span class="wx-opt-l">${esc(K.optLabel)}</span>${K.options.map(([v, t]) => `<button type="button" data-opt="${v}" aria-pressed="${K.option() === v}">${esc(t)}</button>`).join('')}` : '';
     opts.hidden = !K.options;
+    const here = wxEl?.querySelector('.wx-opts-here');   // the Weather tab shows the choices too (the phone's strip leaves them out)
+    if (here) { here.innerHTML = opts.innerHTML; here.hidden = opts.hidden; }
     const slider = !K.chips && st.length > 1;
     time.hidden = !slider; chips.hidden = !K.chips;
     if (slider) {
@@ -421,6 +424,41 @@ export function init(ctx) {
     <button id="snow-pick" class="action" type="button" aria-pressed="false">Snow report for a spot on the map</button>
     <div id="snow-report"></div><div id="snow-now"><p class="note">Loading conditions…</p></div></div>`;
   tabEl.querySelector('#snow-pick').addEventListener('click', () => arm(!armed));
+
+  // ---------------------------------------------------------- Weather tab (phone pill, computer tab row): which weather picture,
+  // its time bar (the dock, at the top of the sheet), what fell and what is coming at the middle of the map, the next 10 days, Sun & Moon.
+  const WX = [['snow-fall', 'Snowfall'], ['snow-radar', 'Radar'], ['snow-wind', 'Wind'], ['snow-temp', 'Temp'], ['snow-depth', 'Snow depth'], ['snow-stations', 'Measured depth']];
+  wxEl = ctx.addTab({ id: 'weather', label: 'Weather', small: 196, open: 1,
+    onShow() { if (!active()) ctx.setLayer(localStorage.getItem('wx-last') || 'snow-fall', true); wxChips(); wxHere(); },
+    onHide() {} });
+  wxEl.innerHTML = `<p class="wx-sum" aria-live="polite"></p><div class="wx-pick" role="group" aria-label="Weather on the map"></div><div class="wx-opts wx-opts-here" hidden></div>
+    <div class="wx-days-box"></div><button type="button" class="row-link" data-sky>Sun &amp; Moon <small>sunrise, sunset, where the light falls</small><span aria-hidden="true">›</span></button>`;
+  function wxChips() {
+    wxEl.querySelector('.wx-pick').innerHTML = WX.map(([id, t]) => `<button type="button" class="chip-btn" data-wx="${id}" aria-pressed="${ctx.isLayerOn(id)}">${esc(t)}</button>`).join('');
+  }
+  wxEl.addEventListener('click', e => {
+    const id = e.target.closest('[data-wx]')?.dataset.wx;
+    if (id) { const on = !ctx.isLayerOn(id); ctx.setLayer(id, on); if (on && id !== 'snow-stations') localStorage.setItem('wx-last', id); wxChips(); }
+    if (e.target.closest('[data-sky]')) ctx.showTab('sky');
+    const o = e.target.closest('.wx-opts-here [data-opt]');
+    if (o) dock.el.querySelector(`[data-opt="${o.dataset.opt}"]`)?.click();
+  });
+  let wxAt = '', wxTimer = 0;
+  async function wxHere() {   // the middle of the map: last 24 h and next 48 h, and the 10-day chart
+    if (ctx.currentTab() !== 'weather') return;
+    const c = map.getCenter(), key = `${c.lng.toFixed(2)},${c.lat.toFixed(2)},${U()}`, sum = wxEl.querySelector('.wx-sum');
+    if (key === wxAt) return;
+    wxAt = key;
+    if (!inArea(c.lng, c.lat)) { sum.textContent = 'Move the map over Vermont or New Hampshire for snow totals.'; wxEl.querySelector('.wx-days-box').innerHTML = ''; return; }
+    try {
+      const d = await ctx.json(`api/snow/point?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`);
+      if (key !== wxAt) return;
+      const n = d.now, next = Math.max(n.fc48_cm ?? 0, n.hrrr48_cm ?? 0);
+      sum.innerHTML = `<b>${T.snow(n.snow24_cm, U())}</b> last 24 h · <b>+${T.snow(next, U())}</b> next 48 h <small>at the middle of the map</small>`;
+      ctx.snowDays?.(wxEl.querySelector('.wx-days-box'), c.lat, c.lng, d.elev);
+    } catch { if (key === wxAt) sum.textContent = 'Snow totals are not available right now.'; }
+  }
+  map.on('moveend', () => { clearTimeout(wxTimer); wxTimer = setTimeout(wxHere, 400); });
 
   let skiData = null, skiAt = 0;
   async function loadSki() {
