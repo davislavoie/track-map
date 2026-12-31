@@ -20,11 +20,11 @@ await c.addInitScript(() => {
   window.__iosScrolled = 0;
   addEventListener('scroll', () => fake.dispatchEvent(new Event('scroll')));
   document.addEventListener('focusin', e => {
-    if (e.target.id !== 'search') return; const r = e.target.getBoundingClientRect(), K = 291;   // iPhone, Safari 26 (Davis's debug log: vv 635 -> 344)
+    if (!e.target.matches('input')) return; clearTimeout(window.__hide); if (window.__kbUp) return; window.__kbUp = 1; const r = e.target.getBoundingClientRect(), K = 291;   // iPhone, Safari 26 (Davis's debug log: vv 635 -> 344)
     if (r.bottom > innerHeight - K) { document.documentElement.style.minHeight = '200vh'; window.__iosScrolled = Math.round(r.bottom - (innerHeight - K) + 12); scrollTo(0, __iosScrolled); }
     let i = 0; const up = () => { __kb(Math.round(K * Math.min(1, ++i / 10))); if (i < 10) setTimeout(up, 30); }; setTimeout(up, 60);
   });
-  document.addEventListener('focusout', e => { if (e.target.id === 'search') setTimeout(() => { __kb(0); document.documentElement.style.minHeight = ''; }, 400); });   // iOS: the keyboard leaves a moment later
+  document.addEventListener('focusout', e => { if (e.target.matches('input')) window.__hide = setTimeout(() => { window.__kbUp = 0; __kb(0); document.documentElement.style.minHeight = ''; }, 400); });   // iOS: focus moving to another field keeps the keyboard   // iOS: the keyboard leaves a moment later
 });
 const g = await c.newPage();
 g.on('pageerror', e => errors.push(String(e).slice(0, 300)));
@@ -101,7 +101,11 @@ for (const start of [1, 0]) {
   const moves = tops.slice(1).filter((t, i) => t !== tops[i]).length;
   check(await g.evaluate(() => document.activeElement?.id === 'search' && !document.getElementById('search').readOnly), `from ${start}: the field has focus (keyboard asked for)`);
   check(await g.evaluate(() => __iosScrolled) === 0 && await g.evaluate(() => scrollY) === 0, `from ${start}: iOS had no reason to scroll the page`);
-  check(moves <= 1, `from ${start}: the field moves once, then holds (${moves} moves; tops ${[...new Set(tops)]})`);
+  { const st = tops.slice(1).map((v, k) => v - tops[k]), back = st.filter(d => d > 0).reduce((a, d) => a + d, 0), uniq = new Set(tops).size;
+    check(back <= 14, `from ${start}: the field rises in one direction (spring overshoot ${back}px)`);
+    check(uniq >= 6, `from ${start}: it glides, not jumps (${uniq} positions on the way: ${[...new Set(tops)].slice(0, 10)})`);
+    check(Math.max(...st.map(Math.abs)) < 160, `from ${start}: no frame jumps 160px or more (max ${Math.max(...st.map(Math.abs))})`);
+    check(new Set(tops.slice(-10)).size === 1 && tops.at(-1) < 60, `from ${start}: it lands under the top and holds (${tops.at(-1)})`); void moves; }
   check(Math.max(...gaps) <= 1, `from ${start}: no map between sheet and keyboard on any frame (${[...new Set(gaps)]})`);
   const wb = await g.evaluate(() => document.getElementById('sheet-wrap').getBoundingClientRect().bottom), vh = await g.evaluate(() => visualViewport.height);
   check(await g.evaluate(() => [10, 30, 56].every(d => document.getElementById('sheet-wrap').contains(document.elementFromPoint(innerWidth / 2, visualViewport.height + d)))),
@@ -142,6 +146,17 @@ check(await g.isVisible('.place-pin'), 'result: pin with its name on the map');
 await g.tap('.pin-x'); await wait(500);
 check(!(await g.isVisible('.place-pin')), 'one tap on × removes the pin');
 await g.evaluate(() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); });
+// letters typed while the sheet is still rising go to the hidden field and carry over to the real one
+await g.tap('#panel-top .searchbar'); await g.keyboard.type('bo', { delay: 20 }); await settle(); await wait(400);
+check(await g.evaluate(() => document.activeElement?.id === 'search' && document.getElementById('search').value === 'bo'), `typed during the spring: kept (${await g.evaluate(() => document.getElementById('search').value)})`);
+await g.keyboard.type('lton valley', { delay: 20 }); await wait(2500);
+// iOS sends mouseover + mousemove to the touched row before the click: if that changes the page, the first tap is lost
+{ const ok = await g.evaluate(() => { const b = document.querySelector('#places .place:nth-child(1), #places li:nth-child(2) .place') || document.querySelector('#places .place');
+    const o = { bubbles: true, cancelable: true, clientX: 100, clientY: 100 };
+    for (const t of ['pointerover', 'mouseover', 'pointermove', 'mousemove']) b.dispatchEvent(t.startsWith('pointer') ? new PointerEvent(t, { ...o, pointerType: 'touch' }) : new MouseEvent(t, o));
+    return b.isConnected; });
+  check(ok, 'iOS hover events leave the touched result in place (one tap is enough)'); }
+await g.tap('#search-cancel'); await settle();
 // a result tap
 await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'stowe', { delay: 30 }); await wait(2500);
 await g.tap('#places .place'); await wait(1500);

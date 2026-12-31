@@ -435,7 +435,8 @@ $('list').addEventListener('click', e => {
   const b = e.target.closest('.item');
   if (b) navigate(b.dataset.id);
 });
-$('list').addEventListener('mouseover', e => {
+$('list').addEventListener('pointerover', e => {   // a real mouse only: iOS turns hover effects into a lost first tap
+  if (e.pointerType !== 'mouse') return;
   const b = e.target.closest('.item');
   setHover(b ? b.dataset.id : null, false);
 });
@@ -926,7 +927,8 @@ function clearHover() {
   $('d-chart').querySelectorAll('.ptick.on').forEach(x => x.classList.remove('on'));
   map.getSource('cursor')?.setData(EMPTY);
 }
-$('d-strip').addEventListener('mouseover', e => {
+$('d-strip').addEventListener('pointerover', e => {   // a real mouse only (see #list)
+  if (e.pointerType !== 'mouse') return;
   const b = e.target.closest('[data-i]');
   clearHover();
   if (b) markPhoto(+b.dataset.i);
@@ -1000,6 +1002,7 @@ function initSheet() {   // after the tabs exist
       p.dataset.detents = detents().join(' ');   // for tests/browser_phone.py
       SHEETS.forEach((x, k) => p.classList.toggle(`sheet-${x}`, k === i));
       if (searching() && i < 2) { endSearch(); return; }   // swiped down: search is over, back where it started
+      if (searching() && i === 2) handOff();
       searchFit();
       keepSheet();
     },
@@ -1028,7 +1031,7 @@ function searchFit() {
     const w = $('sheet-wrap');
     if (!PHONE.matches || !searching()) { if (w.style.top) { w.style.top = ''; w.style.bottom = ''; } return; }
     if (scrollY || scrollX) scrollTo(0, 0);
-    if (sheet?.dragging) return;
+    if (sheet?.dragging || sheet?.moving) return;   // a spring in flight: it lands on the same frame anyway
     // the frame runs from under the status bar down to the keyboard's top edge, exactly: no gap, no spring (it follows the keyboard)
     const vv = window.visualViewport, top = (vv?.offsetTop || 0) + insets().T + 8;
     w.style.top = `${top}px`; w.style.bottom = 'auto';
@@ -1148,18 +1151,19 @@ function startSearch() {
   beforeSearch = { tab, i: sheet?.index ?? 1 };
   document.body.classList.add('searching');
   renderTabs();
-  const w = $('sheet-wrap');   // synchronously: the frame jumps to the top and the card to full before the keyboard is asked for
-  w.style.top = `${(visualViewport?.offsetTop || 0) + insets().T + 8}px`; w.style.bottom = 'auto';
+  const w = $('sheet-wrap'), cardTop = $('panel').getBoundingClientRect().top;   // the frame switches to the search one under the card,
+  w.style.top = `${(visualViewport?.offsetTop || 0) + insets().T + 8}px`; w.style.bottom = 'auto';   // which stays put on screen,
   document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
-  sheet?.go(2, { instant: true });
-  void w.offsetHeight;
+  sheet?.place(w.getBoundingClientRect().bottom - cardTop);
+  sheet?.go(2);   // then springs up while the keyboard rises
 }
 /** restore: back to the tab and size from before; clear: empty the field (a result being opened keeps it). */
 function endSearch({ restore = true, clear = true } = {}) {
   if (!searching()) return;
   document.body.classList.remove('searching');
   if (clear && $('search').value) { $('search').value = ''; $('search').dispatchEvent(new Event('input')); }
-  if (document.activeElement === $('search')) $('search').blur();
+  clearTimeout(handOff.t);
+  if (document.activeElement === $('search') || document.activeElement?.id === 'search-proxy') document.activeElement.blur();
   phoneField();
   cancelAnimationFrame(fitFrame);
   const w = $('sheet-wrap'), cardTop = $('panel').getBoundingClientRect().top;
@@ -1178,11 +1182,26 @@ const phoneField = () => $('search').toggleAttribute('readonly', PHONE.matches &
 phoneField(); PHONE.addEventListener('change', phoneField);
 // The bar is a <label>: tapping it would focus the field at once, while it is still low (iOS would scroll the page). So until search is
 // open the field ignores touches (style.css) and the label's tap is taken here: layout first, focus second, in the same tap.
+// Smooth: the tap focuses an invisible field pinned to the top of the screen (the keyboard comes up, and iOS has nothing to scroll
+// into view), the sheet springs up with the keyboard, and when it lands the real field takes the focus and what was typed meanwhile.
+const proxy = Object.assign(document.createElement('input'), { type: 'text', id: 'search-proxy', tabIndex: -1, autocomplete: 'off' });
+proxy.setAttribute('aria-hidden', 'true'); proxy.setAttribute('enterkeyhint', 'search');
+proxy.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;margin:0;pointer-events:none;z-index:-1';
+document.body.append(proxy);
+function handOff() {
+  if (!searching() || document.activeElement === $('search')) return;
+  const f = $('search'); f.removeAttribute('readonly');
+  if (proxy.value) { f.value = proxy.value; proxy.value = ''; }
+  f.focus({ preventScroll: true });   // the keyboard is already up: moving the focus between fields keeps it
+  if (f.value) { f.setSelectionRange(f.value.length, f.value.length); f.dispatchEvent(new Event('input')); }
+}
 $('panel-top').querySelector('.searchbar').addEventListener('click', e => {
   if (!PHONE.matches || searching()) return;
   e.preventDefault();
   if (sheet?.wasDrag()) return;
-  startSearch(); $('search').removeAttribute('readonly'); $('search').focus({ preventScroll: true });
+  proxy.value = ''; proxy.focus({ preventScroll: true });
+  startSearch();
+  clearTimeout(handOff.t); handOff.t = setTimeout(handOff, 700);   // in case the spring is interrupted
 });
 $('search').addEventListener('focus', () => { if (!PHONE.matches) reveal(); });
 $('search-cancel').addEventListener('pointerdown', e => e.preventDefault());   // keep the focus until the click: no keyboard bounce

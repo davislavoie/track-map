@@ -42,10 +42,10 @@ def run(p, public=False):
       addEventListener('scroll', () => fake.dispatchEvent(new Event('scroll')));
       // like iOS: the page is scrolled only when the field would end up under the keyboard; the keyboard then rises over ~300 ms
       window.__iosScrolled = 0;
-      document.addEventListener('focusin', e => { if (e.target.id !== 'search') return; const r = e.target.getBoundingClientRect(), K = 291;   // iPhone, Safari 26 (Davis's debug log: vv 635 -> 344)
+      document.addEventListener('focusin', e => { if (!e.target.matches('input')) return; clearTimeout(window.__hide); if (window.__kbUp) return; window.__kbUp = 1; const r = e.target.getBoundingClientRect(), K = 291;   // iPhone, Safari 26 (Davis's debug log: vv 635 -> 344)
         if (r.bottom > innerHeight - K) { document.documentElement.style.minHeight = '200vh'; window.__iosScrolled = Math.round(r.bottom - (innerHeight - K) + 12); scrollTo(0, __iosScrolled); }
         let i = 0; const up = () => { __kb(Math.round(K * Math.min(1, ++i / 10))); if (i < 10) setTimeout(up, 30); }; setTimeout(up, 60); });
-      document.addEventListener('focusout', e => { if (e.target.id === 'search') setTimeout(() => { __kb(0); document.documentElement.style.minHeight = ''; }, 400); });   // iOS: the keyboard leaves a moment later
+      document.addEventListener('focusout', e => { if (e.target.matches('input')) window.__hide = setTimeout(() => { window.__kbUp = 0; __kb(0); document.documentElement.style.minHeight = ''; }, 400); });   // iOS: focus moving to another field keeps the keyboard   // iOS: the keyboard leaves a moment later
     })()""")
     if public:   # the public page is the same file with data-public on <html> (app/mode.py); set it before app.js runs
         c.add_init_script("""(() => { const set = () => { if (!document.documentElement) return false; document.documentElement.dataset.public = ''; return true; };
@@ -83,7 +83,8 @@ def run_search(g, drag, base, touch):
     gaps = [t[3] for t in trace if t[4]]
     check(gaps and max(gaps) <= 1, f"search: no map shows between sheet and keyboard on any frame (gaps {sorted(set(gaps))}; negative = tucked under the keyboard)")
     moves = sum(1 for a, b in zip(tops, tops[1:]) if a != b)
-    check(moves <= 1, f"search: the field moves once, straight to the top, then holds ({moves} moves)")
+    st = [b - a for a, b in zip(tops, tops[1:])]
+    check(sum(d for d in st if d > 0) <= 14 and len(set(tops)) >= 6 and max(abs(d) for d in st) < 160, f"search: the field glides up in one direction ({len(set(tops))} positions)")
     check(g.evaluate(DETENT) == 2 and g.evaluate("() => document.body.classList.contains('searching')"), "search: the sheet is full")
     check(not g.is_visible("#tabbar") and g.is_visible("#search-cancel"), "search: tab row hidden, Cancel shown")
     f = g.evaluate(FIELD); check(0 <= f[0] and f[1] <= vv[0], f"search: the field is in view above the keyboard {f}")

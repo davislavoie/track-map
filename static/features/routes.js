@@ -1074,7 +1074,7 @@ export async function init(ctx) {
     else if (d.act === 'pick') $('rt-file').click();
     else if (d.act === 'leave') ctx.showTab(HOME);
   });
-  mine.addEventListener('mouseover', e => hover(e.target.closest('.rt-row')?.dataset.id ?? null));
+  mine.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') hover(e.target.closest('.rt-row')?.dataset.id ?? null); });   // mouse only: iOS turns hover into a lost first tap
   mine.addEventListener('mouseleave', () => hover(null));
   mine.addEventListener('focusin', e => hover(e.target.closest('.rt-row')?.dataset.id ?? null));
   $('rt-find').addEventListener('input', e => { search = e.target.value; renderRows(); });

@@ -92,9 +92,14 @@ export function init(ctx) {
     const b = e.target.closest('.place');
     if (b) choose(results[+b.dataset.i]);
   });
-  ul.addEventListener('mousemove', e => {
+  // a real mouse only, and no redraw: iOS fires a synthetic mousemove before the click, and rebuilding the list then replaced the
+  // row under the finger, so the first tap was lost (Davis had to tap results twice, 31 Dec)
+  ul.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
     const b = e.target.closest('.place');
-    if (b && +b.dataset.i !== active) { active = +b.dataset.i; draw(); }
+    if (!b || +b.dataset.i === active) return;
+    active = +b.dataset.i;
+    for (const x of ul.querySelectorAll('.place')) { const on = +x.dataset.i === active; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }
   });
 
   // ------------------------------------------------------------ going there
