@@ -126,7 +126,7 @@ export function style(base, o) {
       s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .45, 'raster-brightness-min': .03, 'raster-brightness-max': .76, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
     }
   } else if (base === 'satellite' || base === 'mono') {
-    const mono = base === 'mono', look = mono ? { 'raster-saturation': -1, 'raster-contrast': .25, 'raster-brightness-max': .88 } : { 'raster-saturation': -.28, 'raster-brightness-max': .9 };
+    const mono = base === 'mono', look = mono ? { 'raster-saturation': -1, 'raster-contrast': .35, 'raster-brightness-max': .96 } : { 'raster-saturation': -.28, 'raster-brightness-max': .9 };
     s.sources.base = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Imagery ${WORLD.credit}` };
     s.layers.push({ id: 'base', type: 'raster', source: 'base', paint: look });   // satellite calmer, so tracks stand out; mono black and white
     if (PUBLIC) {
