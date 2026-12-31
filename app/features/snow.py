@@ -276,7 +276,8 @@ def stamp(name: str) -> int:
 # The snowfall data comes in 2.5-4 km squares, so a summit and its valley share one number. Zoomed in, each square's snow is moved
 # uphill over the 10 m terrain: x exp(K * height above the terrain smoothed over ~2 km), divided by that factor's own local mean so a
 # square's total stays the same, held to half..double. K from 65 snow stations, 21-30 Dec 2026: 0.8-1.6 per km (r 0.3, mostly valley
-# stations), the cautious end taken: about +8% per 100 m.
+# stations), the cautious end taken: about +8% per 100 m. Snow depth (depth_est only; SNODAS already has height in it) the same: 103
+# stations reporting depth gave 1.0 per km (r 0.2) against it.
 OROGRAPHY_K = 0.8 / 1000      # per m
 OROGRAPHY_SIGMA = 4           # 500 m cells: ~2 km
 FINE_KINDS = ("fall", "season")
@@ -309,7 +310,7 @@ def _fine_source(name: str):
             return None, None
         names = steps[int(m[2])][1]
         return _sum(names), ("sum", names, _mtimes(names))
-    if LAYERS.get(name, ("", ""))[1] in FINE_KINDS and (at := stamp(name)):
+    if (LAYERS.get(name, ("", ""))[1] in FINE_KINDS or name == "depth_est") and (at := stamp(name)):   # depth: the station-corrected one
         return grids.read(name)[0][0], (name, at)
     return None, None
 
@@ -328,7 +329,7 @@ def fine_tile(name: str, z: int, x: int, y: int, units: str = Query("imperial", 
 def _fine_png(name: str, units: str, z: int, x: int, y: int, key, ground_stamp: int) -> bytes:
     from . import terrain
     a, _ = _fine_source(name)
-    kind = "season" if LAYERS.get(name, ("", "fall"))[1] == "season" else "fall"
+    kind = LAYERS.get(name, ("", "fall"))[1] if name in LAYERS else "fall"   # fall, season or depth: its own colours
     n = 256
     w, s_, e, nn = terrain.tile_bounds(z, x, y)
     px = (e - w) / n

@@ -256,7 +256,7 @@ export function init(ctx) {
       else {
         when = l.valid_from === l.valid_to ? T.dayHour(l.valid_to) : `${T.dayHour(l.valid_from)} – ${T.dayHour(l.valid_to)}`;
         scale = bar(l.scale, l.unit) + `<small class="wx-sub">${esc(l.label)} · ${l.kind === 'temp' ? `${Math.round(l.min)} to ${Math.round(l.max)} ${esc(l.unit)} in the region; the dark line is freezing` : `most in the region ${l.max} ${esc(l.unit)}${l.max < l.scale[0].from ? ', so the map stays empty' : ''}`}${l.old ? ` · <span class="snow-old">old data, ${T.ago(['wind', 'temp'].includes(l.kind) ? l.issued : l.valid_to)}</span>` : ''}</small>`;
-        about = `${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && dock.s.model === 'hrrr' ? ' HRRR runs every hour and reaches 48 hours.' : ''}${key === 'snow-fall' ? ' Zoomed in, each 2.5-4 km square of data is spread over the terrain by height: about 8% more snow for every 100 m above the surroundings, less in the valleys, the square\'s total kept. That rate comes from the snow stations, so it is an estimate: wind, sun and trees change a lot.' : ''}`;
+        about = `${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && dock.s.model === 'hrrr' ? ' HRRR runs every hour and reaches 48 hours.' : ''}${key === 'snow-fall' ? ' Zoomed in, each 2.5-4 km square of data is spread over the terrain by height: about 8% more snow for every 100 m above the surroundings, less in the valleys, the square\'s total kept. That rate comes from the snow stations, so it is an estimate: wind, sun and trees change a lot.' : ''}${key === 'snow-depth' && current(key) === 'depth_est' ? ' Zoomed in, the depth is spread over the terrain by height the same way (about 8% more for every 100 m above the surroundings), an estimate.' : ''}`;
       }
     }
     $d('.wx-when').textContent = when;
@@ -295,7 +295,7 @@ export function init(ctx) {
       renderDock();
       if (!l || l.missing) return clearPicture();
       picture(layerUrl(l), info.corners, l.id.startsWith('snodas') ? 'nearest' : 'linear');
-      if (['fall', 'season'].includes(l.kind)) fine(l); else noFine();
+      if (['fall', 'season'].includes(l.kind) || l.id === 'depth_est') fine(l); else noFine();
       const st = steps(on), i = index(on);   // the neighbours: stepping or playing is then instant
       for (const k of [i - 1, i + 1]) { const n = st[k] && layerInfo(st[k][0]); if (n && !n.missing) fetchAhead(n); }
       if (on === 'snow-wind') {
