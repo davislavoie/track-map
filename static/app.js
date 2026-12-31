@@ -228,7 +228,7 @@ map.on('moveend', () => {   // also after the first jump to a saved or shared vi
 function skyFor() {
   return darkBase()
     ? { 'sky-color': '#0d1726', 'horizon-color': '#24324a', 'fog-color': '#1a2333', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4, 'atmosphere-blend': 0.6 }
-    : state.base === 'winter'
+    : ['winter', 'mono'].includes(state.base)
       ? { 'sky-color': '#5f9bd8', 'horizon-color': '#f3d9c4', 'fog-color': '#e9eef4', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.55, 'atmosphere-blend': 0.8 }   // cold morning, low sun
       : { 'sky-color': '#7fb4e6', 'horizon-color': '#e7eef5', 'fog-color': '#eef2f6', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.3, 'atmosphere-blend': 0.7 };
 }
@@ -1115,7 +1115,7 @@ const ctx = {
   },
   /** addLayer's beforeId, so overlays sit under the activity tracks. */
   belowTracks: () => (map.getLayer('tracks-shadow') ? 'tracks-shadow' : undefined),
-  onPhoto: () => state.base === 'satellite' || state.base === 'mono',
+  onPhoto: () => state.base === 'satellite',
   /** fn(e) sees map taps first (after markers); return true if you used it. first: before the others, for taps on your own icons. */
   onMapClick(fn, first = false) { if (first) clickHandlers.unshift(fn); else clickHandlers.push(fn); },
   /** Like onMapClick, but only for taps that no feature used and that are not on one of your tracks. */

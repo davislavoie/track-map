@@ -111,7 +111,7 @@ export async function init(ctx) {
   const zz = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
   const runs = ['all', ['==', ['get', 'layer'], 'piste'], ['in', ['get', 'k'], ['literal', ['downhill', 'glade']]], ['==', ['geometry-type'], 'LineString']];
   function winterSki() {
-    const want = ctx.state.base === 'winter' && !on.has('land-ski');
+    const want = ['winter', 'mono'].includes(ctx.state.base) && !on.has('land-ski');
     if (want === !!map.getSource('winter-ski')) return;
     if (!want) return drop('winter-ski');
     vector('winter-ski', 'ski', OSM, [

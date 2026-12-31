@@ -7,7 +7,7 @@ const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap<
 const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const FONT = ['Noto Sans Regular'], BOLD = ['Noto Sans Bold'], ITALIC = ['Noto Sans Italic'];
 
-export const BASES = ['winter', 'satellite', 'mono', 'topo'];   // mono: satellite in black and white with deep shading, like Strava's 2D (31 Dec)
+export const BASES = ['winter', 'satellite', 'mono', 'topo'];   // mono: our winter imagery in black and white with light-and-shadow relief, like Strava's 2D (31 Dec)
 // Vermont's leaf-off orthophotos (VCGI, flown in spring), by year: [label, deepest zoom with its own pixels]
 const VCGI = 'https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services';
 // Photos for everywhere else. Esri's fall under its licence agreement, with nothing found that allows a public site without an account, so the
@@ -21,7 +21,7 @@ const LOOK = {
   // text, halo; road, its edge; trail, its edge; contour, its strength, its edge (pictures only, so lines read on any ground); water name
   winter: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c', stream: '#5b98e0', streamEdge: 'rgba(255,255,255,.4)' },
   satellite: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .25, contour: '#ffffff', lines: .5, contourEdge: 'rgba(0,0,0,.25)', water: '#d6e9f8', stream: '#79aef0', streamEdge: 'rgba(0,0,0,.35)' },
-  mono: { text: '#ffffff', halo: 'rgba(20,24,28,.85)', road: '#ffffff', thin: .55, trail: '#f2f2f2', trailEdge: 'rgba(0,0,0,.5)', shade: .3, contour: '#ffffff', lines: .5, contourEdge: 'rgba(0,0,0,.25)', water: '#d6e9f8', stream: '#79aef0', streamEdge: 'rgba(0,0,0,.35)' },
+  mono: { text: '#202125', halo: 'rgba(255,255,255,.92)', road: '#46505e', thin: .6, trail: '#3b4148', trailEdge: 'rgba(255,255,255,.7)', shade: .32, contour: '#9a5a2e', lines: .45, contourEdge: 'rgba(255,255,255,.3)', water: '#1d4f7c', stream: '#5b98e0', streamEdge: 'rgba(255,255,255,.4)' },
   topo: { text: '#3a3b3f', halo: 'rgba(255,255,255,.9)', road: '#ffffff', edge: '#c3ccd4', trail: '#7b7f86', trailEdge: 'rgba(255,255,255,.7)', contour: '#86735c', lines: .5, water: '#4f7c9d', stream: '#6fa0c8' },
   dark: { text: '#d9dbe0', halo: 'rgba(32,33,37,.9)', road: '#5a5c63', edge: '#2a2b30', trail: '#a9adb4', trailEdge: 'rgba(32,33,37,.7)', contour: '#a59a8c', lines: .25, water: '#8fb4d0', stream: '#3f6f96' },
 };
@@ -98,7 +98,7 @@ function names(c, feet) {
 export function style(base, o) {
   let c = LOOK[base === 'topo' && o.dark ? 'dark' : base];
   const d = o.dark;
-  if (base === 'winter' && PHOTOS[o.photo]) {   // over the black-and-white photos (zoom 12 on): white names with a dark edge, light trails
+  if ((base === 'winter' || base === 'mono') && PHOTOS[o.photo]) {   // over the black-and-white photos (zoom 12 on): white names with a dark edge, light trails
     const on = (far, near) => ['step', ['zoom'], far, 12, near];
     c = { ...c, text: on(c.text, '#ffffff'), halo: on(c.halo, 'rgba(12,14,18,.85)'), trail: on(c.trail, '#eef1f4'), trailEdge: on(c.trailEdge, 'rgba(0,0,0,.55)') };
   }
@@ -112,23 +112,24 @@ export function style(base, o) {
     },
     layers: [],
   };
-  if (base === 'winter') {
+  if (base === 'winter' || base === 'mono') {   // mono: the same winter pictures (snow model + leaf-off photos, stitched on the server), black and white
+    const mono = base === 'mono';
     s.sources.base = { type: 'raster', tiles: [new URL('api/winter/', document.baseURI).href + '{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: 5, maxzoom: 18,   // 512 px pictures drawn at 256: sharp on every screen
       bounds: AREA,
       attribution: 'Winter: contains modified Copernicus Sentinel data 2025 · VCGI leaf-off photos 2011–2015 · NH GRANIT 2015' };
     s.sources.beyond = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Outside VT and NH: ${WORLD.credit}` };
     s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
       { id: 'beyond', type: 'raster', source: 'beyond', paint: { 'raster-saturation': -.9, 'raster-brightness-min': .35, 'raster-contrast': -.1 } },
-      { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150, 'raster-contrast': .3, 'raster-brightness-max': .8 } });   // darker woods, bright snow: contrast like Strava's (Davis, 31 Dec)
+      { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150, ...(mono ? { 'raster-saturation': -1, 'raster-contrast': .2, 'raster-brightness-max': .9 } : { 'raster-contrast': .3, 'raster-brightness-max': .8 }) } });   // darker woods, bright snow: contrast like Strava's (Davis, 31 Dec)
     if (PHOTOS[o.photo]) {   // Vermont's spring photos, leaves off: single trees show. Black and white, so they read like snow
       s.sources.photo = { type: 'raster', tiles: [`${VCGI}/IMG_VCGI_CLR${o.photo}_WM_CACHE/ImageServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: 11, maxzoom: PHOTOS[o.photo][1],
         bounds: [-73.44, 42.72, -71.46, 45.02], attribution: `Leaf-off photos ${o.photo}: VCGI` };
-      s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .45, 'raster-brightness-min': .03, 'raster-brightness-max': .76, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
+      s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': mono ? .3 : .45, 'raster-brightness-min': .03, 'raster-brightness-max': mono ? .88 : .76, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
     }
-  } else if (base === 'satellite' || base === 'mono') {
-    const mono = base === 'mono', look = mono ? { 'raster-saturation': -1, 'raster-contrast': .3, 'raster-brightness-min': .08, 'raster-brightness-max': 1 } : { 'raster-saturation': -.28, 'raster-brightness-max': .9 };
+  } else if (base === 'satellite') {
+    const look = { 'raster-saturation': -.28, 'raster-brightness-max': .9 };
     s.sources.base = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Imagery ${WORLD.credit}` };
-    s.layers.push({ id: 'base', type: 'raster', source: 'base', paint: look });   // satellite calmer, so tracks stand out; mono black and white
+    s.layers.push({ id: 'base', type: 'raster', source: 'base', paint: look });   // calmer, so tracks stand out
     if (PUBLIC) {
       s.sources.close = { type: 'raster', tiles: [`${VCGI}/IMG_VCGI_CLR2023_WM_CACHE/ImageServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: 16, maxzoom: PHOTOS[2023][1], bounds: [-73.44, 42.72, -71.46, 45.02], attribution: 'Close up: VCGI 2023' };
       s.layers.push({ id: 'close', type: 'raster', source: 'close', minzoom: 16, paint: { ...look, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 16.6, 1] } });
