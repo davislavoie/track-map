@@ -383,7 +383,11 @@ button:active { transform: scale(.98); }
   #map-side { top: calc(64px + env(safe-area-inset-top)); right: 64px; flex-direction: row-reverse; }   /* a row beside the column when the screen is short (ui.js fit) */
   #map-side[hidden] { display: none; }
   #map-top .round-pair { display: none; }
-  #map-bottom { bottom: calc(34vh + 40px); }   /* above the attribution (i); stays put while the sheet moves */
+  #map-bottom { bottom: calc(34vh + 40px); transition: bottom .25s cubic-bezier(.2, .8, .2, 1); }   /* above the attribution (i); stays put while the sheet moves */
+  /* sheet all the way down: Create route and the corner controls sit at the real bottom right. They move only when the sheet settles,
+     never with the finger, and a sheet swiped higher than its resting height covers them (Davis, 30-31 Dec) */
+  :root:has(#panel.sheet-down) #map-bottom { bottom: calc(var(--down-h, 76px) + env(safe-area-inset-bottom) + 40px); }
+  :root:has(#panel.sheet-down) :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(var(--down-h, 76px) + env(safe-area-inset-bottom)); }
   /* sheet half or fully up: room for layers, 3D and locate only, so the rest fade out instead of piling onto each other (like Strava) */
   #compass, #pill-my-routes, #pill-create-route { transition: opacity .2s, visibility .2s; }
   :root:has(#panel.sheet-half, #panel.sheet-full) :is(#compass, #pill-my-routes, #pill-create-route) { opacity: 0; visibility: hidden; }
