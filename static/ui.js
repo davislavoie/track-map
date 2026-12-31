@@ -71,8 +71,8 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   drawHandle();
 
   // ------------------------------------------------ where the buttons go
-  // Phone: one round column on the right, Create route alone at the bottom right. Computer (like Strava's map): Create route and
-  // My routes with their words at the top right, Map and 3D at the bottom left, zoom / locate / compass small on the right.
+  // Phone: one round column on the right, Create route alone at the bottom right. Computer: Create route at the bottom right too,
+  // with its word (Davis, 30 Dec), My routes at the top right, Map and 3D at the bottom left, zoom / locate / compass small on the right.
   const actions = Object.assign(document.createElement('div'), { id: 'map-actions' }), style = Object.assign(document.createElement('div'), { id: 'map-style' });
   body.append(actions, style);
   function place() {
@@ -84,7 +84,8 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       if (el('pill-create-route')) $('map-bottom').append(el('pill-create-route'));
     } else {
       style.append(...['layers-btn', 'terrain'].map(el).filter(Boolean));
-      actions.append(...['pill-create-route', 'pill-my-routes'].map(el).filter(Boolean));
+      actions.append(...['pill-my-routes'].map(el).filter(Boolean));
+      if (el('pill-create-route')) $('map-bottom').append(el('pill-create-route'));
     }
   }
   PHONE.addEventListener('change', () => { place(); fit(); if (PHONE.matches && size === 'hidden') setPanel('normal'); });

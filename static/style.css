@@ -431,16 +431,17 @@ button:active { transform: scale(.98); }
   .settings { border-radius: 16px; }
   .pill-menu { animation: menu-in .14s var(--ease); transform-origin: top left; }
 }
-/* computer: Strava's map layout. Create route and My routes with words at the top right; Map and 3D at the bottom left; small
+/* computer: My routes with its word at the top right, Create route with its word at the bottom right; Map and 3D at the bottom left; small
    zoom / locate / compass on the right; Map settings opens above its button (ui.js place()). */
 @media (min-width: 721px) {
   #map-actions { position: fixed; z-index: 2; top: 14px; right: 14px; display: flex; gap: 8px; }
   #map-style { position: fixed; z-index: 1; left: calc(var(--left) + 14px); bottom: calc(14px + var(--dock)); display: flex; gap: 8px; transition: left .25s var(--ease); }
-  #map-actions .round, #map-style .round { width: auto; height: 34px; border-radius: 17px; padding: 0 13px 0 11px; display: inline-flex; align-items: center; gap: 6px;
+  #map-actions .round, #map-style .round, #map-bottom #pill-create-route { width: auto; height: 34px; border-radius: 17px; padding: 0 13px 0 11px; display: inline-flex; align-items: center; gap: 6px;
     font-size: 13px; font-weight: 600; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 0 0 1px rgb(0 0 0 / .04); transition: background-color .15s, color .15s; }
-  #map-actions .round svg, #map-style .round svg { width: 17px; height: 17px; }
+  #map-actions .round svg, #map-style .round svg, #map-bottom #pill-create-route svg { width: 17px; height: 17px; }
+  #map-bottom #pill-create-route { height: 40px; border-radius: 20px; padding: 0 16px 0 13px; font-size: 14px; }
   #map-style #terrain { padding: 0 13px; font-size: 13px; }
-  #map-actions .lbl, #map-style .lbl { display: inline; }
+  #map-actions .lbl, #map-style .lbl, #map-bottom #pill-create-route .lbl { display: inline; }
   #map-actions .round.primary { background: var(--sun-solid); color: var(--on-sun); }
   #map-actions .round.primary:hover { filter: brightness(1.07); }
   #topbar { right: 280px; }
