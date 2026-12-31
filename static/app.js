@@ -31,7 +31,9 @@ const state = {
   acts: [], byId: new Map(), tracks: null,
   cats: new Set(CATS.map(c => c.key)), q: '',
   units: localStorage.getItem('units') || 'imperial',
-  photo: localStorage.getItem('winter-photo') ?? '2023',   // Vermont's leaf-off photos on the Winter map: a year, or '' for none
+  // Vermont's leaf-off photos over the Winter map: a year, or '' for none. Off by default (31 Dec): the 2023 flight is much darker
+  // than our winter pictures (Mansfield's west side averaged 51 vs 121 of 255) and came out near black. A choice made after this stays.
+  photo: localStorage.getItem('winter-photo-2') ?? '',
   base: BASES.includes(localStorage.getItem('base-map')) ? localStorage.getItem('base-map') : [10, 11, 0, 1, 2, 3].includes(new Date().getMonth()) ? 'winter' : 'topo',
   names: localStorage.getItem('map-names') !== '0', roads: localStorage.getItem('map-roads') !== '0', contours: localStorage.getItem('map-contours') === '1',
   terrain: localStorage.getItem('terrain') === '1',
