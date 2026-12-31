@@ -105,6 +105,7 @@ for (const start of [1, 0]) {
   const wb = await g.evaluate(() => document.getElementById('sheet-wrap').getBoundingClientRect().bottom), vh = await g.evaluate(() => visualViewport.height);
   check(Math.abs(wb - vh) <= 1, `from ${start}: sheet ends exactly at the keyboard (${Math.round(wb)} vs ${vh})`);
   check(!(await g.isVisible('#tabbar')) && await g.isVisible('#search-cancel'), `from ${start}: tabs hidden, Cancel shown`);
+  check(await g.evaluate(() => [[2, visualViewport.height - 2], [innerWidth - 2, visualViewport.height - 2]].every(([x, y]) => document.getElementById('sheet-wrap').contains(document.elementFromPoint(x, y)))), `from ${start}: bottom corners above the keyboard are sheet, not map`);
   await g.type('#search', 'mansfield', { delay: 30 }); await wait(2500);
   const r = await g.evaluate(() => { const b = document.querySelector('#places:not([hidden]) .place'); return b && [b.textContent.trim().slice(0, 30), Math.round(b.getBoundingClientRect().bottom)]; });
   check(r && r[1] <= wb, `from ${start}: results between field and keyboard (${r})`);
