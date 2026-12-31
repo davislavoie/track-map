@@ -12,7 +12,7 @@ const ICON_OF = { peak: 'peak', saddle: 'peak', trail: 'trail', ski: 'ski', line
 const svg = kind => `<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">${ICON[ICON_OF[kind]] || ICON.pin}</svg>`;
 
 const DEBOUNCE = 180;
-const PEEK = 0.34;   // the phone sheet at 'peek' is 34vh (style.css)
+const PEEK = 0.34;   // about the phone sheet's middle size (a third of the screen) plus a margin
 
 export function init(ctx) {
   const { map, esc, fmt, $, PHONE } = ctx;
@@ -123,6 +123,7 @@ export function init(ctx) {
   function choose(p) {
     if (!p) return;
     hide();
+    ctx.endSearch?.({ restore: false, clear: false });   // phone: search closes, the field keeps the name
     input.blur();
     if (p.line) {   // a finder's line: the Ski tab opens it, as from a share link
       const h = `#/line/${encodeURIComponent(p.line)}`;

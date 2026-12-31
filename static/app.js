@@ -538,6 +538,7 @@ document.addEventListener('keydown', e => {
 
 // ------------------------------------------------------------ routing (#/a/<id>, back button works on phones)
 function navigate(id) {
+  if (id && searching()) endSearch({ restore: false, clear: false });   // a result: show it, keep the query
   if (id && location.hash !== `#/a/${id}`) history.pushState(null, '', `#/a/${id}`);
   else if (!id && location.hash) history.pushState(null, '', location.pathname + location.search);
   route();
@@ -956,23 +957,27 @@ addEventListener('resize', () => {
 
 // ------------------------------------------------------------ phone bottom sheet (sheet.js): a floating card over the map with four
 // detents. It covers the map buttons; nothing on the map moves or resizes when it does (Davis, 30-31 Dec).
-const SHEETS = ['down', 'peek', 'full'];   // collapsed (grabber + tabs), quarter, full. Features may still say 'half': quarter.
-const TABS_H = 62, GRAB_H = 16;   // style.css #tabbar height, the grabber strip above it
+const SHEETS = ['down', 'peek', 'full'];   // collapsed (grabber + search + tabs), a third, full. Features may still say 'half': a third.
+const TABS_H = 62, GRAB_H = 16;   // style.css #tabbar height, the grabber strip above the search field
 const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' });
 document.body.append(probe);
-/** Visible card heights above the bottom of the sheet's frame (#sheet-wrap), ascending: collapsed, quarter, full (Davis, 31 Dec). */
+const insets = () => { const cs = getComputedStyle(probe); return { S: parseFloat(cs.paddingBottom) || 0, T: parseFloat(cs.paddingTop) || 0 }; };
+const searching = () => document.body.classList.contains('searching');
+/** Visible card heights above the bottom of the sheet's frame (#sheet-wrap), ascending: collapsed, a third, full (Davis, 31 Dec).
+    Searching, the frame runs from the top to just above the keyboard (searchFit), so full is what the visual viewport leaves. */
 function detents() {
-  const cs = getComputedStyle(probe), S = parseFloat(cs.paddingBottom) || 0, T = parseFloat(cs.paddingTop) || 0;
-  const V = (document.activeElement === $('search') ? innerHeight : visualViewport?.height) || innerHeight, B = Math.max(S - 14, 8);   // B: #sheet-wrap bottom
-  const down = GRAB_H + TABS_H, full = Math.round(V - T - 10 - B), quarter = Math.min(full - 60, Math.max(Math.round(V * 0.25) - B, down + 120));
-  return [down, quarter, full];
+  const { S, T } = insets(), vv = window.visualViewport, typing = document.activeElement?.matches?.('input, textarea, select');
+  const B = Math.max(S - 14, 8), down = GRAB_H + ($('panel-top').offsetHeight || 54) + TABS_H;
+  if (searching()) { const full = Math.round((vv?.height || innerHeight) - T - 18); return [down, Math.min(full - 60, down + 120), full]; }
+  const V = (typing ? innerHeight : vv?.height) || innerHeight;   // another field's keyboard doesn't shrink the sheet
+  const full = Math.round(V - T - 10 - B), third = Math.min(full - 60, Math.max(Math.round(V / 3) - B, down + 120));
+  return [down, third, full];
 }
 let sheet = null;
-const keepSheet = () => { if (PHONE.matches && sheet) localStorage.setItem('sheet', JSON.stringify({ tab: tab === 'sky' ? 'weather' : tab, i: sheet.index })); };
+const keepSheet = () => { if (PHONE.matches && sheet && !searching()) localStorage.setItem('sheet', JSON.stringify({ tab: tab === 'sky' ? 'weather' : tab, i: sheet.index })); };
 function setSheet(s) {
   const i = typeof s === 'number' ? s : s === 'half' ? 1 : SHEETS.indexOf(s);
   if (!PHONE.matches || !sheet || i < 0) return;
-  if (document.activeElement === $('search') && i < 3) $('search').blur();
   sheet.go(i);
 }
 function sizeSheet() {
@@ -984,12 +989,15 @@ function initSheet() {   // after the tabs exist
   const p = $('panel');
   sheet = createSheet({
     el: p, detents,
-    grabs: [$('handle'), $('sheet-head'), $('tabbar')],
+    grabs: [$('handle'), $('panel-top'), $('sheet-head'), $('tabbar')],
     scroller: () => [...p.children].find(x => x.tagName === 'SECTION' && !x.hidden),
-    enabled: () => PHONE.matches && document.activeElement !== $('search'),
+    enabled: () => PHONE.matches,
+    onDragStart: () => { if (document.activeElement === $('search')) $('search').blur(); },   // a drag puts the keyboard away
     onSettle(i) {
       p.dataset.detents = detents().join(' ');   // for tests/browser_phone.py
       SHEETS.forEach((x, k) => p.classList.toggle(`sheet-${x}`, k === i));
+      if (searching() && i < 2) { endSearch(); return; }   // swiped down: search is over, back where it started
+      searchFit();
       keepSheet();
     },
   });
@@ -1001,24 +1009,24 @@ function initSheet() {   // after the tabs exist
   sheet.go(Math.min(saved?.i ?? 1, 2), { instant: true });
   addEventListener('resize', () => { clearTimeout(sizeSheet.t); sizeSheet.t = setTimeout(sizeSheet, 60); });
   PHONE.addEventListener('change', () => { sizeSheet(); if (PHONE.matches) sheet.go(sheet.index, { instant: true }); });
-  visualViewport?.addEventListener('resize', () => { if (document.activeElement !== $('search')) { clearTimeout(sizeSheet.t); sizeSheet.t = setTimeout(sizeSheet, 60); } });
+  const vvChange = () => { if (searching()) searchFit(); else { clearTimeout(sizeSheet.t); sizeSheet.t = setTimeout(sizeSheet, 60); } };
+  visualViewport?.addEventListener('resize', vvChange);
+  visualViewport?.addEventListener('scroll', () => searching() && searchFit());
+  addEventListener('scroll', () => searching() && searchFit());   // iOS scrolls the page to show the focused field: undo it
   if (!PHONE.matches) p.style.transform = '';
 }
-// Phone search: the sheet goes full with the box at its top; the keyboard covers the bottom, so the list gets that much room at its end.
-// iOS scrolls the page to show a focused input: undo it (the sheet is fixed to the screen anyway).
-(() => {
-  const p = $('panel'), vv = window.visualViewport;
-  const fit = () => {
-    if (document.activeElement !== $('search') || !PHONE.matches) return;
-    if (scrollY) scrollTo(0, 0);
-    p.style.setProperty('--kb', `${vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0}px`);
-  };
-  $('search').addEventListener('focus', () => { if (!PHONE.matches) return reveal(); setSheet('full'); fit(); setTimeout(fit, 350); });
-  // later, not at once: on Android a tap on a result takes the focus first, and a sheet that moves under the finger loses the click
-  $('search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('search')) { p.style.removeProperty('--kb'); if (scrollY) scrollTo(0, 0); } }, 300));
-  vv?.addEventListener('resize', fit);
-  vv?.addEventListener('scroll', fit);
-})();
+// Phone search (Apple Maps style): the field sits under the grabber, so it shows even collapsed. Tapping it springs the sheet to full,
+// hides the tab row and shows Cancel. iOS then brings up the keyboard and scrolls the page to show the field: the scroll is undone and
+// the sheet's frame is fitted between the top of the screen and the keyboard (visual viewport), so the results fill exactly that space.
+function searchFit() {
+  const w = $('sheet-wrap');
+  if (!PHONE.matches || !searching()) { if (w.style.top) { w.style.top = ''; w.style.bottom = ''; } return; }
+  if (scrollY || scrollX) scrollTo(0, 0);
+  if (sheet?.dragging) return;
+  w.style.top = `${(visualViewport?.offsetTop || 0) + insets().T + 10}px`; w.style.bottom = 'auto';
+  document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
+  sheet?.refresh();
+}
 
 // ------------------------------------------------------------ data
 async function load(first = false) {
@@ -1077,7 +1085,7 @@ function renderTabs() {
   $('tabbar').innerHTML = tabs.filter(inPill).map(x => `<button role="tab" type="button" data-tab="${x.id}" aria-selected="${x.id === pillTab()}">${TAB_ICONS[x.id] || ''}<span>${esc(x.label)}</span></button>`).join('');
   const searching = document.body.classList.contains('searching');
   document.body.className = document.body.className.replace(/\b(tab|page)-\S+/g, '').trim(); document.body.classList.add(`tab-${pillTab()}`, `page-${tab}`);
-  $('sheet-title').textContent = searching ? 'Search' : t?.label || '';
+  $('sheet-title').textContent = t?.label || '';
   $('sheet-back').hidden = searching || !t?.parent;
   $('sheet-add').hidden = searching || tab !== 'plan' || !$('pill-create-route');
 }
@@ -1117,7 +1125,6 @@ $('tabbar').addEventListener('click', e => {
   if (!b || sheet?.wasDrag()) return;
   const id = b.dataset.tab, open = 1;
   phoneStart = null;
-  if (document.body.classList.contains('searching')) endSearch(false);
   if (id === pillTab() && !(id === 'activities' && state.selected) && tab === id) { setSheet(sheet.index === 0 ? open : 0); return; }
   if (id === 'activities' && state.selected) navigate(null);
   showTab(id);
@@ -1125,24 +1132,32 @@ $('tabbar').addEventListener('click', e => {
 });
 initSheet();
 
-// Phone search: the magnifier in every sheet header. The sheet goes to large with the box focused; Cancel goes back to the tab and size.
 let beforeSearch = null;
 function startSearch() {
-  if (!document.body.classList.contains('searching')) beforeSearch = { tab, i: sheet?.index ?? 1 };
+  if (!PHONE.matches) return;
+  if (!searching()) beforeSearch = { tab, i: sheet?.index ?? 1 };
   document.body.classList.add('searching');
   renderTabs();
-  $('search').focus();
+  setSheet(2); searchFit();
+  for (const t of [100, 350, 700]) setTimeout(searchFit, t);   // the keyboard takes its time
 }
-function endSearch(restore = true) {
+/** restore: back to the tab and size from before; clear: empty the field (a result being opened keeps it). */
+function endSearch({ restore = true, clear = true } = {}) {
+  if (!searching()) return;
   document.body.classList.remove('searching');
-  if ($('search').value) { $('search').value = ''; $('search').dispatchEvent(new Event('input')); }
-  $('search').blur();
+  if (clear && $('search').value) { $('search').value = ''; $('search').dispatchEvent(new Event('input')); }
+  if (document.activeElement === $('search')) $('search').blur();
+  searchFit(); sizeSheet();
   const b = beforeSearch; beforeSearch = null;
   if (restore && b) { showTab(b.tab); setSheet(b.i); }
   renderTabs();
 }
-$('sheet-search').addEventListener('click', startSearch);
+$('search').addEventListener('focus', () => (PHONE.matches ? startSearch() : reveal()));
+$('search-cancel').addEventListener('pointerdown', e => e.preventDefault());   // keep the focus until the click: no keyboard bounce
 $('search-cancel').addEventListener('click', () => endSearch());
+// scrolling the results puts the keyboard away (search stays open)
+$('panel').addEventListener('touchmove', e => { if (searching() && document.activeElement === $('search') && e.target.closest('#panel > section')) $('search').blur(); }, { passive: true });
+$('search-hint').textContent = MINE ? 'Places, towns, peaks, huts and ski lines by name, a coordinate, or your activities.' : 'Places, towns, peaks, huts and ski lines by name, or a coordinate.';
 $('sheet-back').addEventListener('click', () => { const t = tabs.find(x => x.id === tab); if (t?.parent) showTab(t.parent); });
 $('sheet-add').addEventListener('click', () => $('pill-create-route')?.click());
 
@@ -1170,7 +1185,7 @@ ui = createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase, toggle3D, 
 window.tm = map;   // handy in the browser console
 const ctx = {
   map, maplibregl, state, fmt, esc, $, EMPTY, PHONE, DARK, darkBase, fitTo, setSheet, niceTicks, num, color, navigate, showTab, fly: startFlight, stopFly: stopFlight, flying: () => !!flight,
-  currentTab: () => tab, reveal,
+  currentTab: () => tab, reveal, endSearch: o => endSearch(o),
   MINE, HOME,
   /** Run fn(map) now and after every base map change: add your sources and layers in it (check they don't exist). */
   onStyle(fn) { styleHooks.push(fn); if (map.getSource('tracks')) runHook(fn); },

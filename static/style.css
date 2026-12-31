@@ -400,7 +400,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
 .settings-foot { margin-top: 14px; }
 .wx-opts-here { margin: -2px 0 12px; }
 @media (min-width: 721px) { .wx-opts-here { display: none !important; } }   /* the bar at the bottom of the map has them */
-#tabbar, #sheet-head, #sheet-dock, #search-cancel { display: none; }
+#tabbar, #sheet-head, #sheet-dock, #search-cancel, #search-hint { display: none; }
 
 /* ---------- phone: one Find My-style sheet (sheet.js, Davis 31 Dec) ----------
    The tab row IS the bottom of the sheet: collapsed, the sheet is a floating glass pill (grabber + tabs); pulled up, the same shape grows
@@ -418,9 +418,9 @@ html[data-public] #totals, html[data-public] #list { display: none; }
     position: absolute; inset: 0; width: auto; height: auto; top: 0; left: 0; right: 0; bottom: 0; z-index: auto; pointer-events: auto;
     border-radius: 34px; background: var(--card); box-shadow: inset 0 0 0 .5px var(--glass-line); transition: none; will-change: transform; touch-action: none; opacity: 1 !important;
   }
-  #panel > section { overflow: hidden; padding-bottom: calc(var(--tabs-h) + 12px + var(--kb, 0px)); }
+  #panel > section { overflow: hidden; padding-bottom: calc(var(--tabs-h) + 12px); }
   #panel.at-top > section { overflow-y: auto; touch-action: pan-y; }
-  #panel > .feature-tab { padding: 4px 18px calc(var(--tabs-h) + 12px + var(--kb, 0px)); }
+  #panel > .feature-tab { padding: 4px 18px calc(var(--tabs-h) + 12px); }
   .handle { display: flex; justify-content: center; align-items: flex-start; height: 16px; padding-top: 6px; box-sizing: border-box; flex: none; cursor: grab; touch-action: none; }
   .handle span { width: 36px; height: 5px; border-radius: 3px; background: rgb(127 127 127 / .45); }
   /* the tab row: pinned to the frame's bottom, over the card, the same surface (no border or shadow of its own) */
@@ -432,19 +432,28 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   #tabbar svg { width: 24px; height: 24px; }
   #tabbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-  #sheet-head { display: flex; align-items: center; gap: 8px; padding: 0 14px 8px 20px; flex: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #sheet-head { display: flex; align-items: center; gap: 8px; padding: 2px 14px 8px 20px; flex: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #sheet-title { margin: 0 auto 0 0; font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hbtn { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--tab-on); color: var(--text); }
   .hbtn[hidden] { display: none; }
   .hbtn.gold { background: var(--sun-solid); color: var(--on-sun); }
   #sheet-back { margin-left: -8px; background: none; }
-  #panel-top { display: none; padding: 0 14px 10px; }
-  body.searching #panel-top { display: flex; align-items: center; gap: 10px; }
-  body.searching #panel-top .searchbar { flex: 1; min-width: 0; }
-  body.searching #sheet-search { display: none; }
-  #search-cancel { display: block; border: 0; background: none; padding: 6px 0; color: var(--accent); font-weight: 600; font-size: 15px; }
+  /* the search field: under the grabber, at the top of the card, so it shows in every size (Apple Maps, iOS 26) */
+  #panel-top { display: flex; align-items: center; gap: 10px; padding: 0 12px 10px; flex: none; touch-action: none; }
+  #panel-top .searchbar { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 0; border-radius: 22px; background: var(--tab-on); box-shadow: none; }
+  #panel-top .searchbar:focus-within { box-shadow: 0 0 0 2px var(--sun); }
+  #search-cancel { display: none; flex: none; border: 0; background: none; padding: 6px 2px; color: var(--accent); font-weight: 600; font-size: 16px; }
+  body.searching #search-cancel { display: block; }
+  /* searching: no tab row, no title or bars; an empty field shows a hint instead of the page */
+  body.searching #tabbar, body.searching #sheet-head, body.searching #sheet-dock { display: none !important; }
+  body.searching #panel > section { padding-bottom: 16px; }
+  #search-hint { display: none; margin: 4px 22px; color: var(--text-2); font-size: 14px; }
+  body.searching:has(#search:placeholder-shown) #search-hint { display: block; }
+  body.searching:has(#search:placeholder-shown) #panel > section { display: none !important; }
+  body.searching #chips { display: none; }   /* results first; the sport filter is on the Activities page */
+  #panel .places { background: none; border-bottom-color: var(--glass-line); }
   #tabs, #panel-handle, #mini-search, #pills, #map-bottom, #pill-my-routes { display: none !important; }
-  .searchbar { padding: 4px 12px 4px 6px; } .searchbar input { font-size: 16px; }   /* smaller makes iPhones zoom in */
+  .searchbar { padding: 4px 12px 4px 6px; } .searchbar input { font-size: 17px; }   /* under 16 px makes iPhones zoom in */
   .stats { grid-template-columns: repeat(3, 1fr); } .stats dd { font-size: 16px; }
 
   /* bars inside the sheet, each on its own page: the weather bar is the top of the Weather tab (in place of its title, so it fits the
@@ -480,7 +489,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .glass-stack .round + .round { border-top: .5px solid rgb(127 127 127 / .35); }
   .glass-stack .round.on, .glass-stack .round[aria-pressed="true"] { background: none; color: var(--sun-text); }
   #compass { width: 44px; height: 44px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 2px 12px rgb(0 0 0 / .2); }
-  :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(var(--wrap-b) + 84px); }   /* just above the collapsed sheet; never moves */
+  :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(var(--wrap-b) + 140px); }   /* just above the collapsed sheet; never moves */
   .maplibregl-ctrl-bottom-left { left: 0; }
 
   /* the Layers pop-up springs out of its button, to the left of the capsule; tap the map or the button to close */
@@ -503,7 +512,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .legend.open { background: var(--surface); box-shadow: var(--shadow); padding: 8px 10px 10px; border-radius: 14px; }
   .legend.open .legend-chip { margin-bottom: 8px; box-shadow: none; background: var(--surface-2); }
   /* map cards: a card of their own just above the collapsed sheet, over everything. The route menu and the hover tip keep their place. */
-  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(var(--wrap-b) + 84px); width: auto; max-width: none !important; transform: none !important; z-index: 6; }
+  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(var(--wrap-b) + 140px); width: auto; max-width: none !important; transform: none !important; z-index: 6; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-tip { display: none; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-content { flex: 1; min-width: 0; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; padding: 14px 16px; font-size: 14px; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-close-button { width: 44px; height: 44px; font-size: 26px; line-height: 44px; }

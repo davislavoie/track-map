@@ -32,6 +32,18 @@ def run(p, public=False):
     c.add_init_script("localStorage.clear()")   # first launch: Ski at a quarter
     g = c.new_page()
     g.on("pageerror", lambda e: errors.append(str(e)[:300]))
+    # a fake iOS keyboard: visualViewport reports 336 px less once the search field has focus, and the page gets scrolled the way iOS
+    # scrolls a fixed field into view (offsetTop follows the page scroll, as on iOS)
+    c.add_init_script("""(() => { const fake = new EventTarget(); let kb = 0;
+      Object.defineProperties(fake, { height: { get: () => innerHeight - kb }, width: { get: () => innerWidth }, offsetTop: { get: () => scrollY },
+        offsetLeft: { get: () => 0 }, pageTop: { get: () => scrollY }, scale: { get: () => 1 } });
+      Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true });
+      window.__kb = h => { kb = h; fake.dispatchEvent(new Event('resize')); };
+      addEventListener('scroll', () => fake.dispatchEvent(new Event('scroll')));
+      document.addEventListener('focusin', e => { if (e.target.id !== 'search') return;
+        document.documentElement.style.minHeight = '200vh'; scrollTo(0, 260); setTimeout(() => __kb(336), 120); });
+      document.addEventListener('focusout', e => { if (e.target.id === 'search') { __kb(0); document.documentElement.style.minHeight = ''; } });
+    })()""")
     if public:   # the public page is the same file with data-public on <html> (app/mode.py); set it before app.js runs
         c.add_init_script("""(() => { const set = () => { if (!document.documentElement) return false; document.documentElement.dataset.public = ''; return true; };
           if (!set()) new MutationObserver((m, o) => { if (set()) o.disconnect(); }).observe(document, { childList: true }); })()""")
@@ -48,11 +60,54 @@ def run(p, public=False):
     labels = g.eval_on_selector_all("#tabbar button", "bs => bs.map(b => b.textContent.trim())")
     return b, g, drag, labels
 
+FIELD = "() => { const r = document.getElementById('search').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }"
+def run_search(g, drag, base):
+    """The search field, with the fake keyboard: full sheet fitted above the keyboard, field in view, results between, nothing jumps."""
+    before = g.inner_text("#sheet-title"), g.evaluate(DETENT)
+    # record the field's top every frame from the tap on
+    g.evaluate("""() => { window.__tops = []; const t0 = performance.now(); const f = () => { const r = document.getElementById('search').getBoundingClientRect();
+      __tops.push([Math.round(performance.now() - t0), Math.round(r.top), scrollY]); if (performance.now() - t0 < 1400) requestAnimationFrame(f); }; requestAnimationFrame(f); }""")
+    g.tap("#search"); g.wait_for_timeout(1500)
+    trace = g.evaluate("__tops"); tops = [t[1] for t in trace]
+    if "-v" in sys.argv: print("   trace:", trace[::3])
+    vv = g.evaluate("() => [visualViewport.height, visualViewport.offsetTop, scrollY]")
+    print("   viewport/offset/scroll:", vv)
+    check(min(tops) >= 0, f"search: the field never leaves the screen (lowest top {min(tops)})")
+    check(all(b <= a + 1 for a, b in zip(tops, tops[1:])), "search: the field only moves up, no jumps back")
+    check(vv[0] == 844 - 336, "fake keyboard is up")
+    check(vv[2] == 0, "the page scroll iOS makes is undone")
+    check(g.evaluate(DETENT) == 2 and g.evaluate("() => document.body.classList.contains('searching')"), "search: the sheet is full")
+    check(not g.is_visible("#tabbar") and g.is_visible("#search-cancel"), "search: tab row hidden, Cancel shown")
+    f = g.evaluate(FIELD); check(0 <= f[0] and f[1] <= vv[0], f"search: the field is in view above the keyboard {f}")
+    check(len(set(tops[-10:] + [f[0]])) == 1, "search: the field holds still once the keyboard is up")
+    wb = g.evaluate("() => document.getElementById('sheet-wrap').getBoundingClientRect().bottom")
+    check(vv[0] - 30 <= wb <= vv[0] + 1, f"search: the sheet ends just above the keyboard ({round(wb)})")
+    check(g.is_visible("#search-hint"), "search: an empty field shows a hint")
+    g.type("#search", "stowe", delay=40); g.wait_for_timeout(3000)
+    r = g.evaluate("() => { const b = document.querySelector('#places:not([hidden]) .place'); return b ? b.getBoundingClientRect().bottom : null; }")
+    check(r is not None and r <= wb, f"search: results show between the field and the keyboard ({r})")
+    check(g.evaluate(BUTTONS) == base, "map buttons and map unchanged (searching)")
+    g.tap("#places .place"); g.wait_for_timeout(1500)
+    check(not g.evaluate("() => document.body.classList.contains('searching')") and g.input_value("#search").lower().startswith("stowe") and g.is_visible("#tabbar"),
+          "tapping a result closes search, keeps its name, tabs back")
+    check(g.evaluate("() => scrollY") == 0 and g.evaluate("() => visualViewport.height") == 844, "keyboard away, no page scroll")
+    g.keyboard.press("Escape"); g.evaluate("() => document.querySelectorAll('.maplibregl-popup-close-button').forEach(b => b.click())"); g.wait_for_timeout(400)
+    g.evaluate("() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); }"); g.wait_for_timeout(600)
+    # Cancel: back to the tab and size from before
+    g.tap("#tabbar button:has-text('Ski')") if g.inner_text("#sheet-title") != "Ski" else None; g.wait_for_timeout(600)
+    before = g.inner_text("#sheet-title"), g.evaluate(DETENT)
+    g.tap("#search"); g.wait_for_timeout(1200); g.tap("#search-cancel"); g.wait_for_timeout(1200)
+    check((g.inner_text("#sheet-title"), g.evaluate(DETENT)) == before and g.is_visible("#tabbar"), f"Cancel: back to {before}")
+    # swipe down on the field area: search ends the same way
+    g.tap("#search"); g.wait_for_timeout(1200)
+    y = g.evaluate("() => document.getElementById('handle').getBoundingClientRect().top + 8"); drag(y, y + 90, 60, 6); g.wait_for_timeout(800)
+    check((g.inner_text("#sheet-title"), g.evaluate(DETENT)) == before and not g.evaluate("() => document.body.classList.contains('searching')"), "swipe down: search ends, back as before")
+
 with sync_playwright() as p:
     b, g, drag, labels = run(p)
     print("tabs:", labels)
     check(labels == ["Ski", "Weather", "Resorts", "Routes", "Activities"], "private tabs: Ski Weather Resorts Routes Activities")
-    check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Ski", "first launch: Ski at a quarter")
+    check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Ski", "first launch: Ski at the middle size")
     base, row = g.evaluate(BUTTONS), g.evaluate(TABROW)
     def same(what):
         check(g.evaluate(BUTTONS) == base, f"map buttons and map unchanged ({what})")
@@ -61,15 +116,16 @@ with sync_playwright() as p:
     print("   detents:", ds)
     check(len(ds) == 3, "three detents")
     top = lambda: g.evaluate("() => document.getElementById('panel').getBoundingClientRect().top")
-    check(abs((844 - top()) - 844 * .25) < 30 or ds[1] == ds[0] + 120, f"quarter: the sheet's top near 75% of the screen ({round(top())})")
+    check(abs(top() - 844 * 2 / 3) < 30 or ds[1] == ds[0] + 120, f"middle: the sheet's top near 2/3 of the screen ({round(top())})")
 
     # taps: another tab keeps the size; the open tab collapses; a tab tapped while collapsed opens a quarter
     for name in ["Resorts", "Routes", "Activities", "Ski"]:
         g.tap(f"#tabbar button:has-text('{name}')"); g.wait_for_timeout(900)
-        check(g.inner_text("#sheet-title") == name and g.get_attribute(f"#tabbar button:has-text('{name}')", "aria-selected") == "true" and g.evaluate(DETENT) == 1, f"tab {name} shows, still a quarter")
+        check(g.inner_text("#sheet-title") == name and g.get_attribute(f"#tabbar button:has-text('{name}')", "aria-selected") == "true" and g.evaluate(DETENT) == 1, f"tab {name} shows, still the middle size")
     same("after tab taps")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 0, "tap on the open tab collapses")
-    check(g.evaluate(HEIGHT) == round(ds[0]), "collapsed: grabber and tabs only"); same("collapsed")
+    check(g.evaluate(HEIGHT) == round(ds[0]), "collapsed: grabber, search field and tabs only"); same("collapsed")
+    check(g.evaluate("() => { const f = document.getElementById('search').getBoundingClientRect(), t = document.getElementById('tabbar').getBoundingClientRect(); return f.height > 20 && f.bottom <= t.top && f.top > t.top - 70; }"), "collapsed: the search field shows just above the tabs")
     g.tap("#tabbar button:has-text('Resorts')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Resorts", "tab tap while collapsed: a quarter with that tab")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900)
 
@@ -106,8 +162,7 @@ with sync_playwright() as p:
     same("weather layer on")
     g.tap("#layers-btn"); g.wait_for_timeout(600); check(g.is_visible("#settings"), "Layers pop-up opens")
     g.tap("#layers-btn"); g.wait_for_timeout(400); check(not g.is_visible("#settings"), "Layers button closes it")
-    g.tap("#sheet-search"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 2 and g.is_visible("#search"), "search: full with the box")
-    g.tap("#search-cancel"); g.wait_for_timeout(900); check(g.inner_text("#sheet-title") == "Ski" and g.evaluate(DETENT) == 1, "search cancel: back to Ski at a quarter")
+    run_search(g, drag, base)
     same("after search")
     b.close()
 

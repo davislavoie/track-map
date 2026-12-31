@@ -45,7 +45,7 @@ export function velocity(samples, now) {
  * el: the card (sized to the top detent by the caller, bottom:0). grabs: elements whose drags always move the sheet.
  * scroller(): the list that scrolls at the top detent. detents(): ascending visible heights. onSettle(i): a detent was reached.
  */
-export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, enabled = () => true, viewport = () => innerHeight }) {
+export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, onDragStart, enabled = () => true, viewport = () => innerHeight }) {
   let ds = detents(), idx = 0, h = ds[0], anim = 0, spring = null, g = null, last = 0, dragEnd = 0;
   const top = () => ds.at(-1);
   // one transform write per frame: drags queue it (paint), the spring writes in its own frame (write). No layout reads here.
@@ -62,10 +62,10 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, en
   function go(i, { v = 0, params = TAP, instant = false } = {}) {
     ds = detents();
     idx = Math.max(0, Math.min(ds.length - 1, i));
-    const target = ds[idx];
+    const target = ds[idx], carry = spring?.v || 0;   // a new target mid-spring keeps the motion it has
     stop();
     if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { h = target; write(); onSettle?.(idx); return; }
-    spring = { x: h, v };
+    spring = { x: h, v: v || carry };
     let t0 = performance.now();
     const frame = now => {
       const dt = Math.max(0, (now - t0) / 1000); t0 = now;
@@ -86,7 +86,7 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, en
     const list = scroller();
     g = { x0: x, y0: y, h0: spring ? spring.x : h, start: spring ? nearestIdx(ds, spring.x) : idx, axis: null, sheet: false,
       list: from === 'list' ? list : null, samples: [{ t, y }], grab: from === 'grab' };
-    if (spring && from !== 'list') { stop(); g.axis = 'y'; g.sheet = true; }   // a touch mid-spring grabs it
+    if (spring && from !== 'list') { stop(); g.axis = 'y'; g.sheet = true; onDragStart?.(); }   // a touch mid-spring grabs it
     ds = detents();
   }
   function move(x, y, t, ev) {
@@ -99,11 +99,11 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, en
       const atTop = idx === ds.length - 1 && !anim;
       // at the top detent the list scrolls; only a pull down with the list at its top moves the sheet
       g.sheet = g.grab || !g.list || !atTop || (dy > 0 && g.list.scrollTop <= 0 && performance.now() - last > 100);
-      if (g.sheet) { stop(); g.y0 = y; g.h0 = h; }
+      if (g.sheet) { stop(); g.y0 = y; g.h0 = h; onDragStart?.(); }
     }
     if (g.axis !== 'y') return;
     g.samples.push({ t, y }); while (g.samples.length > 2 && t - g.samples[0].t > 120) g.samples.shift();
-    if (!g.sheet && g.list && g.list.scrollTop <= 0 && dy > 0 && ev?.cancelable) { g.sheet = true; g.y0 = y; g.h0 = h; }   // handoff
+    if (!g.sheet && g.list && g.list.scrollTop <= 0 && dy > 0 && ev?.cancelable) { g.sheet = true; g.y0 = y; g.h0 = h; onDragStart?.(); }   // handoff
     if (!g.sheet) return;
     if (ev?.cancelable) ev.preventDefault();
     h = shown(g.h0 + (g.y0 - y)); paint();
@@ -121,7 +121,7 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, en
     node.addEventListener('touchstart', e => {
       if (e.touches.length !== 1) { g = null; return; }
       if (!enabled()) return;
-      if (e.target.closest('input, textarea, select, .no-sheet-drag')) return;
+      if (e.target.closest('input:not([data-sheet-grab]), textarea, select, .no-sheet-drag')) return;   // a swipe on the search field still drags
       const p = e.touches[0]; begin(p.clientX, p.clientY, e.timeStamp || performance.now(), kind || fromOf(e));
     }, { passive: true });
     node.addEventListener('touchmove', e => { const p = e.touches[0]; if (p) move(p.clientX, p.clientY, e.timeStamp || performance.now(), e); }, { passive: false });
@@ -137,7 +137,15 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, en
   return {
     bind, go, paint: write,
     /** Detents changed (resize, a dock, another tab): keep the index, glide to its new height. */
-    refresh(instant = false) { const was = ds; ds = detents(); if (instant || !was.length) { h = ds[idx]; write(); } else if (!g && ds[idx] !== was[idx]) go(idx); },
+    // The frame's top stays where it is, so a change of the top detent (the keyboard moving the frame's bottom) shifts the card's height
+    // by the same amount: the card stays put on screen and glides on from there.
+    refresh(instant = false) {
+      const was = ds; ds = detents();
+      if (instant || !was.length) { h = ds[idx]; write(); return; }
+      const d = ds.at(-1) - was.at(-1);
+      if (d) { h += d; if (spring) spring.x += d; if (g) g.h0 += d; write(); }
+      if (!g && (ds[idx] !== h || spring)) go(idx);
+    },
     get index() { return idx; }, get height() { return h; }, get dragging() { return !!g?.sheet; }, get moving() { return !!anim; },
     /** True right after a drag: a click that ends it is not a tap. */
     wasDrag: () => performance.now() - dragEnd < 400,
