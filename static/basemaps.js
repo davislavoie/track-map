@@ -98,7 +98,7 @@ function names(c, feet) {
 export function style(base, o) {
   let c = LOOK[base === 'topo' && o.dark ? 'dark' : base];
   const d = o.dark;
-  if ((base === 'winter' || base === 'mono') && PHOTOS[o.photo]) {   // over the black-and-white photos (zoom 12 on): white names with a dark edge, light trails
+  if (base === 'winter' && PHOTOS[o.photo]) {   // over the black-and-white photos (zoom 12 on): white names with a dark edge, light trails
     const on = (far, near) => ['step', ['zoom'], far, 12, near];
     c = { ...c, text: on(c.text, '#ffffff'), halo: on(c.halo, 'rgba(12,14,18,.85)'), trail: on(c.trail, '#eef1f4'), trailEdge: on(c.trailEdge, 'rgba(0,0,0,.55)') };
   }
@@ -120,8 +120,8 @@ export function style(base, o) {
     s.sources.beyond = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Outside VT and NH: ${WORLD.credit}` };
     s.layers.push({ id: 'bg', type: 'background', paint: { 'background-color': '#dfe6ec' } },
       { id: 'beyond', type: 'raster', source: 'beyond', paint: { 'raster-saturation': -.9, 'raster-brightness-min': .35, 'raster-contrast': -.1 } },
-      { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150, ...(mono ? { 'raster-saturation': -1, 'raster-contrast': .2, 'raster-brightness-max': .9 } : { 'raster-contrast': .3, 'raster-brightness-max': .8 }) } });   // darker woods, bright snow: contrast like Strava's (Davis, 31 Dec)
-    if (PHOTOS[o.photo]) {   // Vermont's spring photos, leaves off: single trees show. Black and white, so they read like snow
+      { id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 150, ...(mono ? { 'raster-saturation': -1, 'raster-brightness-min': .14, 'raster-brightness-max': 1 } : { 'raster-contrast': .3, 'raster-brightness-max': .8 }) } });   // darker woods, bright snow: contrast like Strava's (Davis, 31 Dec)
+    if (!mono && PHOTOS[o.photo]) {   // not on mono: those photos cover only part of the state (a seam where they end) and their spruce goes black (Davis, 31 Dec). Vermont's spring photos, leaves off: single trees show. Black and white, so they read like snow
       s.sources.photo = { type: 'raster', tiles: [`${VCGI}/IMG_VCGI_CLR${o.photo}_WM_CACHE/ImageServer/tile/{z}/{y}/{x}`], tileSize: 256, minzoom: 11, maxzoom: PHOTOS[o.photo][1],
         bounds: [-73.44, 42.72, -71.46, 45.02], attribution: `Leaf-off photos ${o.photo}: VCGI` };
       s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': mono ? .3 : .45, 'raster-brightness-min': .03, 'raster-brightness-max': mono ? .88 : .76, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
@@ -154,7 +154,7 @@ export function style(base, o) {
     // mono (like Strava's 2D): sunlit slopes brightened as much as shaded ones are darkened, so it reads light, not murky (Davis, 31 Dec)
     const winter = base === 'winter', mono = base === 'mono';
     const ex = winter ? z(8, .8, 12, .6, 14, .4, 15.5, .15) : mono ? z(8, .65, 12, .5, 14, .35, 15.5, .15) : z(8, c.shade + .15, 13, c.shade);
-    const [shadow, light, accent] = winter ? ['rgba(0,0,0,.85)', 'rgba(255,255,255,.08)', 'rgba(0,0,0,.45)'] : mono ? ['rgba(0,0,0,.6)', 'rgba(255,255,255,.45)', 'rgba(0,0,0,.2)'] : ['rgba(0,0,0,.55)', 'rgba(255,255,255,.35)', 'rgba(0,0,0,.25)'];
+    const [shadow, light, accent] = winter ? ['rgba(0,0,0,.85)', 'rgba(255,255,255,.08)', 'rgba(0,0,0,.45)'] : mono ? ['rgba(0,0,0,.42)', 'rgba(255,255,255,.4)', 'rgba(0,0,0,.15)'] : ['rgba(0,0,0,.55)', 'rgba(255,255,255,.35)', 'rgba(0,0,0,.25)'];
     s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': ex, 'hillshade-shadow-color': shadow,
       'hillshade-highlight-color': light, 'hillshade-accent-color': accent, 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
   }

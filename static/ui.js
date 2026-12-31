@@ -91,7 +91,8 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   PHONE.addEventListener('change', () => { place(); fit(); if (PHONE.matches && size === 'hidden') setPanel('normal'); });
   place();
 
-  // Short phone screens (an iPhone SE, any phone sideways): the right-hand column runs into Create route and the bottom panel.
+  // Short phone screens (an iPhone SE, any phone sideways): the right-hand column runs into Create route. Decided by the screen alone,
+  // once per size: the sheet moving never moves a button (Davis, 31 Dec).
   // Then its last buttons move to a row beside its top. Create route itself never moves: it stays at the bottom right (Davis, 31 Dec).
   const side = Object.assign(document.createElement('div'), { id: 'map-side', className: 'round-stack', hidden: true });
   $('map-top').after(side);
@@ -103,13 +104,12 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       for (const b of [...side.children]) (b.id === 'pill-create-route' ? bottom : top).append(b);   // as place() put them
       side.hidden = true;
       if (!PHONE.matches) { added.takeRecords(); return; }
-      const room = () => Math.min($('panel').getBoundingClientRect().top, bottom.children.length ? bottom.getBoundingClientRect().top : innerHeight) - 8;
+      const room = () => (bottom.children.length ? bottom.getBoundingClientRect().top : innerHeight - 120) - 8;   // never the sheet: swiping it must not move buttons
       while (top.children.length > 2 && top.getBoundingClientRect().bottom > room()) { side.prepend(top.lastElementChild); side.hidden = false; }
       added.takeRecords();   // our own moves: not a reason to fit again
     });
   }
   addEventListener('resize', fit);
-  new ResizeObserver(fit).observe($('panel'));
   const added = new MutationObserver(fit);   // a feature adding a button later
   added.observe($('map-top'), { childList: true });
   fit();
