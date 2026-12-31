@@ -325,9 +325,10 @@ def search(q: str, lat: float | None = None, lon: float | None = None, limit: in
     scored = []
     for i in _matches(idx, toks):
         e = idx.entries[i]
-        tier = 0 if e["nname"] == qn else 1 if e["nname"].startswith(qn) else 2
+        # exact name first; then what matters (peaks, towns, resorts before tracks), so "mans" finds Mount Mansfield before Mansfield Lane
+        exact, prefix = e["nname"] == qn, e["nname"].startswith(qn)
         d = _km(lat, lon, e["lat"], e["lon"]) if here else 0.0
-        scored.append(((tier, e.get("rank", IMPORTANCE.get(e["kind"], 9)), d), i))
+        scored.append(((not exact, e.get("rank", IMPORTANCE.get(e["kind"], 9)), not prefix, d), i))
     out = []
     for _, i in heapq.nsmallest(limit, scored, key=lambda t: t[0]):
         e = idx.entries[i]
