@@ -27,7 +27,7 @@ const SHORT = { 'my-tracks': 'My tracks', heatmap: 'Heatmap', photos: 'Photos', 
   'snow-depth': 'Depth', 'snow-fall': 'Snowfall', 'snow-wind': 'Wind', 'snow-temp': 'Temp', 'snow-radar': 'Radar', 'snow-stations': 'Stations', cams: 'Webcams', 'terrain-slope': 'Slope', 'terrain-aspect': 'Aspect', 'terrain-shade': 'Shadows', 'terrain-hours': 'Sun hours',
   'land-access': 'Public land', 'land-parking': 'Parking', 'land-trails': 'Trails', 'land-forest': 'Forest', 'land-notices': 'Rules', 'land-cliffs': 'Cliffs', pois: 'Places' };
 const DETAILS = ['map-names', 'map-roads', 'map-contours'];
-const BASE_NAMES = [['winter', 'Winter'], ['satellite', 'Satellite'], ['topo', 'Topo']];
+const BASE_NAMES = [['winter', 'Winter'], ['satellite', 'Satellite'], ['mono', 'Mono'], ['topo', 'Topo']];
 
 export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase, toggle3D, locate, onPanel }) {
   const root = document.documentElement, body = document.body;

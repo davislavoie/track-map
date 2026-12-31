@@ -1115,7 +1115,7 @@ const ctx = {
   },
   /** addLayer's beforeId, so overlays sit under the activity tracks. */
   belowTracks: () => (map.getLayer('tracks-shadow') ? 'tracks-shadow' : undefined),
-  onPhoto: () => state.base === 'satellite',
+  onPhoto: () => state.base === 'satellite' || state.base === 'mono',
   /** fn(e) sees map taps first (after markers); return true if you used it. first: before the others, for taps on your own icons. */
   onMapClick(fn, first = false) { if (first) clickHandlers.unshift(fn); else clickHandlers.push(fn); },
   /** Like onMapClick, but only for taps that no feature used and that are not on one of your tracks. */
