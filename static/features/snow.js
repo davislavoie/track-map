@@ -439,7 +439,7 @@ export function init(ctx) {
 
   // ---------------------------------------------------------- Ski tab
   const tabEl = ctx.addTab({ id: 'ski', label: 'Ski', onShow: () => loadSki(), onHide: () => arm(false) });
-  tabEl.innerHTML = `<div id="ski-spots"></div><div class="snow">
+  tabEl.innerHTML = `<div id="snow-today"></div><div id="ski-spots"></div><div class="snow">
     <button id="snow-pick" class="action" type="button" aria-pressed="false">Snow report for a spot on the map</button>
     <div id="snow-report"></div><div id="snow-now"><p class="note">Loading conditions…</p></div></div>`;
   tabEl.querySelector('#snow-pick').addEventListener('click', () => arm(!armed));
@@ -454,7 +454,8 @@ export function init(ctx) {
   function renderSki() {
     const d = skiData, u = U(), s = d.stake;
     const open = new Set([...tabEl.querySelectorAll('details[open][data-k]')].map(x => x.dataset.k));
-    tabEl.querySelector('#snow-now').innerHTML = [today(d, u), cover(d, u), alerts(d), outlook(d, u), `<h2>Mountains</h2>${d.mountains.map(m => mountain(m, u)).join('')}`,
+    tabEl.querySelector('#snow-today').innerHTML = today(d, u);   // the gist first, above the ski line finder
+    tabEl.querySelector('#snow-now').innerHTML = [cover(d, u), alerts(d), outlook(d, u), `<h2>Mountains</h2>${d.mountains.map(m => mountain(m, u)).join('')}`,
       s ? stakeHtml(s, u) : '', avalanche(d.avalanche), `<p class="note" style="margin-top:22px">Depths come from a model corrected with stations, and the hourly weather from forecast models; only the stake and station
         readings are measured. Nothing here replaces looking at the snow.</p>
       <p class="note">Data: NOAA SNODAS (NSIDC), NOHRSC snowfall analysis, NBM, HRRR and MRMS; National Weather Service; ACIS and CoCoRaHS stations;
