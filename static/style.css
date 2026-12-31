@@ -408,7 +408,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
    It sits ABOVE the map buttons and covers them when raised; the buttons themselves NEVER move (Davis, 31 Dec). */
 :root { --wrap-b: max(calc(env(safe-area-inset-bottom) - 14px), 8px); --tabs-h: 62px; }
 @media (max-width: 720px) {
-  :root { --card: rgb(250 250 247 / .97); --glass: rgb(250 250 247 / .86); --glass-line: rgb(0 0 0 / .07); --tab-on: rgb(0 0 0 / .06); --tab-ink: #1d4a5c; --tab-gold: #a5680a;
+  :root { --card: rgb(250 250 247); --glass: rgb(250 250 247 / .86); --glass-line: rgb(0 0 0 / .07); --tab-on: rgb(0 0 0 / .06); --tab-ink: #1d4a5c; --tab-gold: #a5680a;
     --blur: blur(20px) saturate(1.6); --sheet-shadow: 0 8px 30px rgb(0 0 0 / .22); }
   #map { position: absolute; }   /* a fixed #map is a stacking context that keeps map cards under the sheet */
 
@@ -509,7 +509,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-close-button { width: 44px; height: 44px; font-size: 26px; line-height: 44px; }
 }
 @media (max-width: 720px) and (prefers-color-scheme: dark) {
-  :root { --card: rgb(30 32 36 / .97); --glass: rgb(28 30 34 / .82); --glass-line: rgb(255 255 255 / .08); --tab-on: rgb(255 255 255 / .12); --tab-ink: rgb(235 235 245 / .7); --tab-gold: #f5b03a; --sheet-shadow: 0 8px 30px rgb(0 0 0 / .4); }
+  :root { --card: rgb(30 32 36); --glass: rgb(28 30 34 / .82); --glass-line: rgb(255 255 255 / .08); --tab-on: rgb(255 255 255 / .12); --tab-ink: rgb(235 235 245 / .7); --tab-gold: #f5b03a; --sheet-shadow: 0 8px 30px rgb(0 0 0 / .4); }
 }
 @media (min-width: 721px) { #sheet-wrap { display: contents; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(.4); } }
