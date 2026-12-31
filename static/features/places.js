@@ -108,11 +108,10 @@ export function init(ctx) {
     const el = document.createElement('div');
     el.className = 'place-wrap';   // MapLibre positions this element with a transform, so the drop animation goes on the inside
     el.innerHTML = `<div class="place-stack"><div class="place-pin"><span class="pin-name">${esc(p.name)}</span><button class="pin-x" type="button" aria-label="Remove ${esc(p.name)} marker">×</button></div><span class="place-dot" aria-hidden="true"></span></div>`;
-    el.querySelector('.pin-x').addEventListener('click', e => {
-      e.stopPropagation();
-      pin?.marker.remove(); pin = null;
-    });
-    el.addEventListener('pointerdown', e => e.stopPropagation());
+    // iOS: the map's touch handling inside a marker can swallow the click, so the × acts on the touch itself (pointerup) too
+    const x = el.querySelector('.pin-x'), close = e => { e.preventDefault(); e.stopPropagation(); pin?.marker.remove(); pin = null; };
+    x.addEventListener('pointerup', close); x.addEventListener('click', close);
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown', 'dblclick']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     const marker = new ctx.maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).addTo(map);
     pin = { marker };
   }
@@ -134,8 +133,7 @@ export function init(ctx) {
     // on phones the sheet is still moving to peek: let it settle before the map looks at the panel
     setTimeout(() => {
       fly(p);
-      drop(p);
-      window.dispatchEvent(new CustomEvent('trackmap:here', { detail: { lat: p.lat, lon: p.lon, name: p.name } }));
+      drop(p);   // no spot card: spot info is press-and-hold only (Davis, 29 Dec); it covered the pin's × and ate the next tap
     }, PHONE.matches ? 280 : 0);
   }
 }

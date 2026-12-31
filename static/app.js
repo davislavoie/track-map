@@ -968,8 +968,11 @@ const searching = () => document.body.classList.contains('searching');
 function detents() {
   const { S, T } = insets(), vv = window.visualViewport, typing = document.activeElement?.matches?.('input, textarea, select');
   const B = Math.max(S - 14, 8), down = GRAB_H + ($('panel-top').offsetHeight || 54) + TABS_H;
-  if (searching()) { const full = Math.round((vv?.height || innerHeight) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }   // frame = top to keyboard
-  const V = (typing ? innerHeight : vv?.height) || innerHeight;   // another field's keyboard doesn't shrink the sheet
+  // Searching, the frame runs from under the status bar to the layout bottom, BEHIND the keyboard: iOS 26 Safari leaves its floating
+  // address pill out of visualViewport, so "flush with the visual viewport" left a band of map above the keyboard (Davis's debug log,
+  // 31 Dec: vv 344 of 635). The list gets bottom padding (--kb) so its last row can scroll clear of the keyboard instead.
+  if (searching()) { const full = Math.round(innerHeight - (vv?.offsetTop || 0) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }
+  void typing; const V = innerHeight;   // the keyboard never resizes the sheet outside search (it came back too small after Cancel)
   const full = Math.round(V - T - 10 - B), third = Math.min(full - 60, Math.max(Math.round(V / 3) - B, down + 120));
   return [down, third, full];
 }
@@ -1027,8 +1030,10 @@ function searchFit() {
     if (scrollY || scrollX) scrollTo(0, 0);
     if (sheet?.dragging) return;
     // the frame runs from under the status bar down to the keyboard's top edge, exactly: no gap, no spring (it follows the keyboard)
-    w.style.top = `${(visualViewport?.offsetTop || 0) + insets().T + 8}px`; w.style.bottom = 'auto';
+    const vv = window.visualViewport, top = (vv?.offsetTop || 0) + insets().T + 8;
+    w.style.top = `${top}px`; w.style.bottom = 'auto';
     document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
+    document.documentElement.style.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - (vv ? vv.offsetTop + vv.height : innerHeight)))}px`);
     sheet?.refresh(true);
   });
 }
@@ -1156,10 +1161,16 @@ function endSearch({ restore = true, clear = true } = {}) {
   if (clear && $('search').value) { $('search').value = ''; $('search').dispatchEvent(new Event('input')); }
   if (document.activeElement === $('search')) $('search').blur();
   phoneField();
-  searchFit(); sizeSheet();
+  cancelAnimationFrame(fitFrame);
+  const w = $('sheet-wrap'), cardTop = $('panel').getBoundingClientRect().top;
+  w.style.top = ''; w.style.bottom = '';
+  document.documentElement.style.removeProperty('--kb');
+  document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
+  sheet?.place(w.getBoundingClientRect().bottom - cardTop);   // the normal frame, the card where it was on screen: nothing jumps
   const b = beforeSearch; beforeSearch = null;
-  if (restore && b) { showTab(b.tab); setSheet(b.i); }
   renderTabs();
+  if (restore && b) showTab(b.tab);
+  setSheet(restore && b ? b.i : 1);   // one spring down; the keyboard leaving later changes nothing (detents ignore it now)
 }
 // Phone: the field is readonly until tapped, so iOS never raises the keyboard (and scrolls the page) while the field is low on the screen.
 // A tap opens search (field moves to the top at once) and only then focuses it: the keyboard rises under a still sheet.
@@ -1177,7 +1188,13 @@ $('search').addEventListener('focus', () => { if (!PHONE.matches) reveal(); });
 $('search-cancel').addEventListener('pointerdown', e => e.preventDefault());   // keep the focus until the click: no keyboard bounce
 $('search-cancel').addEventListener('click', () => endSearch());
 // scrolling the results puts the keyboard away (search stays open)
-$('panel').addEventListener('touchmove', e => { if (searching() && document.activeElement === $('search') && e.target.closest('#panel > section')) $('search').blur(); }, { passive: true });
+// (a real scroll: 12 px; a wobbling tap must not hide the keyboard and move the list away from the finger)
+let scrollFrom = null;
+$('panel').addEventListener('touchstart', e => { scrollFrom = searching() && e.target.closest('#panel > section') ? e.touches[0].clientY : null; }, { passive: true });
+$('panel').addEventListener('touchmove', e => {
+  if (scrollFrom == null || document.activeElement !== $('search') || Math.abs(e.touches[0].clientY - scrollFrom) < 12) return;
+  scrollFrom = null; $('search').blur();
+}, { passive: true });
 $('search-hint').textContent = MINE ? 'Places, towns, peaks, huts and ski lines by name, a coordinate, or your activities.' : 'Places, towns, peaks, huts and ski lines by name, or a coordinate.';
 $('sheet-back').addEventListener('click', () => { const t = tabs.find(x => x.id === tab); if (t?.parent) showTab(t.parent); });
 $('sheet-add').addEventListener('click', () => $('pill-create-route')?.click());

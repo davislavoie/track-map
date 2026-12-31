@@ -20,11 +20,11 @@ await c.addInitScript(() => {
   window.__iosScrolled = 0;
   addEventListener('scroll', () => fake.dispatchEvent(new Event('scroll')));
   document.addEventListener('focusin', e => {
-    if (e.target.id !== 'search') return; const r = e.target.getBoundingClientRect(), K = 336;
+    if (e.target.id !== 'search') return; const r = e.target.getBoundingClientRect(), K = 291;   // iPhone, Safari 26 (Davis's debug log: vv 635 -> 344)
     if (r.bottom > innerHeight - K) { document.documentElement.style.minHeight = '200vh'; window.__iosScrolled = Math.round(r.bottom - (innerHeight - K) + 12); scrollTo(0, __iosScrolled); }
     let i = 0; const up = () => { __kb(Math.round(K * Math.min(1, ++i / 10))); if (i < 10) setTimeout(up, 30); }; setTimeout(up, 60);
   });
-  document.addEventListener('focusout', e => { if (e.target.id === 'search') { __kb(0); document.documentElement.style.minHeight = ''; } });
+  document.addEventListener('focusout', e => { if (e.target.id === 'search') setTimeout(() => { __kb(0); document.documentElement.style.minHeight = ''; }, 400); });   // iOS: the keyboard leaves a moment later
 });
 const g = await c.newPage();
 g.on('pageerror', e => errors.push(String(e).slice(0, 300)));
@@ -37,7 +37,7 @@ const settle = () => g.evaluate(() => new Promise(res => { let last = '', same =
   const t = document.getElementById('panel').style.transform + document.getElementById('sheet-wrap').style.top;
   same = t === last ? same + 1 : 0; last = t; if (same >= 10 || ++n > 600) res(); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
 const detent = () => g.evaluate(() => ['down', 'peek', 'full'].findIndex(x => document.getElementById('panel').classList.contains(`sheet-${x}`)));
-const fixed = () => g.evaluate(() => JSON.stringify(['layers-btn', 'locate', 'terrain', 'compass', 'tabbar', 'map'].map(id => {
+const fixed = () => g.evaluate(() => JSON.stringify(['layers-btn', 'locate', 'terrain', 'compass', 'pill-create-route', 'tabbar', 'map'].map(id => {
   const r = document.getElementById(id)?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height].map(Math.round); })));
 
 const vp = g.viewportSize();
@@ -49,6 +49,7 @@ for (const want of [2, 1]) { await g.tap('#handle'); await settle(); check(await
 await g.tap('#tabbar button:has-text("Ski")'); await settle();
 check(await detent() === 0, 'tapping the open tab collapses'); check(await fixed() === base, 'buttons + tab row unchanged collapsed');
 check(await g.isVisible('#search'), 'collapsed: the search field shows');
+check(await g.evaluate(() => { const b = document.getElementById('pill-create-route'), r = b?.getBoundingClientRect(); return !!r && r.width > 30 && r.right > innerWidth - 60 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#pill-create-route') === b; }), 'collapsed: Create route shows, bottom right, tappable');
 await g.tap('#tabbar button:has-text("Resorts")'); await settle();
 check(await detent() === 1 && (await g.innerText('#sheet-title')) === 'Resorts', 'collapsed + another tab: opens a third on it');
 await g.tap('#tabbar button:has-text("Ski")'); await settle();
@@ -103,18 +104,44 @@ for (const start of [1, 0]) {
   check(moves <= 1, `from ${start}: the field moves once, then holds (${moves} moves; tops ${[...new Set(tops)]})`);
   check(Math.max(...gaps) <= 1, `from ${start}: no map between sheet and keyboard on any frame (${[...new Set(gaps)]})`);
   const wb = await g.evaluate(() => document.getElementById('sheet-wrap').getBoundingClientRect().bottom), vh = await g.evaluate(() => visualViewport.height);
-  check(Math.abs(wb - vh) <= 1, `from ${start}: sheet ends exactly at the keyboard (${Math.round(wb)} vs ${vh})`);
+  check(await g.evaluate(() => [10, 30, 56].every(d => document.getElementById('sheet-wrap').contains(document.elementFromPoint(innerWidth / 2, visualViewport.height + d)))),
+    `from ${start}: the band under the visual viewport (Safari 26's address pill, then the keyboard) shows sheet, not map`);
   check(!(await g.isVisible('#tabbar')) && await g.isVisible('#search-cancel'), `from ${start}: tabs hidden, Cancel shown`);
   check(await g.evaluate(() => [[2, visualViewport.height - 2], [innerWidth - 2, visualViewport.height - 2]].every(([x, y]) => document.getElementById('sheet-wrap').contains(document.elementFromPoint(x, y)))), `from ${start}: bottom corners above the keyboard are sheet, not map`);
   await g.type('#search', 'mansfield', { delay: 30 }); await wait(2500);
   const r = await g.evaluate(() => { const b = document.querySelector('#places:not([hidden]) .place'); return b && [b.textContent.trim().slice(0, 30), Math.round(b.getBoundingClientRect().bottom)]; });
-  check(r && r[1] <= wb, `from ${start}: results between field and keyboard (${r})`);
+  check(!!r, `from ${start}: results show (${r})`);
+  const lastRow = await g.evaluate(() => { const s = [...document.querySelectorAll('#panel > section')].find(x => x.offsetHeight && getComputedStyle(x).display !== 'none'); if (!s) return null;
+    s.scrollTop = s.scrollHeight; const rows = s.querySelectorAll('.place, li, button'); const l = rows[rows.length - 1]; return l && Math.round(l.getBoundingClientRect().bottom); });
+  await wait(200); check(lastRow !== null && lastRow <= vh + 2, `from ${start}: the last result scrolls clear of the keyboard (${lastRow} <= ${vh})`);
+  await g.evaluate(() => { const s = [...document.querySelectorAll('#panel > section')].find(x => x.offsetHeight); if (s) s.scrollTop = 0; });
   check(await fixed() !== null && JSON.parse(await fixed()).slice(0, 4).join() === JSON.parse(base).slice(0, 4).join(), `from ${start}: map buttons unchanged while searching`);
-  await g.tap('#search-cancel'); await settle();
+  // Cancel: the card goes down once, in one direction; the keyboard leaving 400 ms later moves nothing
+  await g.evaluate(() => { window.__c = []; const t0 = performance.now(); const f = () => { __c.push(Math.round(document.getElementById('panel').getBoundingClientRect().top)); if (performance.now() - t0 < 1600) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await g.tap('#search-cancel'); await wait(1700); await settle();
+  { const c = await g.evaluate(() => __c), st = c.slice(1).map((v, k) => v - c[k]); const ups = st.filter(d => d < -2), endAt = c.length - 1 - [...st].reverse().findIndex(d => d !== 0);
+    check(!ups.length, `from ${start}: Cancel moves the card down only (${ups.length} upward frames; ${[...new Set(c)].slice(0, 12)})`);
+    check(st.filter((d, k) => d !== 0 && st.slice(0, k).some(x => x !== 0) && st.slice(Math.max(0, k - 8), k).every(x => x === 0)).length === 0, `from ${start}: Cancel is one motion, no second move after it stopped`); void endAt; }
   check(await detent() === start && await g.isVisible('#tabbar') && !(await g.evaluate(() => document.body.classList.contains('searching'))), `from ${start}: Cancel goes back to detent ${start}`);
   check(await fixed() === base, `from ${start}: buttons + tab row back where they were`);
   check(await g.evaluate(() => document.getElementById('search').readOnly), `from ${start}: field readonly again (no stray keyboard)`);
 }
+// swipe down from search: one motion, back where it started
+{ const before = await detent();
+  await g.tap('#panel-top .searchbar'); await settle(); await wait(500);
+  await g.evaluate(() => { window.__c = []; const t0 = performance.now(); const f = () => { __c.push(Math.round(document.getElementById('panel').getBoundingClientRect().top)); if (performance.now() - t0 < 1600) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await drag(await grabY(), (await grabY()) + 160, 120, 4); await wait(1700); await settle();
+  const c = await g.evaluate(() => __c), st = c.slice(1).map((v, k) => v - c[k]);
+  check(!(await g.evaluate(() => document.body.classList.contains('searching'))) && await detent() === before, `swipe down from search: search over, back at detent ${before}`);
+  check(st.filter((d, k) => d !== 0 && st.slice(0, k).some(x => x !== 0) && st.slice(Math.max(0, k - 8), k).every(x => x === 0)).length === 0, `swipe down from search: one motion (${[...new Set(c)].slice(0, 14)})`);
+}
+// a place result drops a pin with a name and ×; one tap on × removes it
+await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'bolton valley', { delay: 30 }); await wait(2500);
+await g.tap('#places .place'); await wait(2200);
+check(await g.isVisible('.place-pin'), 'result: pin with its name on the map');
+await g.tap('.pin-x'); await wait(500);
+check(!(await g.isVisible('.place-pin')), 'one tap on × removes the pin');
+await g.evaluate(() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); });
 // a result tap
 await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'stowe', { delay: 30 }); await wait(2500);
 await g.tap('#places .place'); await wait(1500);

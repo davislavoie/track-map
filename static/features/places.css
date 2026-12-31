@@ -35,6 +35,8 @@
   font-size: 15px; line-height: 20px; padding: 0; text-align: center;
 }
 .pin-x:hover { color: var(--text); background: var(--hover); }
+.pin-x { position: relative; }
+.pin-x::after { content: ''; position: absolute; inset: -11px; }   /* a 44 px target for a finger */
 .place-dot {
   width: 12px; height: 12px; margin-top: 3px; border-radius: 50%;
   background: var(--sun); box-shadow: 0 0 0 3px var(--surface), 0 1px 4px rgb(0 0 0 / .35);

@@ -42,10 +42,10 @@ def run(p, public=False):
       addEventListener('scroll', () => fake.dispatchEvent(new Event('scroll')));
       // like iOS: the page is scrolled only when the field would end up under the keyboard; the keyboard then rises over ~300 ms
       window.__iosScrolled = 0;
-      document.addEventListener('focusin', e => { if (e.target.id !== 'search') return; const r = e.target.getBoundingClientRect(), K = 336;
+      document.addEventListener('focusin', e => { if (e.target.id !== 'search') return; const r = e.target.getBoundingClientRect(), K = 291;   // iPhone, Safari 26 (Davis's debug log: vv 635 -> 344)
         if (r.bottom > innerHeight - K) { document.documentElement.style.minHeight = '200vh'; window.__iosScrolled = Math.round(r.bottom - (innerHeight - K) + 12); scrollTo(0, __iosScrolled); }
         let i = 0; const up = () => { __kb(Math.round(K * Math.min(1, ++i / 10))); if (i < 10) setTimeout(up, 30); }; setTimeout(up, 60); });
-      document.addEventListener('focusout', e => { if (e.target.id === 'search') { __kb(0); document.documentElement.style.minHeight = ''; } });
+      document.addEventListener('focusout', e => { if (e.target.id === 'search') setTimeout(() => { __kb(0); document.documentElement.style.minHeight = ''; }, 400); });   // iOS: the keyboard leaves a moment later
     })()""")
     if public:   # the public page is the same file with data-public on <html> (app/mode.py); set it before app.js runs
         c.add_init_script("""(() => { const set = () => { if (!document.documentElement) return false; document.documentElement.dataset.public = ''; return true; };
@@ -61,10 +61,10 @@ def run(p, public=False):
         touch("touchEnd", x, y1, t0 + (ms + rest + 8) / 1000); g.wait_for_timeout(1400)
         if "-v" in sys.argv: print("   drag", y0, "->", y1, g.evaluate(f"() => [document.elementFromPoint({x},{y0})?.id || document.elementFromPoint({x},{y0})?.className, ({DETENT})(), ({HEIGHT})()]"))
     labels = g.eval_on_selector_all("#tabbar button", "bs => bs.map(b => b.textContent.trim())")
-    return b, g, drag, labels
+    return b, g, drag, labels, touch
 
 FIELD = "() => { const r = document.getElementById('search').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }"
-def run_search(g, drag, base):
+def run_search(g, drag, base, touch):
     """The search field, with the fake keyboard: full sheet fitted above the keyboard, field in view, results between, nothing jumps."""
     before = g.inner_text("#sheet-title"), g.evaluate(DETENT)
     # record the field's top every frame from the tap on
@@ -78,7 +78,7 @@ def run_search(g, drag, base):
     print("   viewport/offset/scroll:", vv)
     check(min(tops) >= 0, f"search: the field never leaves the screen (lowest top {min(tops)})")
     check(all(b <= a + 1 for a, b in zip(tops, tops[1:])), "search: the field only moves up, no jumps back")
-    check(vv[0] == 844 - 336, "fake keyboard is up")
+    check(vv[0] == 844 - 291, "fake keyboard is up")
     check(vv[2] == 0 and g.evaluate("__iosScrolled") == 0, f"iOS had no reason to scroll the page (field already at the top when focused; scrolled {g.evaluate('__iosScrolled')})")
     gaps = [t[3] for t in trace if t[4]]
     check(gaps and max(gaps) <= 1, f"search: no map shows between sheet and keyboard on any frame (gaps {sorted(set(gaps))}; negative = tucked under the keyboard)")
@@ -89,15 +89,27 @@ def run_search(g, drag, base):
     f = g.evaluate(FIELD); check(0 <= f[0] and f[1] <= vv[0], f"search: the field is in view above the keyboard {f}")
     check(len(set(tops[-10:] + [f[0]])) == 1, "search: the field holds still once the keyboard is up")
     wb = g.evaluate("() => document.getElementById('sheet-wrap').getBoundingClientRect().bottom")
-    check(abs(wb - vv[0]) <= 1, f"search: the sheet ends exactly at the keyboard ({round(wb)} vs {vv[0]})")
+    check(g.evaluate("() => [10, 30, 56].every(d => document.getElementById('sheet-wrap').contains(document.elementFromPoint(innerWidth / 2, visualViewport.height + d)))"),
+          "search: the band under the visual viewport (Safari 26's address pill, then the keyboard) shows sheet, not map")
+    wb = vv[0]   # results must sit above the keyboard
     check(g.is_visible("#search-hint"), "search: an empty field shows a hint")
     g.type("#search", "stowe", delay=40); g.wait_for_timeout(3000)
     r = g.evaluate("() => { const b = document.querySelector('#places:not([hidden]) .place'); return b ? b.getBoundingClientRect().bottom : null; }")
     check(r is not None and r <= wb, f"search: results show between the field and the keyboard ({r})")
     check(g.evaluate(BUTTONS) == base, "map buttons and map unchanged (searching)")
-    g.tap("#places .place"); g.wait_for_timeout(1500)
+    # a real finger: touch, wobble 5 px, lift. One tap must open the result (a wobble used to hide the keyboard and lose the tap)
+    pr = g.evaluate("() => { const r = document.querySelector('#places .place').getBoundingClientRect(); return [r.x + 40, r.y + r.height / 2]; }")
+    t0 = time.time(); touch("touchStart", pr[0], pr[1], t0); touch("touchMove", pr[0] + 2, pr[1] + 5, t0 + .04); touch("touchEnd", pr[0] + 2, pr[1] + 5, t0 + .09)
+    g.wait_for_timeout(1500)
     check(not g.evaluate("() => document.body.classList.contains('searching')") and g.input_value("#search").lower().startswith("stowe") and g.is_visible("#tabbar"),
           "tapping a result closes search, keeps its name, tabs back")
+    g.wait_for_timeout(1200)
+    check(not g.evaluate("() => [...document.querySelectorAll('.maplibregl-popup')].some(p => p.offsetHeight)"), "after a result: no card open to eat the next tap")
+    if g.is_visible(".place-pin"):
+        xr = g.evaluate("() => { const r = document.querySelector('.pin-x').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+        t0 = time.time(); touch("touchStart", xr[0], xr[1], t0); touch("touchEnd", xr[0], xr[1], t0 + .08); g.wait_for_timeout(600)
+        check(not g.is_visible(".place-pin"), "one finger tap on the pin's × removes it")
+    else: check(False, "a result drops a pin")
     check(g.evaluate("() => scrollY") == 0 and g.evaluate("() => visualViewport.height") == 844, "keyboard away, no page scroll")
     g.keyboard.press("Escape"); g.evaluate("() => document.querySelectorAll('.maplibregl-popup-close-button').forEach(b => b.click())"); g.wait_for_timeout(400)
     g.evaluate("() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); }"); g.wait_for_timeout(600)
@@ -112,7 +124,7 @@ def run_search(g, drag, base):
     check((g.inner_text("#sheet-title"), g.evaluate(DETENT)) == before and not g.evaluate("() => document.body.classList.contains('searching')"), "swipe down: search ends, back as before")
 
 with sync_playwright() as p:
-    b, g, drag, labels = run(p)
+    b, g, drag, labels, touch = run(p)
     print("tabs:", labels)
     check(labels == ["Ski", "Weather", "Resorts", "Routes", "Activities"], "private tabs: Ski Weather Resorts Routes Activities")
     check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Ski", "first launch: Ski at the middle size")
@@ -170,11 +182,11 @@ with sync_playwright() as p:
     same("weather layer on")
     g.tap("#layers-btn"); g.wait_for_timeout(600); check(g.is_visible("#settings"), "Layers pop-up opens")
     g.tap("#layers-btn"); g.wait_for_timeout(400); check(not g.is_visible("#settings"), "Layers button closes it")
-    run_search(g, drag, base)
+    run_search(g, drag, base, touch)
     same("after search")
     b.close()
 
-    b, g, drag, labels = run(p, public=True)
+    b, g, drag, labels, touch = run(p, public=True)
     print("public tabs:", labels)
     check("Activities" not in labels and labels == ["Ski", "Weather", "Resorts", "Routes"], "public tabs: no Activities")
     b.close()

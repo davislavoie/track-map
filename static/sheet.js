@@ -136,6 +136,8 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, on
   };
   return {
     bind, go, paint: write,
+    /** Put the card at a visible height without animating (the frame changed under it: keep it where it is on screen). */
+    place(px) { stop(); ds = detents(); h = px; write(); },
     /** Detents changed (resize, a dock, another tab): keep the index, glide to its new height. */
     // The frame's top stays where it is, so a change of the top detent (the keyboard moving the frame's bottom) shifts the card's height
     // by the same amount: the card stays put on screen and glides on from there.

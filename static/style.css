@@ -448,13 +448,15 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   body.searching #sheet-wrap, body.searching #sheet-wrap > #panel { left: 0; right: 0; border-radius: 26px 26px 0 0; }   /* flush on the keyboard, edge to edge: no map between them */
   /* searching: no tab row, no title or bars; an empty field shows a hint instead of the page */
   body.searching #tabbar, body.searching #sheet-head, body.searching #sheet-dock { display: none !important; }
-  body.searching #panel > section { padding-bottom: 16px; }
+  body.searching #panel > section { padding-bottom: calc(16px + var(--kb, 0px)); }   /* the last row scrolls clear of the keyboard */
   #search-hint { display: none; margin: 4px 22px; color: var(--text-2); font-size: 14px; }
   body.searching:has(#search:placeholder-shown) #search-hint { display: block; }
   body.searching:has(#search:placeholder-shown) #panel > section { display: none !important; }
   body.searching #chips { display: none; }   /* results first; the sport filter is on the Activities page */
   #panel .places { background: none; border-bottom-color: var(--glass-line); }
-  #tabs, #panel-handle, #mini-search, #pills, #map-bottom, #pill-my-routes { display: none !important; }
+  #tabs, #panel-handle, #mini-search, #pills, #pill-my-routes { display: none !important; }
+  /* Create route: gold, bottom right, just above the (i) and the collapsed sheet. Fixed: the sheet covers it when raised (Davis, 31 Dec) */
+  #map-bottom { position: fixed; right: 10px; bottom: calc(var(--wrap-b) + 140px + 40px); z-index: 1; }
   .searchbar { padding: 4px 12px 4px 6px; } .searchbar input { font-size: 17px; }   /* under 16 px makes iPhones zoom in */
   .stats { grid-template-columns: repeat(3, 1fr); } .stats dd { font-size: 16px; }
 
