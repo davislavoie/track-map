@@ -18,6 +18,7 @@ const PINS = {   // image: [colour, glyph]
   'poi-swim': ['#0a8fb8', 'waves'], 'poi-fall': ['#4a6fd0', 'fall'],
   'poi-trailhead': ['#2f7a3f', 'sign'], 'poi-parking': ['#1d5fb4', 'P'], 'poi-parking-maybe': ['#7f9fc7', 'P'],
 };
+const LAYERS = ['pois', 'pois-mid', 'pois-minor', 'pois-park'];   // map layers; source 'pois' feeds the first three
 const CATS = { huts: 'Huts and shelters', trailheads: 'Trailheads and parking', swims: 'Swimming', falls: 'Waterfalls', resorts: 'Ski resorts' };
 
 export async function init(ctx) {
@@ -69,18 +70,23 @@ export async function init(ctx) {
     for (const [k, v] of Object.entries(PINS)) pin(k, v);
     if (!map.getSource('pois')) {
       map.addSource('pois', { type: 'geojson', data: points(), attribution: 'Places: Vermont River Conservancy, Green Mountain Club, ATC/NPS, USFS, Ski Vermont, © OpenStreetMap' });
-      map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', layout: pinLayout(), paint: pinPaint });
+      // fewer pins zoomed out (Davis, 30 Dec): ski resorts always; huts, lean-tos and public swimming holes and falls from zoom 10;
+      // campground shelters and spots without public access from zoom 12; parking from 11 (below)
+      map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', filter: ['==', ['get', 't'], 'resort'], layout: pinLayout(), paint: pinPaint });
+      map.addLayer({ id: 'pois-mid', type: 'symbol', source: 'pois', minzoom: 10, filter: ['all', ['!=', ['get', 't'], 'resort'], ['<', ['get', 'rank'], 4]], layout: pinLayout(), paint: pinPaint }, 'pois');
+      map.addLayer({ id: 'pois-minor', type: 'symbol', source: 'pois', minzoom: 12, filter: ['>=', ['get', 'rank'], 4], layout: pinLayout(), paint: pinPaint }, 'pois-mid');
     } else map.getSource('pois').setData(points());
     const park = show.trailheads && landVersion;
     if (park && !map.getSource('pois-park')) {
       map.addSource('pois-park', { type: 'vector', tiles: [`${new URL('api/land/', document.baseURI).href}mvt/parking/{z}/{x}/{y}.pbf?v=${landVersion}`], minzoom: 9, maxzoom: 14 });
       map.addLayer({ id: 'pois-park', type: 'symbol', source: 'pois-park', 'source-layer': 'parking', minzoom: 11,
         layout: pinLayout({ 'icon-image': ['case', ['==', ['get', 'layer'], 'trailhead'], 'poi-trailhead', ['in', ['get', 'winter'], ['literal', ['yes', 'likely']]], 'poi-parking', 'poi-parking-maybe'],
-          'symbol-sort-key': ['case', ['==', ['get', 'layer'], 'trailhead'], 2, 3], 'text-field': ['step', ['zoom'], '', 13.5, ['coalesce', ['get', 'name'], '']] }), paint: pinPaint }, 'pois');
+          'symbol-sort-key': ['case', ['==', ['get', 'layer'], 'trailhead'], 2, 3], 'text-field': ['step', ['zoom'], '', 13.5, ['coalesce', ['get', 'name'], '']] }), paint: pinPaint }, 'pois-minor');
     } else if (!park && map.getSource('pois-park')) { map.removeLayer('pois-park'); map.removeSource('pois-park'); }
   }
   function undraw() {
-    for (const id of ['pois', 'pois-park']) { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }
+    for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ['pois', 'pois-park']) if (map.getSource(id)) map.removeSource(id);
   }
   ctx.onStyle(draw);
 
@@ -144,7 +150,7 @@ export async function init(ctx) {
   }
   // a finger is wider than a pin: take the nearest one within a few pixels; before the land and terrain cards, which take any tap
   ctx.onMapClick(e => {
-    const layers = ['pois', 'pois-park'].filter(id => on && map.getLayer(id));
+    const layers = LAYERS.filter(id => on && map.getLayer(id));
     if (!layers.length) return false;
     const r = ctx.PHONE.matches ? 18 : 8, { x, y } = e.point;
     const hits = map.queryRenderedFeatures([[x - r, y - r - 12], [x + r, y + r]], { layers });   // the pin stands above its point
@@ -157,7 +163,7 @@ export async function init(ctx) {
     else open(parkCard(p, ll), ll);
     return true;
   }, true);
-  for (const id of ['pois', 'pois-park']) {
+  for (const id of LAYERS) {
     map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   }
