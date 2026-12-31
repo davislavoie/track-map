@@ -80,6 +80,8 @@ export async function init(ctx) {
       stats: { distance: plan.stats.distance, gain: plan.stats.gain, time: plan.stats.time }, bbox: plan.bbox };
   };
   const entryOf = r => ({ id: r.id, name: r.name, profile: r.profile, created: r.created, updated: r.updated, line: r.line, stats: r.stats, bbox: r.bbox });
+  // 32 hex digits like the server's ids; randomUUID exists only on https pages, getRandomValues everywhere
+  const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
   async function local(url, method, body) {
     const m = url.match(/^api\/routes(?:\/([0-9a-f]{32}))?(?:\/(restore|duplicate))?$/);
     if (!m) return undefined;
@@ -88,7 +90,7 @@ export async function init(ctx) {
     const full = async r => ({ ...entryOf(r), points: r.points, plan: await planned(r.profile, r.points) });
     const add = async (name, profile, pts) => {
       if (all.filter(r => !r.deleted).length >= MAX_LOCAL) throw new Error(`There are already ${MAX_LOCAL} saved routes in this browser: delete some first`);
-      const plan = await planned(profile, pts), r = { id: crypto.randomUUID().replace(/-/g, ''), name, profile, points: pts, created: now, updated: now, ...outline(plan) };
+      const plan = await planned(profile, pts), r = { id: newId(), name, profile, points: pts, created: now, updated: now, ...outline(plan) };
       shelf.put([r, ...all]);
       return { ...entryOf(r), points: pts, plan };
     };
