@@ -43,9 +43,13 @@ async def prune_downloads():
 
 async def warm_up():
     """Do ahead of time what the first visitor would otherwise wait for."""
+    # search first and on its own: it needs nothing else, and the first search after a restart waited ~5 s for its index
+    early = [f for f in FEATURES if getattr(f, "__name__", "").endswith(".places") and hasattr(f, "warm_up")]
+    for f in early:
+        asyncio.create_task(asyncio.to_thread(f.warm_up, None))
     while mine and not mine.store.updated:
         await asyncio.sleep(.2)
-    jobs = [static.page, *([mine.overview] if mine else []), *(partial(f.warm_up, app.state.store) for f in FEATURES if hasattr(f, "warm_up"))]
+    jobs = [static.page, *([mine.overview] if mine else []), *(partial(f.warm_up, app.state.store) for f in FEATURES if hasattr(f, "warm_up") and f not in early)]
     for job in jobs:
         try:
             await asyncio.to_thread(job)

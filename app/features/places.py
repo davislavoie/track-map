@@ -159,8 +159,10 @@ def _build(path: Path) -> _Index:
         except (TypeError, ValueError):
             ele = None
         items.append(_item(fid, name, k, label, [lo0, la0, lo1, la1], ele))
-    for r in RESORTS:
-        items.append(_item(-1 - len(items), r["name"], "resort", f"Ski resort, {r['state']}", [r["lon"], r["lat"], r["lon"], r["lat"]], None))
+    for r in RESORTS:   # ours: opens the resort's page; outranks OSM's copies of it (see _consolidate)
+        it = _item(-1 - len(items), r["name"], "resort", f"Ski resort, {r['state']}", [r["lon"], r["lat"], r["lon"], r["lat"]], None)
+        it["resort"], it["rank"] = r["id"], -1
+        items.append(it)
     items += _towns()
     items += _lines()
     groups: dict[tuple, list[dict]] = defaultdict(list)
@@ -330,8 +332,8 @@ def search(q: str, lat: float | None = None, lon: float | None = None, limit: in
         d = _km(lat, lon, e["lat"], e["lon"]) if here else 0.0
         scored.append(((not exact, e.get("rank", IMPORTANCE.get(e["kind"], 9)), not prefix, d), i))
     out = []
-    for _, i in heapq.nsmallest(limit, scored, key=lambda t: t[0]):
-        e = idx.entries[i]
+    ours = idx.__dict__.setdefault("ours", [e for e in idx.entries if e.get("resort")])
+    for e in _consolidate([idx.entries[i] for _, i in heapq.nsmallest(limit * 4, scored, key=lambda t: t[0])], ours)[:limit]:
         r = {"name": e["name"], "kind": e["kind"], "label": e["label"], "lat": e["lat"], "lon": e["lon"]}
         if e.get("ele") is not None:
             r["ele_m"] = e["ele"]
@@ -339,8 +341,50 @@ def search(q: str, lat: float | None = None, lon: float | None = None, limit: in
             r["bbox"] = [round(v, 6) for v in e["b"]]
         if e.get("line"):
             r["line"] = e["line"]
+        if e.get("resort"):
+            r["resort"] = e["resort"]
         out.append(r)
     return out
+
+
+DUP_KINDS = {"resort", "parking", "trailhead"}
+RESORT_WORDS = {"resort", "ski", "area", "skiing", "lodge", "base", "the"}
+MAX_LINES = 2
+
+
+def _core(nname: str) -> str:
+    return " ".join(w for w in nname.split() if w not in RESORT_WORDS)
+
+
+def _consolidate(cands: list[dict], all_ours: list[dict] = ()) -> list[dict]:
+    """One row per real thing (Davis, 31 Dec: "Jay peak" gave the resort twice, its parking and three ski lines). A resort from
+    resorts.json swallows OSM's resort areas, parkings and trailheads named after it within 5 km, and takes the best place among
+    them; at most MAX_LINES finder lines."""
+    cands = list(cands)
+    pos = {id(e): k for k, e in enumerate(cands)}
+    ours = [e for e in cands if e.get("resort")]
+    extra = [r for r in all_ours if id(r) not in pos]   # "jay peak resort" doesn't match our "Jay Peak", but OSM's copy does
+    drop, lines = set(), 0
+    for k, e in enumerate(cands):
+        if e.get("resort"):
+            continue
+        if e["kind"] == "line":
+            lines += 1
+            if lines > MAX_LINES:
+                drop.add(id(e))
+            continue
+        if e["kind"] not in DUP_KINDS:
+            continue
+        c = _core(e["nname"])
+        for r in ours + extra:
+            rc = _core(r["nname"])
+            if rc and c and (c.startswith(rc) or rc.startswith(c)) and _km(e["lat"], e["lon"], r["lat"], r["lon"]) <= 5:
+                drop.add(id(e))
+                if id(r) not in pos: cands.append(r); ours.append(r); extra.remove(r); pos[id(r)] = k
+                else: pos[id(r)] = min(pos[id(r)], k)
+                break
+    keep = [e for e in cands if id(e) not in drop]
+    return sorted(keep, key=lambda e: pos[id(e)])
 
 
 def warm_up(_store):
