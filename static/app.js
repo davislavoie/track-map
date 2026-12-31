@@ -1201,3 +1201,7 @@ fetch('api/features').then(r => r.json()).then(async names => {
   names.forEach(start);
   if (!MINE) { await start('snow'); showTab(HOME); reveal(); }   // opens on the ski finder
 });
+
+// Home-screen app: a service worker keeps the page, its code and the map pieces seen, for quick starts and weak signal (static/sw.js).
+// Browsers allow it only over HTTPS or on localhost; on plain http this does nothing.
+if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', () => navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(e => console.warn('service worker', e)));
