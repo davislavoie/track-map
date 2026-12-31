@@ -40,8 +40,11 @@ def run(p, public=False):
       Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true });
       window.__kb = h => { kb = h; fake.dispatchEvent(new Event('resize')); };
       addEventListener('scroll', () => fake.dispatchEvent(new Event('scroll')));
-      document.addEventListener('focusin', e => { if (e.target.id !== 'search') return;
-        document.documentElement.style.minHeight = '200vh'; scrollTo(0, 260); setTimeout(() => __kb(336), 120); });
+      // like iOS: the page is scrolled only when the field would end up under the keyboard; the keyboard then rises over ~300 ms
+      window.__iosScrolled = 0;
+      document.addEventListener('focusin', e => { if (e.target.id !== 'search') return; const r = e.target.getBoundingClientRect(), K = 336;
+        if (r.bottom > innerHeight - K) { document.documentElement.style.minHeight = '200vh'; window.__iosScrolled = Math.round(r.bottom - (innerHeight - K) + 12); scrollTo(0, __iosScrolled); }
+        let i = 0; const up = () => { __kb(Math.round(K * Math.min(1, ++i / 10))); if (i < 10) setTimeout(up, 30); }; setTimeout(up, 60); });
       document.addEventListener('focusout', e => { if (e.target.id === 'search') { __kb(0); document.documentElement.style.minHeight = ''; } });
     })()""")
     if public:   # the public page is the same file with data-public on <html> (app/mode.py); set it before app.js runs
@@ -66,8 +69,9 @@ def run_search(g, drag, base):
     before = g.inner_text("#sheet-title"), g.evaluate(DETENT)
     # record the field's top every frame from the tap on
     g.evaluate("""() => { window.__tops = []; const t0 = performance.now(); const f = () => { const r = document.getElementById('search').getBoundingClientRect();
-      __tops.push([Math.round(performance.now() - t0), Math.round(r.top), scrollY]); if (performance.now() - t0 < 1400) requestAnimationFrame(f); }; requestAnimationFrame(f); }""")
-    g.tap("#search"); g.wait_for_timeout(1500)
+      const w = document.getElementById('sheet-wrap').getBoundingClientRect();
+      __tops.push([Math.round(performance.now() - t0), Math.round(r.top), scrollY, Math.round(visualViewport.offsetTop + visualViewport.height - w.bottom), document.body.classList.contains('searching')]); if (performance.now() - t0 < 1400) requestAnimationFrame(f); }; requestAnimationFrame(f); }""")
+    g.tap("#panel-top .searchbar"); g.wait_for_timeout(1500)
     trace = g.evaluate("__tops"); tops = [t[1] for t in trace]
     if "-v" in sys.argv: print("   trace:", trace[::3])
     vv = g.evaluate("() => [visualViewport.height, visualViewport.offsetTop, scrollY]")
@@ -75,13 +79,17 @@ def run_search(g, drag, base):
     check(min(tops) >= 0, f"search: the field never leaves the screen (lowest top {min(tops)})")
     check(all(b <= a + 1 for a, b in zip(tops, tops[1:])), "search: the field only moves up, no jumps back")
     check(vv[0] == 844 - 336, "fake keyboard is up")
-    check(vv[2] == 0, "the page scroll iOS makes is undone")
+    check(vv[2] == 0 and g.evaluate("__iosScrolled") == 0, f"iOS had no reason to scroll the page (field already at the top when focused; scrolled {g.evaluate('__iosScrolled')})")
+    gaps = [t[3] for t in trace if t[4]]
+    check(gaps and max(gaps) <= 1, f"search: no map shows between sheet and keyboard on any frame (gaps {sorted(set(gaps))}; negative = tucked under the keyboard)")
+    moves = sum(1 for a, b in zip(tops, tops[1:]) if a != b)
+    check(moves <= 1, f"search: the field moves once, straight to the top, then holds ({moves} moves)")
     check(g.evaluate(DETENT) == 2 and g.evaluate("() => document.body.classList.contains('searching')"), "search: the sheet is full")
     check(not g.is_visible("#tabbar") and g.is_visible("#search-cancel"), "search: tab row hidden, Cancel shown")
     f = g.evaluate(FIELD); check(0 <= f[0] and f[1] <= vv[0], f"search: the field is in view above the keyboard {f}")
     check(len(set(tops[-10:] + [f[0]])) == 1, "search: the field holds still once the keyboard is up")
     wb = g.evaluate("() => document.getElementById('sheet-wrap').getBoundingClientRect().bottom")
-    check(vv[0] - 30 <= wb <= vv[0] + 1, f"search: the sheet ends just above the keyboard ({round(wb)})")
+    check(abs(wb - vv[0]) <= 1, f"search: the sheet ends exactly at the keyboard ({round(wb)} vs {vv[0]})")
     check(g.is_visible("#search-hint"), "search: an empty field shows a hint")
     g.type("#search", "stowe", delay=40); g.wait_for_timeout(3000)
     r = g.evaluate("() => { const b = document.querySelector('#places:not([hidden]) .place'); return b ? b.getBoundingClientRect().bottom : null; }")
@@ -96,10 +104,10 @@ def run_search(g, drag, base):
     # Cancel: back to the tab and size from before
     g.tap("#tabbar button:has-text('Ski')") if g.inner_text("#sheet-title") != "Ski" else None; g.wait_for_timeout(600)
     before = g.inner_text("#sheet-title"), g.evaluate(DETENT)
-    g.tap("#search"); g.wait_for_timeout(1200); g.tap("#search-cancel"); g.wait_for_timeout(1200)
+    g.tap("#panel-top .searchbar"); g.wait_for_timeout(1200); g.tap("#search-cancel"); g.wait_for_timeout(1200)
     check((g.inner_text("#sheet-title"), g.evaluate(DETENT)) == before and g.is_visible("#tabbar"), f"Cancel: back to {before}")
     # swipe down on the field area: search ends the same way
-    g.tap("#search"); g.wait_for_timeout(1200)
+    g.tap("#panel-top .searchbar"); g.wait_for_timeout(1200)
     y = g.evaluate("() => document.getElementById('handle').getBoundingClientRect().top + 8"); drag(y, y + 90, 60, 6); g.wait_for_timeout(800)
     check((g.inner_text("#sheet-title"), g.evaluate(DETENT)) == before and not g.evaluate("() => document.body.classList.contains('searching')"), "swipe down: search ends, back as before")
 

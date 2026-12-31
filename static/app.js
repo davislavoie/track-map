@@ -968,7 +968,7 @@ const searching = () => document.body.classList.contains('searching');
 function detents() {
   const { S, T } = insets(), vv = window.visualViewport, typing = document.activeElement?.matches?.('input, textarea, select');
   const B = Math.max(S - 14, 8), down = GRAB_H + ($('panel-top').offsetHeight || 54) + TABS_H;
-  if (searching()) { const full = Math.round((vv?.height || innerHeight) - T - 18); return [down, Math.min(full - 60, down + 120), full]; }
+  if (searching()) { const full = Math.round((vv?.height || innerHeight) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }   // frame = top to keyboard
   const V = (typing ? innerHeight : vv?.height) || innerHeight;   // another field's keyboard doesn't shrink the sheet
   const full = Math.round(V - T - 10 - B), third = Math.min(full - 60, Math.max(Math.round(V / 3) - B, down + 120));
   return [down, third, full];
@@ -1018,14 +1018,19 @@ function initSheet() {   // after the tabs exist
 // Phone search (Apple Maps style): the field sits under the grabber, so it shows even collapsed. Tapping it springs the sheet to full,
 // hides the tab row and shows Cancel. iOS then brings up the keyboard and scrolls the page to show the field: the scroll is undone and
 // the sheet's frame is fitted between the top of the screen and the keyboard (visual viewport), so the results fill exactly that space.
+let fitFrame = 0;
 function searchFit() {
-  const w = $('sheet-wrap');
-  if (!PHONE.matches || !searching()) { if (w.style.top) { w.style.top = ''; w.style.bottom = ''; } return; }
-  if (scrollY || scrollX) scrollTo(0, 0);
-  if (sheet?.dragging) return;
-  w.style.top = `${(visualViewport?.offsetTop || 0) + insets().T + 10}px`; w.style.bottom = 'auto';
-  document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
-  sheet?.refresh();
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(() => {
+    const w = $('sheet-wrap');
+    if (!PHONE.matches || !searching()) { if (w.style.top) { w.style.top = ''; w.style.bottom = ''; } return; }
+    if (scrollY || scrollX) scrollTo(0, 0);
+    if (sheet?.dragging) return;
+    // the frame runs from under the status bar down to the keyboard's top edge, exactly: no gap, no spring (it follows the keyboard)
+    w.style.top = `${(visualViewport?.offsetTop || 0) + insets().T + 8}px`; w.style.bottom = 'auto';
+    document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
+    sheet?.refresh(true);
+  });
 }
 
 // ------------------------------------------------------------ data
@@ -1134,12 +1139,15 @@ initSheet();
 
 let beforeSearch = null;
 function startSearch() {
-  if (!PHONE.matches) return;
-  if (!searching()) beforeSearch = { tab, i: sheet?.index ?? 1 };
+  if (!PHONE.matches || searching()) return;
+  beforeSearch = { tab, i: sheet?.index ?? 1 };
   document.body.classList.add('searching');
   renderTabs();
-  setSheet(2); searchFit();
-  for (const t of [100, 350, 700]) setTimeout(searchFit, t);   // the keyboard takes its time
+  const w = $('sheet-wrap');   // synchronously: the frame jumps to the top and the card to full before the keyboard is asked for
+  w.style.top = `${(visualViewport?.offsetTop || 0) + insets().T + 8}px`; w.style.bottom = 'auto';
+  document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
+  sheet?.go(2, { instant: true });
+  void w.offsetHeight;
 }
 /** restore: back to the tab and size from before; clear: empty the field (a result being opened keeps it). */
 function endSearch({ restore = true, clear = true } = {}) {
@@ -1147,12 +1155,25 @@ function endSearch({ restore = true, clear = true } = {}) {
   document.body.classList.remove('searching');
   if (clear && $('search').value) { $('search').value = ''; $('search').dispatchEvent(new Event('input')); }
   if (document.activeElement === $('search')) $('search').blur();
+  phoneField();
   searchFit(); sizeSheet();
   const b = beforeSearch; beforeSearch = null;
   if (restore && b) { showTab(b.tab); setSheet(b.i); }
   renderTabs();
 }
-$('search').addEventListener('focus', () => (PHONE.matches ? startSearch() : reveal()));
+// Phone: the field is readonly until tapped, so iOS never raises the keyboard (and scrolls the page) while the field is low on the screen.
+// A tap opens search (field moves to the top at once) and only then focuses it: the keyboard rises under a still sheet.
+const phoneField = () => $('search').toggleAttribute('readonly', PHONE.matches && !searching());
+phoneField(); PHONE.addEventListener('change', phoneField);
+// The bar is a <label>: tapping it would focus the field at once, while it is still low (iOS would scroll the page). So until search is
+// open the field ignores touches (style.css) and the label's tap is taken here: layout first, focus second, in the same tap.
+$('panel-top').querySelector('.searchbar').addEventListener('click', e => {
+  if (!PHONE.matches || searching()) return;
+  e.preventDefault();
+  if (sheet?.wasDrag()) return;
+  startSearch(); $('search').removeAttribute('readonly'); $('search').focus({ preventScroll: true });
+});
+$('search').addEventListener('focus', () => { if (!PHONE.matches) reveal(); });
 $('search-cancel').addEventListener('pointerdown', e => e.preventDefault());   // keep the focus until the click: no keyboard bounce
 $('search-cancel').addEventListener('click', () => endSearch());
 // scrolling the results puts the keyboard away (search stays open)
@@ -1288,3 +1309,16 @@ fetch('api/features').then(r => r.json()).then(async names => {
   names.forEach(start);
   if (!MINE) { await start('snow'); showTab(HOME); reveal(); }   // opens on the ski finder
 });
+
+// ?debug (preview only): what the phone really does around the keyboard, posted to the preview server's /debug-log
+if (new URLSearchParams(location.search).has('debug')) {
+  const t0 = performance.now(), rows = [], vv = window.visualViewport;
+  const snap = why => {
+    const w = $('sheet-wrap').getBoundingClientRect(), f = $('search').getBoundingClientRect();
+    rows.push({ t: Math.round(performance.now() - t0), why, sy: scrollY, vvh: vv && Math.round(vv.height), vvo: vv && Math.round(vv.offsetTop), ih: innerHeight,
+      wrapTop: Math.round(w.top), wrapBot: Math.round(w.bottom), field: Math.round(f.top), card: $('panel').style.transform, srch: searching(), focus: document.activeElement?.id });
+  };
+  for (const [o, ev] of [[vv, 'resize'], [vv, 'scroll'], [window, 'scroll'], [document, 'focusin'], [document, 'focusout'], [document, 'pointerdown']]) o?.addEventListener(ev, () => snap(ev), true);
+  let n = 0; const tick = () => { if (searching() || n) { snap('frame'); n = searching() ? 30 : n - 1; } requestAnimationFrame(tick); }; tick();
+  setInterval(() => { if (rows.length) navigator.sendBeacon('/debug-log', JSON.stringify({ ua: navigator.userAgent, rows: rows.splice(0) })); }, 2000);
+}

@@ -444,6 +444,8 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   #panel-top .searchbar:focus-within { box-shadow: 0 0 0 2px var(--sun); }
   #search-cancel { display: none; flex: none; border: 0; background: none; padding: 6px 2px; color: var(--accent); font-weight: 600; font-size: 16px; }
   body.searching #search-cancel { display: block; }
+  body:not(.searching) #search { pointer-events: none; }   /* the bar's tap opens search first (app.js), then focuses the field */
+  body.searching #sheet-wrap { left: 0; right: 0; border-radius: 26px 26px 0 0; }   /* flush on the keyboard: no map showing between them */
   /* searching: no tab row, no title or bars; an empty field shows a hint instead of the page */
   body.searching #tabbar, body.searching #sheet-head, body.searching #sheet-dock { display: none !important; }
   body.searching #panel > section { padding-bottom: 16px; }
