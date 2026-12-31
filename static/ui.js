@@ -92,7 +92,7 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   place();
 
   // Short phone screens (an iPhone SE, any phone sideways): the right-hand column runs into Create route and the bottom panel.
-  // Then its last buttons move to a row beside its top, Create route first.
+  // Then its last buttons move to a row beside its top. Create route itself never moves: it stays at the bottom right (Davis, 31 Dec).
   const side = Object.assign(document.createElement('div'), { id: 'map-side', className: 'round-stack', hidden: true });
   $('map-top').after(side);
   let fitting = 0;
@@ -104,8 +104,6 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
       side.hidden = true;
       if (!PHONE.matches) { added.takeRecords(); return; }
       const room = () => Math.min($('panel').getBoundingClientRect().top, bottom.children.length ? bottom.getBoundingClientRect().top : innerHeight) - 8;
-      const create = document.getElementById('pill-create-route');
-      if (create && top.getBoundingClientRect().bottom > room()) { side.append(create); side.hidden = false; }
       while (top.children.length > 2 && top.getBoundingClientRect().bottom > room()) { side.prepend(top.lastElementChild); side.hidden = false; }
       added.takeRecords();   // our own moves: not a reason to fit again
     });
