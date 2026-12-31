@@ -422,7 +422,9 @@ export function init(ctx) {
   const tabEl = ctx.addTab({ id: 'ski', label: 'Ski', onShow: () => loadSki(), onHide: () => arm(false) });
   tabEl.innerHTML = `<div id="ski-spots"></div><div class="snow">
     <button id="snow-pick" class="action" type="button" aria-pressed="false">Snow report for a spot on the map</button>
-    <div id="snow-report"></div><div id="snow-now"><p class="note">Loading conditions…</p></div></div>`;
+    <div id="snow-report"></div><div id="snow-now"><p class="note">Loading conditions…</p></div></div>
+    <button type="button" class="row-link" data-about>About this map <span aria-hidden="true">›</span></button>`;
+  tabEl.querySelector('[data-about]').addEventListener('click', () => ctx.about?.());   // about.js
   tabEl.querySelector('#snow-pick').addEventListener('click', () => arm(!armed));
 
   // ---------------------------------------------------------- Weather tab (phone pill, computer tab row): which weather picture,
@@ -431,7 +433,7 @@ export function init(ctx) {
   wxEl = ctx.addTab({ id: 'weather', label: 'Weather', small: 196, open: 1,
     onShow() { if (!active()) ctx.setLayer(localStorage.getItem('wx-last') || 'snow-fall', true); wxChips(); wxHere(); },
     onHide() {} });
-  wxEl.innerHTML = `<p class="wx-sum" aria-live="polite"></p><div class="wx-pick" role="group" aria-label="Weather on the map"></div><div class="wx-opts wx-opts-here" hidden></div>
+  wxEl.innerHTML = `<div class="wx-pick" role="group" aria-label="Weather on the map"></div><div class="wx-opts wx-opts-here" hidden></div><p class="wx-sum" aria-live="polite"></p>
     <div class="wx-days-box"></div><button type="button" class="row-link" data-sky>Sun &amp; Moon <small>sunrise, sunset, where the light falls</small><span aria-hidden="true">›</span></button>`;
   function wxChips() {
     wxEl.querySelector('.wx-pick').innerHTML = WX.map(([id, t]) => `<button type="button" class="chip-btn" data-wx="${id}" aria-pressed="${ctx.isLayerOn(id)}">${esc(t)}</button>`).join('');

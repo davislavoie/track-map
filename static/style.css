@@ -502,3 +502,9 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   #sheet-dock .wx-bar { height: 8px; }
   #sheet-dock .wx-bar-n { font-size: 10.5px; }
 }
+@media (max-width: 720px) {   /* route editing: its bar takes the pill's place and shape */
+  #toolbar .rt-toolbar { height: 62px; border-radius: 31px; padding: 0 6px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: .5px solid var(--glass-line); box-shadow: var(--sheet-shadow); }
+  #toolbar .rt-toolbar button { height: 50px; border-radius: 25px; }
+  .rt-building #sheet-add { display: none; }
+  #toolbar .rt-toolbar .rt-primary { border-radius: 25px; margin-left: 2px; }
+}

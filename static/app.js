@@ -600,8 +600,8 @@ function drawSelected(d) {
 
 function panelPadding() {
   if (PHONE.matches) {
-    const h = $('panel').getBoundingClientRect().height;
-    return { top: 70, left: 30, right: 30, bottom: Math.min(h, innerHeight * 0.55) + 24 };
+    const h = sheet ? detents()[Math.min(Math.max(sheet.index, 1), 2)] : innerHeight * 0.5;   // the sheet's size once it settles, at most medium
+    return { top: 70, left: 30, right: 64, bottom: Math.min(h, innerHeight * 0.55) + 24 };
   }
   return { top: 80, right: 60, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ui?.panelSize() === 'hidden' ? 90 : $('panel').getBoundingClientRect().right + 80 };
 }
@@ -964,7 +964,7 @@ function detents() {
   const cs = getComputedStyle(probe), S = parseFloat(cs.paddingBottom) || 0, T = parseFloat(cs.paddingTop) || 0, V = innerHeight;
   const P = 62 + Math.max(S - 12, 10) + 8, dock = $('sheet-dock').hidden ? 0 : $('sheet-dock').offsetHeight;
   const t = tabs.find(x => x.id === tab), small = t?.small ?? tabs.find(x => x.id === t?.parent)?.small ?? 150;
-  const down = P + 18 + dock, peek = Math.max(P + small, down + 110), half = Math.max(Math.round(V / 2), peek + 110);
+  const down = P + 18 + dock, peek = Math.max(P + small, down + small - 40), half = Math.max(Math.round(V / 2), peek + 110);
   return [down, peek, half, Math.max(V - T - 64, half + 60)];
 }
 let sheet = null;
