@@ -454,7 +454,7 @@ export function init(ctx) {
   function renderSki() {
     const d = skiData, u = U(), s = d.stake;
     const open = new Set([...tabEl.querySelectorAll('details[open][data-k]')].map(x => x.dataset.k));
-    tabEl.querySelector('#snow-now').innerHTML = [cover(d, u), alerts(d), outlook(d, u), `<h2>Mountains</h2>${d.mountains.map(m => mountain(m, u)).join('')}`,
+    tabEl.querySelector('#snow-now').innerHTML = [today(d, u), cover(d, u), alerts(d), outlook(d, u), `<h2>Mountains</h2>${d.mountains.map(m => mountain(m, u)).join('')}`,
       s ? stakeHtml(s, u) : '', avalanche(d.avalanche), `<p class="note" style="margin-top:22px">Depths come from a model corrected with stations, and the hourly weather from forecast models; only the stake and station
         readings are measured. Nothing here replaces looking at the snow.</p>
       <p class="note">Data: NOAA SNODAS (NSIDC), NOHRSC snowfall analysis, NBM, HRRR and MRMS; National Weather Service; ACIS and CoCoRaHS stations;
@@ -465,6 +465,12 @@ export function init(ctx) {
       const m = d.mountains[+b.dataset.report];
       report(m.lat, m.lon, m.elev, m.name);
     }));
+  }
+
+  /** A few plain sentences from the numbers below (T.writeUp), so the tab starts with the gist. */
+  function today(d, u) {
+    const w = T.writeUp(d, u);
+    return w ? `<div class="snow-today"><b>${esc(w.head)}</b>${w.lines.map(l => `<p>${esc(l)}</p>`).join('')}<small>Written from the measured snow and the forecasts below, updated ${T.ago(d.updated)}.</small></div>` : '';
   }
 
   function cover(d, u) {

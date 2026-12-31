@@ -112,3 +112,9 @@
 .snow-days .d-rn { fill: #2e8b57; font-size: 10px; }
 .snow-days .d-hi { fill: var(--text); font-weight: 600; }
 .snow-days .d-zero { stroke: var(--line); stroke-width: 2; }
+
+/* today's write-up at the top of the Ski tab (T.writeUp) */
+.snow-today { background: var(--sun-tint); border-left: 4px solid var(--sun); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px; }
+.snow-today b { display: block; font-size: 16px; margin-bottom: 4px; }
+.snow-today p { margin: 4px 0; }
+.snow-today small { color: var(--text-2); }

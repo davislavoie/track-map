@@ -64,3 +64,45 @@ export function describe(a, u) {
   else if (a.new_snow_cm >= 2) out.push('Not enough wind to move the new snow much.');
   return out;
 }
+
+// ------------------------------------------------------------ today's write-up: a few plain sentences from the Ski tab's numbers
+const median = xs => { const v = xs.filter(x => x != null).sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
+const dayName = (date, now) => {
+  const d = Math.round((new Date(`${date}T12:00`) - new Date(new Date(now).toDateString() + ' 12:00')) / 864e5);
+  return d === 0 ? 'today' : d === 1 ? 'tomorrow' : new Date(`${date}T12:00`).toLocaleDateString(undefined, { weekday: 'long' });
+};
+const span = (lo, hi, u) => (snow(lo, u) === snow(hi, u) ? `about ${snow(hi, u)}` : lo >= 1 ? `${snow(lo, u)} to ${snow(hi, u)}` : `up to ${snow(hi, u)}`);
+/** {head, lines} for the top of the Ski tab, from /api/snow/ski. Plain words; every number is from the data shown below it. */
+export function writeUp(d, u, now = Date.now()) {
+  const ms = (d.mountains || []).filter(m => m.obs);
+  if (!ms.length) return null;
+  const lines = [], days = m => (m.summit?.days || []).filter(x => x.forecast && !x.partial).slice(0, 3);
+  // what fell
+  const top = ms.reduce((a, b) => ((b.obs['72'] ?? 0) > (a.obs['72'] ?? 0) ? b : a));
+  const t72 = top.obs['72'] ?? 0, t24 = top.obs['24'] ?? 0;
+  const low = Math.min(...ms.map(m => m.obs['72'] ?? 0));
+  lines.push(t72 >= 2.5 ? `Last 3 days: ${span(low, t72, u)} on the summits, most on ${top.name}${t24 >= 1 ? ` (${snow(t24, u)} in the last day)` : ''}.`
+    : `Little new snow in the last 3 days (${t72 >= .25 ? `at most ${snow(t72, u)}` : 'none to speak of'}).`);
+  // what is coming: the middle of the forecasts for each summit
+  const ahead = ms.map(m => ({ m, cm: median(Object.values(m.forecast || {}).map(f => f?.['72'] ?? f?.['48'])) })).filter(x => x.cm != null);
+  const best = ahead.reduce((a, b) => (b.cm > (a?.cm ?? -1) ? b : a), null);
+  if (best && best.cm >= 2.5) {
+    const lo = Math.min(...ahead.map(x => x.cm));
+    const big = days(best.m).reduce((a, b) => (b.snow_cm > (a?.snow_cm ?? 0) ? b : a), null);
+    lines.push(`Next 3 days: ${span(lo, best.cm, u)}, most on ${best.m.name}${big && big.snow_cm >= 1 ? `, mainly ${dayName(big.date, now)}` : ''}.`);
+  } else if (best) lines.push('Little or no new snow expected in the next 3 days.');
+  // rain, thaw, wind on the summits
+  const all = ms.flatMap(m => days(m).map(x => ({ ...x, m })));
+  const rain = all.filter(x => x.rain_mm >= 2).sort((a, b) => b.rain_mm - a.rain_mm)[0];
+  const warm = all.filter(x => x.tmax > 1).sort((a, b) => b.tmax - a.tmax)[0];
+  const gust = all.filter(x => x.gust_max >= 18 && !/Washington/.test(x.m.name)).sort((a, b) => b.gust_max - a.gust_max)[0];   // Mount Washington is always windy: it would always win
+  if (rain) lines.push(`Rain up to the summits ${dayName(rain.date, now)} (${water(rain.rain_mm, u)} on ${rain.m.name}).`);
+  else if (warm) lines.push(`Above freezing on the summits ${dayName(warm.date, now)} (up to ${temp(warm.tmax, u)} on ${warm.m.name}): expect crust or wet snow after.`);
+  else if (all.length) lines.push(`Staying below freezing up high: ${temp(Math.min(...all.map(x => x.tmin)), u)} to ${temp(Math.max(...all.map(x => x.tmax)), u)} on the summits.`);
+  if (gust) lines.push(`Strong wind ${dayName(gust.date, now)}: gusts to ${wind(gust.gust_max, u)} on ${gust.m.name}, so open slopes get wind-packed and drifts build in the lee.`);
+  // the layer under it all
+  const cr = top.summit?.analysis?.crusts?.filter(c => c.latest)[0];
+  if (cr && cr.buried_cm >= 2) lines.push(`Underneath: a ${cr.kind} from ${new Date(cr.formed * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, now under about ${snow(cr.buried_cm, u)} on ${top.name}.`);
+  const head = best && best.cm >= 15 ? 'More snow on the way' : t72 >= 15 ? 'Fresh snow up high' : rain ? 'Rain on the way' : gust ? 'Windy days ahead' : 'Quiet weather';
+  return { head, lines };
+}
