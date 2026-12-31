@@ -430,7 +430,7 @@ export function init(ctx) {
   // ---------------------------------------------------------- Weather tab (phone pill, computer tab row): which weather picture,
   // its time bar (the dock, at the top of the sheet), what fell and what is coming at the middle of the map, the next 10 days, Sun & Moon.
   const WX = [['snow-fall', 'Snowfall'], ['snow-radar', 'Radar'], ['snow-wind', 'Wind'], ['snow-temp', 'Temp'], ['snow-depth', 'Snow depth'], ['snow-stations', 'Measured depth']];
-  wxEl = ctx.addTab({ id: 'weather', label: 'Weather', small: 196, open: 1,
+  wxEl = ctx.addTab({ id: 'weather', label: 'Weather',
     onShow() { if (!active()) ctx.setLayer(localStorage.getItem('wx-last') || 'snow-fall', true); wxChips(); wxHere(); },
     onHide() {} });
   wxEl.innerHTML = `<div class="wx-pick" role="group" aria-label="Weather on the map"></div><div class="wx-opts wx-opts-here" hidden></div><p class="wx-sum" aria-live="polite"></p>

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Phone layout check in a real browser (390x844, touch): tab pill, sheet detents after slow drags and flicks, map buttons that never
-move, no page errors, and the public map without Activities. Not run by pytest (needs a browser and a running map).
+"""Phone layout check in a real browser (390x844, touch): the one sheet with its tab row (collapsed, quarter, full) after taps, slow drags
+and flicks; map buttons that never move and that the raised sheet covers; the tab row that never moves; no page errors; the public map
+without Activities. Not run by pytest (needs a browser and a running map).
   build/venv/bin/python tests/browser_phone.py [--url http://100.107.153.41:8096/] [--dark]"""
 import argparse, sys, time
 from urllib.parse import urlparse
@@ -17,14 +18,18 @@ def check(ok, what):
 BUTTONS = """() => ['layers-btn','locate','terrain','compass'].map(id => { const r = document.getElementById(id)?.getBoundingClientRect();
   return r ? [id, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : [id]; })
   .concat([[ 'canvas', ...(() => { const r = document.querySelector('#map canvas').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })() ]])"""
-DETENT = "() => ['down','peek','half','full'].findIndex(x => document.getElementById('panel').classList.contains('sheet-' + x))"
-HEIGHT = "() => Math.round(innerHeight - document.getElementById('panel').getBoundingClientRect().top)"
+DETENT = "() => ['down','peek','full'].findIndex(x => document.getElementById('panel').classList.contains('sheet-' + x))"
+HEIGHT = "() => Math.round(document.getElementById('sheet-wrap').getBoundingClientRect().bottom - document.getElementById('panel').getBoundingClientRect().top)"
+TABROW = "() => { const r = document.getElementById('tabbar').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }"
+# the sheet is above the map buttons: at full, what is under the middle of each button belongs to the sheet
+COVERED = """() => ['layers-btn','locate','terrain','compass'].every(id => { const r = document.getElementById(id).getBoundingClientRect();
+  return document.getElementById('sheet-wrap').contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })"""
 
 def run(p, public=False):
     b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     c = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
                       color_scheme="dark" if a.dark else "light")
-    c.add_init_script("localStorage.clear()")   # first launch: Ski at small
+    c.add_init_script("localStorage.clear()")   # first launch: Ski at a quarter
     g = c.new_page()
     g.on("pageerror", lambda e: errors.append(str(e)[:300]))
     if public:   # the public page is the same file with data-public on <html> (app/mode.py); set it before app.js runs
@@ -46,73 +51,69 @@ def run(p, public=False):
 with sync_playwright() as p:
     b, g, drag, labels = run(p)
     print("tabs:", labels)
-    check(labels == ["Ski", "Weather", "Resorts", "Routes", "Activities"], "private pill: Ski Weather Resorts Routes Activities")
-    check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Ski", "first launch: Ski at small")
-    base = g.evaluate(BUTTONS)
-    same = lambda what: check(g.evaluate(BUTTONS) == base, f"map buttons and map unchanged ({what}) h={g.evaluate(HEIGHT)}")
-    ds = g.evaluate("() => { const r = getComputedStyle(document.documentElement).getPropertyValue('--sheet-large'); return r; }")
-    print("large:", ds, "height now", g.evaluate(HEIGHT))
+    check(labels == ["Ski", "Weather", "Resorts", "Routes", "Activities"], "private tabs: Ski Weather Resorts Routes Activities")
+    check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Ski", "first launch: Ski at a quarter")
+    base, row = g.evaluate(BUTTONS), g.evaluate(TABROW)
+    def same(what):
+        check(g.evaluate(BUTTONS) == base, f"map buttons and map unchanged ({what})")
+        check(g.evaluate(TABROW) == row, f"tab row in the same place ({what})")
+    ds = [float(x) for x in g.get_attribute("#panel", "data-detents").split()]
+    print("   detents:", ds)
+    check(len(ds) == 3, "three detents")
+    top = lambda: g.evaluate("() => document.getElementById('panel').getBoundingClientRect().top")
+    check(abs((844 - top()) - 844 * .25) < 30 or ds[1] == ds[0] + 120, f"quarter: the sheet's top near 75% of the screen ({round(top())})")
 
-    # tabs switch; a tap on another tab keeps the size, on the open tab collapses, again reopens
+    # taps: another tab keeps the size; the open tab collapses; a tab tapped while collapsed opens a quarter
     for name in ["Resorts", "Routes", "Activities", "Ski"]:
         g.tap(f"#tabbar button:has-text('{name}')"); g.wait_for_timeout(900)
-        check(g.inner_text("#sheet-title") == name and g.get_attribute(f"#tabbar button:has-text('{name}')", "aria-selected") == "true", f"tab {name} shows")
+        check(g.inner_text("#sheet-title") == name and g.get_attribute(f"#tabbar button:has-text('{name}')", "aria-selected") == "true" and g.evaluate(DETENT) == 1, f"tab {name} shows, still a quarter")
     same("after tab taps")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 0, "tap on the open tab collapses")
-    same("collapsed")
-    g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 2, "tap again opens Ski at medium")
-    same("medium")
-
-    # drags on the header: slow ones land on the nearest detent, flicks go one detent their way, fast ones may go to the end
-    def drags(note):
-        ds = [float(x) for x in g.get_attribute("#panel", "data-detents").split()]
-        print(f"   detents ({note}):", ds)
-        head = lambda: g.evaluate("() => document.getElementById('sheet-head').getBoundingClientRect().top + 20")
-        near = lambda h: min(range(4), key=lambda i: abs(ds[i] - h))
-        g.tap("#handle"); g.wait_for_timeout(900)
-        while g.evaluate(DETENT) != 2: g.tap("#handle"); g.wait_for_timeout(900)
-        y = head(); drag(y, y + 0.3 * (ds[2] - ds[1]), 900, 30, rest=120); check(g.evaluate(DETENT) == 2, f"{note}: slow short drag down: back to medium")
-        y = head(); drag(y, y - 0.7 * (ds[3] - ds[2]), 900, 30, rest=120); check(g.evaluate(DETENT) == 3, f"{note}: slow long drag up: large")
-        y = head(); drag(y, y + 40, 60, 5); check(g.evaluate(DETENT) == 2, f"{note}: flick down from large: medium")
-        y = head(); drag(y, y - 40, 60, 5); check(g.evaluate(DETENT) == 3, f"{note}: flick up from medium: large")
-        same(f"{note}, large")
-        y = head(); drag(y, y + 40, 60, 5); y = head(); drag(y, y + 40, 60, 5); check(g.evaluate(DETENT) == 1, f"{note}: two flicks down from large: small")
-        same(f"{note}, small")
-        y = head(); drag(y, y + 40, 50, 5); check(g.evaluate(DETENT) == 0, f"{note}: flick down from small: collapsed")
-        same(f"{note}, collapsed")
-        y = g.evaluate("() => document.getElementById('handle').getBoundingClientRect().top + 8"); drag(y, y - 130, 40, 5)
-        check(g.evaluate(DETENT) == 3, f"{note}: very fast flick up from collapsed: large")
-        y = head(); drag(y, y + 250, 1200, 40, rest=150); d = g.evaluate(DETENT)
-        check(d == near(ds[3] - 250), f"{note}: slow drag down 250 px from large: nearest ({d})")
-        y = head(); drag(y, y - 1.6 * (ds[3] - ds[2]) - 40, 160, 10); check(g.evaluate(DETENT) == 3 and g.evaluate(HEIGHT) == round(ds[3]), f"{note}: pull past large rubber-bands back")
-    drags("no bar")
-    # the pill: swipe up from it drags the sheet
+    check(g.evaluate(HEIGHT) == round(ds[0]), "collapsed: grabber and tabs only"); same("collapsed")
+    g.tap("#tabbar button:has-text('Resorts')"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 1 and g.inner_text("#sheet-title") == "Resorts", "tab tap while collapsed: a quarter with that tab")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900)
-    if g.evaluate(DETENT) != 0: g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(900)
-    yp = g.evaluate("() => document.getElementById('tabbar').getBoundingClientRect().top + 30"); drag(yp, yp - 120, 80, 6)
-    check(g.evaluate(DETENT) >= 1, "swipe up on the pill lifts the sheet")
-    # grabber tap: next larger
-    d0 = g.evaluate(DETENT); g.tap("#handle"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == min(d0 + 1, 3) if d0 < 3 else 2, "grabber tap: next size")
-    same("after all drags")
-    g.tap("#tabbar button:has-text('Weather')"); g.wait_for_timeout(2500); drags("weather bar up"); same("weather bar, after drags")
 
-    # Weather (open since the drags): a layer came on, its time bar is in the sheet
-    check(g.evaluate("() => !document.getElementById('sheet-dock').hidden && !!document.querySelector('#sheet-dock .wx-dock')"), "Weather: time bar in the sheet")
+    head = lambda: g.evaluate("() => document.getElementById('sheet-head').getBoundingClientRect().top + 20")
+    grab = lambda: g.evaluate("() => document.getElementById('handle').getBoundingClientRect().top + 8")
+    tabs_y = lambda: g.evaluate("() => document.getElementById('tabbar').getBoundingClientRect().top + 30")
+    near = lambda h: min(range(3), key=lambda i: abs(ds[i] - h))
+    y = head(); drag(y, y + 0.3 * (ds[1] - ds[0]), 900, 30, rest=120); check(g.evaluate(DETENT) == 1, "slow short drag down: back to a quarter")
+    y = head(); drag(y, y - 0.6 * (ds[2] - ds[1]), 900, 30, rest=120); check(g.evaluate(DETENT) == 2, "slow long drag up: full")
+    check(g.evaluate(COVERED), "full: the sheet covers the map buttons"); same("full")
+    y = head(); drag(y, y + 40, 60, 5); check(g.evaluate(DETENT) == 1, "flick down from full: a quarter")
+    same("quarter")
+    y = head(); drag(y, y - 40, 60, 5); check(g.evaluate(DETENT) == 2, "flick up from a quarter: full")
+    y = head(); drag(y, y + 40, 60, 5); y = head(); drag(y, y + 40, 50, 5); check(g.evaluate(DETENT) == 0, "two flicks down from full: collapsed")
+    y = grab(); drag(y, y - 40, 60, 5); check(g.evaluate(DETENT) == 1, "flick up on the grabber from collapsed: a quarter")
+    y = head(); drag(y, y + 40, 50, 5)
+    y = tabs_y(); drag(y, y - 160, 40, 6); check(g.evaluate(DETENT) == 2, "very fast flick up on the tab row from collapsed: full")
+    y = head(); drag(y, y + 0.7 * (ds[2] - ds[1]), 1200, 40, rest=150); check(g.evaluate(DETENT) == near(ds[2] - 0.7 * (ds[2] - ds[1])), "slow drag down from full: nearest")
+    g.tap("#tabbar button:has-text('Ski')") if g.evaluate(DETENT) else None; g.wait_for_timeout(900)
+    y = tabs_y(); drag(y, y - 60, 80, 6); check(g.evaluate(DETENT) == 1, "swipe up on the tab row lifts the sheet")
+    y = head(); drag(y, y - 1.6 * (ds[2] - ds[1]), 160, 10); check(g.evaluate(DETENT) == 2 and g.evaluate(HEIGHT) == round(ds[2]), "pull past full rubber-bands back")
+    g.tap("#handle"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 1, "grabber tap at full: a quarter")
+    g.tap("#handle"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 2, "grabber tap at a quarter: full")
+    same("after all drags")
+
+    # Weather: a layer comes on, its time bar heads the Weather page and fits the quarter sheet
+    g.tap("#tabbar button:has-text('Weather')"); g.wait_for_timeout(300); g.tap("#handle"); g.wait_for_timeout(2500)
+    check(g.evaluate(DETENT) == 1, "Weather at a quarter")
     check(g.evaluate("() => !!document.querySelector('[data-wx][aria-pressed=true]')"), "Weather: a weather layer is on")
-    same("weather dock up")
-    # Layers pop-up
+    check(g.evaluate("""() => { const d = document.querySelector('#sheet-dock .wx-dock'), t = document.getElementById('tabbar'); if (!d) return false;
+      const r = d.getBoundingClientRect(); return r.height > 40 && r.top >= document.getElementById('panel').getBoundingClientRect().top && r.bottom <= t.getBoundingClientRect().top + 1; }"""), "Weather: the time bar shows whole above the tabs at a quarter")
+    g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(600)
+    check(g.evaluate("() => { const d = document.querySelector('#sheet-dock .wx-dock'); return !d || !d.offsetHeight; }"), "Ski: no weather bar")
+    same("weather layer on")
     g.tap("#layers-btn"); g.wait_for_timeout(600); check(g.is_visible("#settings"), "Layers pop-up opens")
-    same("pop-up open")
     g.tap("#layers-btn"); g.wait_for_timeout(400); check(not g.is_visible("#settings"), "Layers button closes it")
-    # search
-    g.tap("#sheet-search"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 3 and g.is_visible("#search"), "search: large with the box")
-    g.tap("#search-cancel"); g.wait_for_timeout(900); check(g.inner_text("#sheet-title") == "Weather", "search cancel: back to Weather")
+    g.tap("#sheet-search"); g.wait_for_timeout(900); check(g.evaluate(DETENT) == 2 and g.is_visible("#search"), "search: full with the box")
+    g.tap("#search-cancel"); g.wait_for_timeout(900); check(g.inner_text("#sheet-title") == "Ski" and g.evaluate(DETENT) == 1, "search cancel: back to Ski at a quarter")
     same("after search")
     b.close()
 
     b, g, drag, labels = run(p, public=True)
     print("public tabs:", labels)
-    check("Activities" not in labels and labels[:4] == ["Ski", "Weather", "Resorts", "Routes"], "public pill: no Activities")
+    check("Activities" not in labels and labels == ["Ski", "Weather", "Resorts", "Routes"], "public tabs: no Activities")
     b.close()
 
 check(not errors, "no page errors" + (": " + " | ".join(errors) if errors else ""))

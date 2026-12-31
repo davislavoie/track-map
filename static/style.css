@@ -402,28 +402,38 @@ html[data-public] #totals, html[data-public] #list { display: none; }
 @media (min-width: 721px) { .wx-opts-here { display: none !important; } }   /* the bar at the bottom of the map has them */
 #tabbar, #sheet-head, #sheet-dock, #search-cancel { display: none; }
 
-/* ---------- phone: Find My-style floating tab pill and card sheet (FINAL-SPEC.md, sheet.js) ----------
-   NEVER MOVE THE MAP BUTTONS (Davis, 31 Dec): they are fixed to the screen; the sheet and pop-ups may cover them, nothing slides or reflows. */
-:root { --pz: calc(70px + max(env(safe-area-inset-bottom) - 12px, 10px)); --pill-b: max(calc(env(safe-area-inset-bottom) - 12px), 10px); }   /* the pill zone */
+/* ---------- phone: one Find My-style sheet (sheet.js, Davis 31 Dec) ----------
+   The tab row IS the bottom of the sheet: collapsed, the sheet is a floating glass pill (grabber + tabs); pulled up, the same shape grows
+   upward with the tabs pinned at its bottom. #sheet-wrap is the fixed frame (inset, round, clips); the card inside moves with transform only.
+   It sits ABOVE the map buttons and covers them when raised; the buttons themselves NEVER move (Davis, 31 Dec). */
+:root { --wrap-b: max(calc(env(safe-area-inset-bottom) - 14px), 8px); --tabs-h: 62px; }
 @media (max-width: 720px) {
-  :root { --glass: rgb(250 250 247 / .86); --glass-line: rgb(0 0 0 / .07); --tab-on: rgb(0 0 0 / .06); --tab-ink: #1d4a5c; --tab-gold: #a5680a;
-    --blur: blur(24px) saturate(1.6); --sheet-shadow: 0 8px 30px rgb(0 0 0 / .2); }
+  :root { --card: rgb(250 250 247 / .97); --glass: rgb(250 250 247 / .86); --glass-line: rgb(0 0 0 / .07); --tab-on: rgb(0 0 0 / .06); --tab-ink: #1d4a5c; --tab-gold: #a5680a;
+    --blur: blur(20px) saturate(1.6); --sheet-shadow: 0 8px 30px rgb(0 0 0 / .22); }
   #map { position: absolute; }   /* a fixed #map is a stacking context that keeps map cards under the sheet */
 
+  #sheet-wrap { position: fixed; z-index: 5; left: 8px; right: 8px; bottom: var(--wrap-b); height: var(--sheet-full, 80vh); border-radius: 34px; overflow: hidden;
+    pointer-events: none; transform: translateZ(0); }
   #panel {
-    top: auto; left: 8px; right: 8px; bottom: 0; width: auto; height: var(--sheet-large, 80vh); z-index: 2;
-    border-radius: 26px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-    border: .5px solid var(--glass-line); box-shadow: var(--sheet-shadow); transition: none; will-change: transform; touch-action: none; opacity: 1 !important;
+    position: absolute; inset: 0; width: auto; height: auto; top: 0; left: 0; right: 0; bottom: 0; z-index: auto; pointer-events: auto;
+    border-radius: 34px; background: var(--card); box-shadow: inset 0 0 0 .5px var(--glass-line); transition: none; will-change: transform; touch-action: none; opacity: 1 !important;
   }
-  #panel > section { overflow: hidden; padding-bottom: calc(var(--pz) + 12px); }
+  #panel > section { overflow: hidden; padding-bottom: calc(var(--tabs-h) + 12px + var(--kb, 0px)); }
   #panel.at-top > section { overflow-y: auto; touch-action: pan-y; }
-  #panel > .feature-tab { padding: 4px 18px calc(var(--pz) + 12px); }
-  .handle { display: flex; justify-content: center; align-items: flex-start; height: 22px; padding-top: 6px; box-sizing: border-box; flex: none; cursor: grab; touch-action: none; }
+  #panel > .feature-tab { padding: 4px 18px calc(var(--tabs-h) + 12px + var(--kb, 0px)); }
+  .handle { display: flex; justify-content: center; align-items: flex-start; height: 16px; padding-top: 6px; box-sizing: border-box; flex: none; cursor: grab; touch-action: none; }
   .handle span { width: 36px; height: 5px; border-radius: 3px; background: rgb(127 127 127 / .45); }
-  #sheet-dock { display: block; flex: none; margin: 0 6px 4px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); max-height: 40vh; overflow-y: auto; }
-  #sheet-dock[hidden] { display: none; }
-  #sheet-head { display: flex; align-items: center; gap: 8px; padding: 2px 14px 8px 20px; flex: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  #sheet-title { margin: 0 auto 0 0; font-size: 28px; font-weight: 700; line-height: 1.15; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the tab row: pinned to the frame's bottom, over the card, the same surface (no border or shadow of its own) */
+  #tabbar { display: flex; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); padding: 4px 6px 6px; gap: 2px; box-sizing: border-box; z-index: 1;
+    pointer-events: auto; background: var(--card); touch-action: none; -webkit-user-select: none; user-select: none; }
+  #tabbar button { flex: 1; min-width: 0; border: 0; border-radius: 26px; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font-size: 10.5px; font-weight: 600; color: var(--tab-ink); }
+  #tabbar button[aria-selected="true"] { background: var(--tab-on); color: var(--tab-gold); }
+  #tabbar svg { width: 24px; height: 24px; }
+  #tabbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  #sheet-head { display: flex; align-items: center; gap: 8px; padding: 0 14px 8px 20px; flex: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #sheet-title { margin: 0 auto 0 0; font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hbtn { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--tab-on); color: var(--text); }
   .hbtn[hidden] { display: none; }
   .hbtn.gold { background: var(--sun-solid); color: var(--on-sun); }
@@ -437,20 +447,30 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .searchbar { padding: 4px 12px 4px 6px; } .searchbar input { font-size: 16px; }   /* smaller makes iPhones zoom in */
   .stats { grid-template-columns: repeat(3, 1fr); } .stats dd { font-size: 16px; }
 
-  /* the tab pill; route editing swaps it for its own bar in the same place (setToolbar) */
-  #tabbar { display: flex; position: fixed; z-index: 3; left: 16px; right: 16px; bottom: var(--pill-b); height: 62px; padding: 4px; gap: 2px; box-sizing: border-box;
-    border-radius: 31px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: .5px solid var(--glass-line);
-    box-shadow: var(--sheet-shadow); touch-action: none; -webkit-user-select: none; user-select: none; }
-  #tabbar button { flex: 1; min-width: 0; border: 0; border-radius: 27px; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    font-size: 10.5px; font-weight: 600; color: var(--tab-ink); }
-  #tabbar button[aria-selected="true"] { background: var(--tab-on); color: var(--tab-gold); }
-  #tabbar svg { width: 24px; height: 24px; }
-  #tabbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  body:has(#toolbar:not([hidden])) #tabbar { display: none; }
-  #topbar { left: 16px; right: 16px; top: auto; bottom: var(--pill-b); z-index: 3; padding: 0; }
-  #topbar:has(#toolbar[hidden]) { display: none; }
+  /* bars inside the sheet, each on its own page: the weather bar is the top of the Weather tab (in place of its title, so it fits the
+     quarter sheet), Sun & Moon's graph on its page, route stats on Routes; anything else on every page */
+  #sheet-dock { display: block; flex: none; margin: 0 8px 6px; }
+  #sheet-dock[hidden], #sheet-dock .dock-gap { display: none; }
+  body:not(.page-weather) #sheet-dock > [data-dock-key="weather"], body:not(.page-sky) #sheet-dock > [data-dock-key="sky"], body:not(.tab-plan) #sheet-dock > [data-dock-key="routes"] { display: none; }
+  body.page-weather:not(.searching) #panel:has(#sheet-dock [data-dock-key="weather"]) #sheet-head { display: none; }
+  #sheet-dock > * { border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); }
+  #sheet-dock .wx-dock { padding: 6px 12px 8px; gap: 2px; }
+  #sheet-dock :is(.wx-step, .wx-sub, .wx-opts) { display: none; }
+  #sheet-dock .wx-icon { width: 30px; height: 30px; }
+  #sheet-dock .wx-play { width: 36px; height: 36px; flex: none; }
+  #sheet-dock .wx-bar { height: 8px; }
+  #sheet-dock .wx-bar-n { font-size: 10.5px; }
 
-  /* map buttons: one glass capsule (Layers · Locate · 3D) and the compass, top right */
+  /* route editing: its bar takes the tab row's place, in the sheet */
+  #topbar { position: fixed; left: 8px; right: 8px; top: auto; bottom: var(--wrap-b); z-index: 6; padding: 0; }
+  #topbar:has(#toolbar[hidden]) { display: none; }
+  body:has(#toolbar:not([hidden])) #tabbar { visibility: hidden; }
+  #toolbar .rt-toolbar { height: var(--tabs-h); border-radius: 0 0 34px 34px; padding: 0 8px 4px; background: var(--card); box-shadow: none; }
+  #toolbar .rt-toolbar button { height: 50px; border-radius: 25px; }
+  #toolbar .rt-toolbar .rt-primary { border-radius: 25px; margin-left: 2px; }
+  .rt-building #sheet-add { display: none; }
+
+  /* map buttons: one glass capsule (Layers · Locate · 3D) and the compass, top right; static, so they may keep their blur */
   .round-stack { right: 10px; gap: 8px; }
   #map-top { top: calc(env(safe-area-inset-top) + 10px); }
   #map-top .round-pair { display: none; }
@@ -460,7 +480,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .glass-stack .round + .round { border-top: .5px solid rgb(127 127 127 / .35); }
   .glass-stack .round.on, .glass-stack .round[aria-pressed="true"] { background: none; color: var(--sun-text); }
   #compass { width: 44px; height: 44px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 2px 12px rgb(0 0 0 / .2); }
-  :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(var(--pz) + 22px); }   /* fixed: above the collapsed sheet, never moves */
+  :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: calc(var(--wrap-b) + 84px); }   /* just above the collapsed sheet; never moves */
   .maplibregl-ctrl-bottom-left { left: 0; }
 
   /* the Layers pop-up springs out of its button, to the left of the capsule; tap the map or the button to close */
@@ -474,7 +494,7 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .tiles { grid-template-columns: repeat(4, 1fr); gap: 10px 4px; }
   .tile { font-size: 11.5px; } .tile img { width: 52px; height: 52px; border-radius: 12px; }
 
-  /* bars marked data-full (webcam viewer): the whole screen, over the sheet and pill, until closed */
+  /* bars marked data-full (webcam viewer): the whole screen, over the sheet, until closed */
   #dock { left: 0; right: 0; top: 0; bottom: 0; z-index: 8; border-radius: 0; max-height: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
   .legend { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; left: 10px; right: auto; max-width: 46vw; max-height: 24vh; font-size: 11px; background: none; box-shadow: none; padding: 0; }
@@ -482,29 +502,15 @@ html[data-public] #totals, html[data-public] #list { display: none; }
   .legend:not(.open) > div { display: none; }
   .legend.open { background: var(--surface); box-shadow: var(--shadow); padding: 8px 10px 10px; border-radius: 14px; }
   .legend.open .legend-chip { margin-bottom: 8px; box-shadow: none; background: var(--surface-2); }
-  /* map cards: a card of their own above the pill, over the sheet. The route menu and the hover tip keep their place. */
-  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(var(--pz) + 4px); width: auto; max-width: none !important; transform: none !important; z-index: 4; }
+  /* map cards: a card of their own just above the collapsed sheet, over everything. The route menu and the hover tip keep their place. */
+  .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(var(--wrap-b) + 84px); width: auto; max-width: none !important; transform: none !important; z-index: 6; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-tip { display: none; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-content { flex: 1; min-width: 0; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; padding: 14px 16px; font-size: 14px; }
   .maplibregl-popup:not(.rt-menu-pop):not(.track-tip) .maplibregl-popup-close-button { width: 44px; height: 44px; font-size: 26px; line-height: 44px; }
 }
 @media (max-width: 720px) and (prefers-color-scheme: dark) {
-  :root { --glass: rgb(28 30 34 / .82); --glass-line: rgb(255 255 255 / .08); --tab-on: rgb(255 255 255 / .12); --tab-ink: rgb(235 235 245 / .7); --tab-gold: #f5b03a; --sheet-shadow: 0 8px 30px rgb(0 0 0 / .35); }
+  :root { --card: rgb(30 32 36 / .97); --glass: rgb(28 30 34 / .82); --glass-line: rgb(255 255 255 / .08); --tab-on: rgb(255 255 255 / .12); --tab-ink: rgb(235 235 245 / .7); --tab-gold: #f5b03a; --sheet-shadow: 0 8px 30px rgb(0 0 0 / .4); }
 }
+@media (min-width: 721px) { #sheet-wrap { display: contents; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(.4); } }
 @media (prefers-reduced-motion: reduce) { .settings { animation: none !important; } }
-@media (max-width: 720px) {   /* bars in the sheet's strip: compact, so the collapsed sheet leaves the map free */
-  #sheet-dock .wx-dock { padding: 6px 12px 8px; gap: 2px; }
-  #sheet-dock :is(.wx-step, .wx-sub) { display: none; }
-  #sheet-dock .wx-opts { display: none; }
-  #sheet-dock .wx-icon { width: 30px; height: 30px; }
-  #sheet-dock .wx-play { width: 36px; height: 36px; flex: none; }
-  #sheet-dock .wx-bar { height: 8px; }
-  #sheet-dock .wx-bar-n { font-size: 10.5px; }
-}
-@media (max-width: 720px) {   /* route editing: its bar takes the pill's place and shape */
-  #toolbar .rt-toolbar { height: 62px; border-radius: 31px; padding: 0 6px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: .5px solid var(--glass-line); box-shadow: var(--sheet-shadow); }
-  #toolbar .rt-toolbar button { height: 50px; border-radius: 25px; }
-  .rt-building #sheet-add { display: none; }
-  #toolbar .rt-toolbar .rt-primary { border-radius: 25px; margin-left: 2px; }
-}

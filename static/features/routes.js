@@ -118,7 +118,7 @@ export async function init(ctx) {
   const sportOf = k => L.PROFILES.find(p => p.key === k)?.label || '';
   const point = (lat, lon, more) => ({ lat: +lat.toFixed(6), lon: +lon.toFixed(6), ...more });
 
-  const el = ctx.addTab({ id: 'plan', label: 'Routes', small: 150, open: 1, onShow: () => { if (!edit) view = 'list'; sync(); if (view === 'list') refreshList(); }, onHide: () => { picking = null; menu.remove(); sync(); } });
+  const el = ctx.addTab({ id: 'plan', label: 'Routes', onShow: () => { if (!edit) view = 'list'; sync(); if (view === 'list') refreshList(); }, onHide: () => { picking = null; menu.remove(); sync(); } });
   el.innerHTML = '<div id="rt-build" hidden></div><div id="rt-mine" hidden></div>';
   const build = el.querySelector('#rt-build'), mine = el.querySelector('#rt-mine');
 

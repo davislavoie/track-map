@@ -600,7 +600,7 @@ function drawSelected(d) {
 
 function panelPadding() {
   if (PHONE.matches) {
-    const h = sheet ? detents()[Math.min(Math.max(sheet.index, 1), 2)] : innerHeight * 0.5;   // the sheet's size once it settles, at most medium
+    const h = sheet ? detents()[1] + 30 : innerHeight * 0.3;   // above the quarter sheet
     return { top: 70, left: 30, right: 64, bottom: Math.min(h, innerHeight * 0.55) + 24 };
   }
   return { top: 80, right: 60, bottom: 60 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0), left: ui?.panelSize() === 'hidden' ? 90 : $('panel').getBoundingClientRect().right + 80 };
@@ -956,31 +956,31 @@ addEventListener('resize', () => {
 
 // ------------------------------------------------------------ phone bottom sheet (sheet.js): a floating card over the map with four
 // detents. It covers the map buttons; nothing on the map moves or resizes when it does (Davis, 30-31 Dec).
-const SHEETS = ['down', 'peek', 'half', 'full'];   // the names features use: collapsed, small, medium, large
+const SHEETS = ['down', 'peek', 'full'];   // collapsed (grabber + tabs), quarter, full. Features may still say 'half': quarter.
+const TABS_H = 62, GRAB_H = 16;   // style.css #tabbar height, the grabber strip above it
 const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' });
 document.body.append(probe);
-/** Visible card heights above the bottom of the screen, ascending (FINAL-SPEC "Detents"). */
+/** Visible card heights above the bottom of the sheet's frame (#sheet-wrap), ascending: collapsed, quarter, full (Davis, 31 Dec). */
 function detents() {
-  const cs = getComputedStyle(probe), S = parseFloat(cs.paddingBottom) || 0, T = parseFloat(cs.paddingTop) || 0, V = innerHeight;
-  const P = 62 + Math.max(S - 12, 10) + 8, dock = $('sheet-dock').hidden ? 0 : $('sheet-dock').offsetHeight;
-  const t = tabs.find(x => x.id === tab), small = t?.small ?? tabs.find(x => x.id === t?.parent)?.small ?? 150;
-  const down = P + 18 + dock, peek = Math.max(P + small, down + small - 40), half = Math.max(Math.round(V / 2), peek + 110);
-  return [down, peek, half, Math.max(V - T - 64, half + 60)];
+  const cs = getComputedStyle(probe), S = parseFloat(cs.paddingBottom) || 0, T = parseFloat(cs.paddingTop) || 0;
+  const V = (document.activeElement === $('search') ? innerHeight : visualViewport?.height) || innerHeight, B = Math.max(S - 14, 8);   // B: #sheet-wrap bottom
+  const down = GRAB_H + TABS_H, full = Math.round(V - T - 10 - B), quarter = Math.min(full - 60, Math.max(Math.round(V * 0.25) - B, down + 120));
+  return [down, quarter, full];
 }
 let sheet = null;
 const keepSheet = () => { if (PHONE.matches && sheet) localStorage.setItem('sheet', JSON.stringify({ tab: tab === 'sky' ? 'weather' : tab, i: sheet.index })); };
 function setSheet(s) {
-  const i = typeof s === 'number' ? s : SHEETS.indexOf(s);
+  const i = typeof s === 'number' ? s : s === 'half' ? 1 : SHEETS.indexOf(s);
   if (!PHONE.matches || !sheet || i < 0) return;
   if (document.activeElement === $('search') && i < 3) $('search').blur();
   sheet.go(i);
 }
 function sizeSheet() {
   if (!PHONE.matches) { $('panel').style.transform = ''; return; }
-  document.documentElement.style.setProperty('--sheet-large', `${detents()[3]}px`);
+  document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
   sheet.refresh();
 }
-function initSheet() {   // after the tabs exist (detents read the tab's small height)
+function initSheet() {   // after the tabs exist
   const p = $('panel');
   sheet = createSheet({
     el: p, detents,
@@ -995,32 +995,27 @@ function initSheet() {   // after the tabs exist (detents read the tab's small h
   });
   sheet.bind(p); sheet.bind($('tabbar'), 'grab');
   const saved = JSON.parse(localStorage.getItem('sheet') || 'null');
-  $('handle').addEventListener('click', () => { if (!sheet.wasDrag()) setSheet(sheet.index >= 3 ? 2 : sheet.index + 1); });
+  $('handle').addEventListener('click', () => { if (!sheet.wasDrag()) setSheet(sheet.index >= 2 ? 1 : sheet.index + 1); });
   $('handle').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('handle').click(); } });
-  document.documentElement.style.setProperty('--sheet-large', `${detents()[3]}px`);
-  sheet.go(saved?.i ?? 1, { instant: true });
+  document.documentElement.style.setProperty('--sheet-full', `${detents()[2]}px`);
+  sheet.go(Math.min(saved?.i ?? 1, 2), { instant: true });
   addEventListener('resize', () => { clearTimeout(sizeSheet.t); sizeSheet.t = setTimeout(sizeSheet, 60); });
   PHONE.addEventListener('change', () => { sizeSheet(); if (PHONE.matches) sheet.go(sheet.index, { instant: true }); });
-  new ResizeObserver(() => PHONE.matches && sheet.refresh()).observe($('sheet-dock'));
+  visualViewport?.addEventListener('resize', () => { if (document.activeElement !== $('search')) { clearTimeout(sizeSheet.t); sizeSheet.t = setTimeout(sizeSheet, 60); } });
   if (!PHONE.matches) p.style.transform = '';
 }
-// Phone search: the sheet's top stays in view with the box on it, results under it, the keyboard over the rest. iOS scrolls the page
-// to show a focused input (while the sheet is still low) and then the box ends up off screen; the visual viewport says what is
-// really visible, so the sheet follows it and the page scroll is undone.
+// Phone search: the sheet goes full with the box at its top; the keyboard covers the bottom, so the list gets that much room at its end.
+// iOS scrolls the page to show a focused input: undo it (the sheet is fixed to the screen anyway).
 (() => {
   const p = $('panel'), vv = window.visualViewport;
   const fit = () => {
     if (document.activeElement !== $('search') || !PHONE.matches) return;
     if (scrollY) scrollTo(0, 0);
-    // the top follows what is visible; the card runs on to the bottom of the screen and the keyboard covers it (no strip of map
-    // between them), with room at the end so the last results can still be scrolled up above the keyboard
-    const top = (vv ? vv.offsetTop : 0) + 8, covered = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
-    Object.assign(p.style, { top: `${top}px`, bottom: 'auto', height: `${innerHeight - top + (vv ? vv.offsetTop : 0)}px`, transition: 'none', borderRadius: '18px 18px 0 0', paddingBottom: `${covered}px` });
+    p.style.setProperty('--kb', `${vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0}px`);
   };
-  const unfit = () => { ['top', 'bottom', 'height', 'transition', 'borderRadius', 'paddingBottom'].forEach(k => { p.style[k] = ''; }); };
   $('search').addEventListener('focus', () => { if (!PHONE.matches) return reveal(); setSheet('full'); fit(); setTimeout(fit, 350); });
   // later, not at once: on Android a tap on a result takes the focus first, and a sheet that moves under the finger loses the click
-  $('search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('search')) { unfit(); if (scrollY) scrollTo(0, 0); } }, 300));
+  $('search').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('search')) { p.style.removeProperty('--kb'); if (scrollY) scrollTo(0, 0); } }, 300));
   vv?.addEventListener('resize', fit);
   vv?.addEventListener('scroll', fit);
 })();
@@ -1066,7 +1061,7 @@ const TAB_ICONS = {
   plan: TI('<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7 17c5-1 2-7 6-8s3-2 4-2.5" stroke-dasharray="2.5 2.5"/>'),
   activities: TI('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
 };
-const tabs = [{ id: 'activities', label: 'Activities', small: 150 }];   // on the public map: only the search results, without a button
+const tabs = [{ id: 'activities', label: 'Activities' }];   // on the public map: only the search results, without a button
 const HOME = MINE ? 'activities' : 'ski';
 let tab = 'activities';
 const savedSheet = JSON.parse(localStorage.getItem('sheet') || 'null');
@@ -1081,7 +1076,7 @@ function renderTabs() {
   $('tabs').innerHTML = tabs.filter(inPill).map(x => `<button role="tab" data-tab="${x.id}" aria-selected="${x.id === tab}">${esc(x.label)}</button>`).join('');
   $('tabbar').innerHTML = tabs.filter(inPill).map(x => `<button role="tab" type="button" data-tab="${x.id}" aria-selected="${x.id === pillTab()}">${TAB_ICONS[x.id] || ''}<span>${esc(x.label)}</span></button>`).join('');
   const searching = document.body.classList.contains('searching');
-  document.body.className = document.body.className.replace(/\btab-\S+/g, '').trim(); document.body.classList.add(`tab-${pillTab()}`);
+  document.body.className = document.body.className.replace(/\b(tab|page)-\S+/g, '').trim(); document.body.classList.add(`tab-${pillTab()}`, `page-${tab}`);
   $('sheet-title').textContent = searching ? 'Search' : t?.label || '';
   $('sheet-back').hidden = searching || !t?.parent;
   $('sheet-add').hidden = searching || tab !== 'plan' || !$('pill-create-route');
@@ -1089,7 +1084,7 @@ function renderTabs() {
 /** Something opened in the panel: bring it back if it was hidden (F or the edge tab); on a phone, lift a collapsed sheet. */
 function reveal() {
   if (ui?.panelSize() === 'hidden') ui.setPanel('normal');
-  if (PHONE.matches && sheet?.index === 0) setSheet(tabs.find(t => t.id === pillTab())?.open ?? 2);
+  if (PHONE.matches && sheet?.index === 0) setSheet(1);
 }
 /** Computer, nothing open: back to just the small search button. */
 function fold() { if (!PHONE.matches && !state.selected && tab === 'activities' && !$('search').value && ui?.panelSize() === 'normal') ui.setPanel('hidden'); }
@@ -1107,7 +1102,7 @@ function showTab(id) {
   to.onShow?.();
   if (!state.selected) placeMarkers(); // they'd be in the way of planning
   renderTabs();
-  if (PHONE.matches && sheet) { sheet.refresh(); keepSheet(); }   // its small height may differ
+  if (PHONE.matches && sheet) keepSheet();
 }
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -1116,12 +1111,11 @@ $('tabs').addEventListener('click', e => {
   if (b.dataset.tab === tab && state.selected) navigate(null); else showTab(b.dataset.tab);
   reveal();
 });
-// Pill taps (FINAL-SPEC "Tap rules"): collapsed opens to the tab's own size; another tab keeps the size; the open tab collapses,
-// tapped again it reopens. A swipe that started on the pill is a drag of the sheet, not a tap.
+// Tab taps: collapsed opens to a quarter; another tab keeps the size; the open tab collapses, tapped again it reopens. A swipe that started on the pill is a drag of the sheet, not a tap.
 $('tabbar').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || sheet?.wasDrag()) return;
-  const id = b.dataset.tab, t = tabs.find(x => x.id === id), open = t?.open ?? 2;
+  const id = b.dataset.tab, open = 1;
   phoneStart = null;
   if (document.body.classList.contains('searching')) endSearch(false);
   if (id === pillTab() && !(id === 'activities' && state.selected) && tab === id) { setSheet(sheet.index === 0 ? open : 0); return; }
@@ -1198,13 +1192,12 @@ const ctx = {
   onMapHold(fn) { holdHandlers.push(fn); },
   mapHold(e) { return holdHandlers.some(fn => fn(e)); },
   /** Add a page to the panel. Returns its <section>; fill it yourself. hidden: no tab button, opened with showTab(id). */
-  // icon: the pill's (TAB_ICONS by id); small: px of the small detent over the pill zone; open: detent a pill tap opens (2 medium,
-  // 1 small); parent: a sub-page (Sun & Moon in Weather) that lights its parent's tab and gets a back button.
-  addTab({ id, label, onShow, onHide, hidden = false, small, open, parent }) {
+  // parent: a sub-page (Sun & Moon in Weather) that lights its parent's tab and gets a back button. The tab's icon: TAB_ICONS by id.
+  addTab({ id, label, onShow, onHide, hidden = false, parent }) {
     const el = document.createElement('section');
     el.id = `tab-${id}`; el.className = 'feature-tab'; el.hidden = true;
     $('panel').append(el);
-    tabs.push({ id, label, el, onShow, onHide, hidden, small, open, parent });
+    tabs.push({ id, label, el, onShow, onHide, hidden, parent });
     const order = ['ski', 'weather', 'resorts', 'plan', 'activities', 'segments', 'stats'], at = t => (order.indexOf(t.id) + 1) || 99;
     tabs.sort((x, y) => at(x) - at(y));
     renderTabs();

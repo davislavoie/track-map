@@ -138,12 +138,12 @@ export function createUi({ map, state, esc, $, PHONE, layers, setLayer, setBase,
   PHONE.addEventListener('change', () => { const all = [...docks]; docks.clear(); all.forEach(([k, d]) => setDock(d, k)); });
   // Several bars can be up at once (weather layer, Sun & Moon, route stats, fly-through): each has a key, the newest is at the bottom.
   const docks = new Map();
-  // Phone: bars go in a strip at the top of the sheet (#sheet-dock, shown on every tab; the sheet's lowest size grows to show it),
-  // except data-full ones (webcam viewer), which cover the whole screen until closed.
+  // Phone: bars go in the sheet under its header (#sheet-dock); style.css shows each on its own page (weather on Weather, Sun & Moon on
+  // its page, route stats on Routes, the rest everywhere). data-full ones (webcam viewer) cover the whole screen until closed.
   function setDock(el, key = 'main') {
     if (el && docks.get(key) === el && el.isConnected) return;   // the same bar again (it re-renders itself): keep its place
     docks.delete(key);
-    if (el) docks.set(key, el);
+    if (el) { docks.set(key, el); el.dataset.dockKey = key; }
     const phone = PHONE.matches, all = [...docks.values()], strip = phone ? all.filter(d => !d.hasAttribute('data-full')) : [], main = all.filter(d => !strip.includes(d));
     const fill = (box, list) => { box.replaceChildren(...list.flatMap((d, i) => (i ? [Object.assign(document.createElement('hr'), { className: 'dock-gap' }), d] : [d]))); box.hidden = !list.length; };
     fill($('dock'), main); fill($('sheet-dock'), strip);

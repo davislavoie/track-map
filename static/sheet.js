@@ -48,28 +48,32 @@ export function velocity(samples, now) {
 export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, enabled = () => true, viewport = () => innerHeight }) {
   let ds = detents(), idx = 0, h = ds[0], anim = 0, spring = null, g = null, last = 0, dragEnd = 0;
   const top = () => ds.at(-1);
-  function paint() {
+  // one transform write per frame: drags queue it (paint), the spring writes in its own frame (write). No layout reads here.
+  let raf = 0, atTop = null;
+  function write() {
+    cancelAnimationFrame(raf); raf = 0;
     el.style.transform = `translate3d(0,${(top() - h).toFixed(1)}px,0)`;
-    el.classList.toggle('at-top', idx === ds.length - 1 && !g && !anim);
+    const t = idx === ds.length - 1 && !g && !anim;
+    if (t !== atTop) { atTop = t; el.classList.toggle('at-top', t); }   // the list scrolls only at the top detent
     onMove?.(h);
   }
+  const paint = () => { if (!raf) raf = requestAnimationFrame(write); };
   function stop() { cancelAnimationFrame(anim); anim = 0; spring = null; }
   function go(i, { v = 0, params = TAP, instant = false } = {}) {
     ds = detents();
     idx = Math.max(0, Math.min(ds.length - 1, i));
     const target = ds[idx];
     stop();
-    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { h = target; paint(); onSettle?.(idx); return; }
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { h = target; write(); onSettle?.(idx); return; }
     spring = { x: h, v };
     let t0 = performance.now();
     const frame = now => {
       const dt = Math.max(0, (now - t0) / 1000); t0 = now;
       const done = springStep(spring, target, dt, params);
-      h = spring.x; paint();
-      if (done) { anim = 0; spring = null; paint(); onSettle?.(idx); } else anim = requestAnimationFrame(frame);
+      h = spring.x;
+      if (done) { anim = 0; spring = null; write(); onSettle?.(idx); } else { anim = requestAnimationFrame(frame); write(); }
     };
     anim = requestAnimationFrame(frame);
-    paint();
   }
   // the finger's height → what shows: rubber band past both ends
   const shown = raw => {
@@ -107,7 +111,7 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, en
   function end(t) {
     if (!g) return;
     const d = g; g = null;
-    if (!d.sheet) { if (d.list) last = performance.now(); paint(); return; }
+    if (!d.sheet) { if (d.list) last = performance.now(); return; }
     dragEnd = performance.now();
     const v = velocity(d.samples, t);
     go(pickDetent(h, v, ds, d.start), { v, params: Math.abs(v) >= MIN_FLING ? FLING : TAP });
@@ -131,9 +135,9 @@ export function createSheet({ el, grabs, scroller, detents, onSettle, onMove, en
     });
   };
   return {
-    bind, go, paint,
+    bind, go, paint: write,
     /** Detents changed (resize, a dock, another tab): keep the index, glide to its new height. */
-    refresh(instant = false) { const was = ds; ds = detents(); if (instant || !was.length) { h = ds[idx]; paint(); } else if (!g) go(idx); },
+    refresh(instant = false) { const was = ds; ds = detents(); if (instant || !was.length) { h = ds[idx]; write(); } else if (!g && ds[idx] !== was[idx]) go(idx); },
     get index() { return idx; }, get height() { return h; }, get dragging() { return !!g?.sheet; }, get moving() { return !!anim; },
     /** True right after a drag: a click that ends it is not a tap. */
     wasDrag: () => performance.now() - dragEnd < 400,
