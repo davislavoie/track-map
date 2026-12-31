@@ -126,7 +126,7 @@ export function style(base, o) {
       s.layers.push({ id: 'photo', type: 'raster', source: 'photo', minzoom: 11, paint: { 'raster-saturation': -1, 'raster-contrast': .45, 'raster-brightness-min': .03, 'raster-brightness-max': .76, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 1], 'raster-fade-duration': 120 } });
     }
   } else if (base === 'satellite' || base === 'mono') {
-    const mono = base === 'mono', look = mono ? { 'raster-saturation': -1, 'raster-contrast': .35, 'raster-brightness-max': .96 } : { 'raster-saturation': -.28, 'raster-brightness-max': .9 };
+    const mono = base === 'mono', look = mono ? { 'raster-saturation': -1, 'raster-contrast': .3, 'raster-brightness-min': .08, 'raster-brightness-max': 1 } : { 'raster-saturation': -.28, 'raster-brightness-max': .9 };
     s.sources.base = { type: 'raster', tiles: WORLD.tiles, tileSize: 256, maxzoom: WORLD.maxzoom, attribution: `Imagery ${WORLD.credit}` };
     s.layers.push({ id: 'base', type: 'raster', source: 'base', paint: look });   // satellite calmer, so tracks stand out; mono black and white
     if (PUBLIC) {
@@ -150,10 +150,12 @@ export function style(base, o) {
     s.sources.relief = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14, tiles: [DEM], attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' };
     // winter: deep shading that stays over the photos (their spring shadows are faint) and only thins out past zoom 14, where the
     // coarse terrain tiles would band; dark shadows and almost no white wash, so ridges and valleys stand out like on Strava's map
-    const winter = base === 'winter' || base === 'mono';   // deep shading (named winter: it came first)
-    const ex = winter ? z(8, .8, 12, .6, 14, .4, 15.5, .15) : z(8, c.shade + .15, 13, c.shade);
-    s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': ex, 'hillshade-shadow-color': winter ? 'rgba(0,0,0,.85)' : 'rgba(0,0,0,.55)',
-      'hillshade-highlight-color': winter ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.35)', 'hillshade-accent-color': winter ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.25)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
+    // mono (like Strava's 2D): sunlit slopes brightened as much as shaded ones are darkened, so it reads light, not murky (Davis, 31 Dec)
+    const winter = base === 'winter', mono = base === 'mono';
+    const ex = winter ? z(8, .8, 12, .6, 14, .4, 15.5, .15) : mono ? z(8, .65, 12, .5, 14, .35, 15.5, .15) : z(8, c.shade + .15, 13, c.shade);
+    const [shadow, light, accent] = winter ? ['rgba(0,0,0,.85)', 'rgba(255,255,255,.08)', 'rgba(0,0,0,.45)'] : mono ? ['rgba(0,0,0,.6)', 'rgba(255,255,255,.45)', 'rgba(0,0,0,.2)'] : ['rgba(0,0,0,.55)', 'rgba(255,255,255,.35)', 'rgba(0,0,0,.25)'];
+    s.layers.push({ id: 'b-relief', type: 'hillshade', source: 'relief', paint: { 'hillshade-exaggeration': ex, 'hillshade-shadow-color': shadow,
+      'hillshade-highlight-color': light, 'hillshade-accent-color': accent, 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } });
   }
   const hide = on => l => (on ? l : { ...l, layout: { ...l.layout, visibility: 'none' } });
   const over = [...contours(c, o.feet).map(hide(o.contours)), ...names(c, o.feet).map(l => l.id.startsWith('w-') ? l : hide(l.id.startsWith('r-') || l.id === 'n-road-name' ? o.roads : o.names)(l))];
