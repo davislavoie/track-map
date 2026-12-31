@@ -30,6 +30,7 @@ import requests
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
 from PIL import Image
+from rasterio.enums import Resampling
 
 from .. import fetch
 from . import _snow_grids as grids
@@ -269,6 +270,80 @@ def stamp(name: str) -> int:
         return (grids.DIR / f"{name}.tif").stat().st_mtime_ns
     except OSError:
         return 0
+
+
+# ------------------------------------------------------------ snowfall spread by height when zoomed in (an estimate)
+# The snowfall data comes in 2.5-4 km squares, so a summit and its valley share one number. Zoomed in, each square's snow is moved
+# uphill over the 10 m terrain: x exp(K * height above the terrain smoothed over ~2 km), divided by that factor's own local mean so a
+# square's total stays the same, held to half..double. K from 65 snow stations, 21-30 Dec 2026: 0.8-1.6 per km (r 0.3, mostly valley
+# stations), the cautious end taken: about +8% per 100 m.
+OROGRAPHY_K = 0.8 / 1000      # per m
+OROGRAPHY_SIGMA = 4           # 500 m cells: ~2 km
+FINE_KINDS = ("fall", "season")
+
+
+@lru_cache(maxsize=2)
+def _orography(_stamp: int):
+    """(smoothed height, local mean of the factor) on the snow grid, from the 500 m ground heights."""
+    from scipy.ndimage import gaussian_filter
+    ground = grids.read("ground")[0][0]
+    g = np.nan_to_num(ground, nan=float(np.nanmean(ground)))
+    zc = gaussian_filter(g, OROGRAPHY_SIGMA)
+    norm = gaussian_filter(np.exp(OROGRAPHY_K * (g - zc)), OROGRAPHY_SIGMA)
+    return zc.astype("float32"), norm.astype("float32")
+
+
+def _at(a: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """Bilinear values of a snow-grid array at web-mercator points (NaN outside)."""
+    from scipy.ndimage import map_coordinates
+    col = (xs - grids.TRANSFORM.c) / grids.RES - .5
+    row = (grids.TRANSFORM.f - ys) / grids.RES - .5
+    return map_coordinates(a, [row, col], order=1, mode="constant", cval=np.nan)
+
+
+def _fine_source(name: str):
+    """(array in cm, cache key) for a snowfall layer or a step of the running total."""
+    if m := re.fullmatch(r"fall_(nbm|hrrr)_(\d\d)", name):
+        steps = fall_steps(m[1])[2]
+        if int(m[2]) >= len(steps):
+            return None, None
+        names = steps[int(m[2])][1]
+        return _sum(names), ("sum", names, _mtimes(names))
+    if LAYERS.get(name, ("", ""))[1] in FINE_KINDS and (at := stamp(name)):
+        return grids.read(name)[0][0], (name, at)
+    return None, None
+
+
+@router.get("/fine/{name}/{z}/{x}/{y}.png")
+def fine_tile(name: str, z: int, x: int, y: int, units: str = Query("imperial", pattern="^(imperial|metric)$")):
+    if not (9 <= z <= 16 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise HTTPException(404, "No such tile")
+    a, key = _fine_source(name)
+    if a is None or not stamp("ground"):
+        raise HTTPException(404, "No such snowfall layer, or not downloaded yet")
+    return picture(_fine_png(name, units, z, x, y, key, stamp("ground")), "max-age=600")
+
+
+@lru_cache(maxsize=3000)
+def _fine_png(name: str, units: str, z: int, x: int, y: int, key, ground_stamp: int) -> bytes:
+    from . import terrain
+    a, _ = _fine_source(name)
+    kind = "season" if LAYERS.get(name, ("", "fall"))[1] == "season" else "fall"
+    n = 256
+    w, s_, e, nn = terrain.tile_bounds(z, x, y)
+    px = (e - w) / n
+    xs, ys = np.meshgrid(w + (np.arange(n) + .5) * px, nn - (np.arange(n) + .5) * px)
+    zc, norm = _orography(ground_stamp)
+    base, zs, nm = _at(a, xs, ys), _at(zc, xs, ys), _at(norm, xs, ys)
+    try:
+        dem = terrain._read("dem", (w, s_, e, nn), (n, n), Resampling.bilinear).astype("float32")
+        dem[(dem < -100) | (dem > 3000)] = np.nan
+    except Exception:
+        dem = np.full((n, n), np.nan, "float32")
+    f = np.clip(np.exp(OROGRAPHY_K * (dem - zs)) / nm, .5, 2.0)
+    v = base * np.where(np.isfinite(f), f, 1.0)   # no terrain here (outside the lidar): the plain value
+    v = v / (IN if units == "imperial" else 1)
+    return png(colorize(v, SCALES[kind][units], palette(kind)))
 
 
 @router.get("/layer/{name}.png")
