@@ -11,7 +11,7 @@ const ICON = {
 const ICON_OF = { peak: 'peak', saddle: 'peak', trail: 'trail', ski: 'ski', line: 'ski', resort: 'ski', parking: 'parking', trailhead: 'pin', hut: 'hut', water: 'water' };
 const svg = kind => `<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">${ICON[ICON_OF[kind]] || ICON.pin}</svg>`;
 
-const DEBOUNCE = 180;
+const DEBOUNCE = 90;   // the server answers in ~2 ms; most of the wait was this
 const PEEK = 0.34;   // about the phone sheet's middle size (a third of the screen) plus a margin
 
 export function init(ctx) {
@@ -48,12 +48,13 @@ export function init(ctx) {
         <span class="sub">${esc(p.label)}${p.ele_m != null ? ` · ${esc(fmt.elev(p.ele_m))}` : ''}</span>
       </button></li>`).join('');
   }
+  const cache = new Map();
   async function run(q) {
     const me = ++seq;
     const c = map.getCenter();
     const params = new URLSearchParams({ q, lat: c.lat.toFixed(4), lon: c.lng.toFixed(4) });
-    let data;
-    try { data = await ctx.json(`api/places?${params}`); } catch { data = null; }
+    let data = cache.get(q.toLowerCase());   // typed before (backspacing, retyping): no wait at all
+    if (!data) { try { data = await ctx.json(`api/places?${params}`); } catch { data = null; } if (data) { cache.set(q.toLowerCase(), data); if (cache.size > 200) cache.delete(cache.keys().next().value); } }
     if (me !== seq || input.value.trim() !== q) return;   // stale: the box has moved on
     results = data?.places || [];
     active = -1;
@@ -129,6 +130,11 @@ export function init(ctx) {
     hide();
     ctx.endSearch?.({ restore: false, clear: false });   // phone: search closes, the field keeps the name
     input.blur();
+    if (p.resort) {   // one of our resorts: its page in the Resorts tab (it flies there itself)
+      pin?.marker.remove(); pin = null;
+      window.dispatchEvent(new CustomEvent('trackmap:resort', { detail: p.resort }));
+      return;
+    }
     if (p.line) {   // a finder's line: the Ski tab opens it, as from a share link
       const h = `#/line/${encodeURIComponent(p.line)}`;
       if (location.hash === h) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h;

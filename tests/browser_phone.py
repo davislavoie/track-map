@@ -94,7 +94,7 @@ def run_search(g, drag, base, touch):
           "search: the band under the visual viewport (Safari 26's address pill, then the keyboard) shows sheet, not map")
     wb = vv[0]   # results must sit above the keyboard
     check(g.is_visible("#search-hint"), "search: an empty field shows a hint")
-    g.type("#search", "stowe", delay=40); g.wait_for_timeout(3000)
+    g.type("#search", "camels hump", delay=40); g.wait_for_timeout(3000)
     r = g.evaluate("() => { const b = document.querySelector('#places:not([hidden]) .place'); return b ? b.getBoundingClientRect().bottom : null; }")
     check(r is not None and r <= wb, f"search: results show between the field and the keyboard ({r})")
     check(g.evaluate(BUTTONS) == base, "map buttons and map unchanged (searching)")
@@ -102,7 +102,7 @@ def run_search(g, drag, base, touch):
     pr = g.evaluate("() => { const r = document.querySelector('#places .place').getBoundingClientRect(); return [r.x + 40, r.y + r.height / 2]; }")
     t0 = time.time(); touch("touchStart", pr[0], pr[1], t0); touch("touchMove", pr[0] + 2, pr[1] + 5, t0 + .04); touch("touchEnd", pr[0] + 2, pr[1] + 5, t0 + .09)
     g.wait_for_timeout(1500)
-    check(not g.evaluate("() => document.body.classList.contains('searching')") and g.input_value("#search").lower().startswith("stowe") and g.is_visible("#tabbar"),
+    check(not g.evaluate("() => document.body.classList.contains('searching')") and g.input_value("#search").lower().startswith("camel") and g.is_visible("#tabbar"),
           "tapping a result closes search, keeps its name, tabs back")
     g.wait_for_timeout(1200)
     check(not g.evaluate("() => [...document.querySelectorAll('.maplibregl-popup')].some(p => p.offsetHeight)"), "after a result: no card open to eat the next tap")

@@ -422,6 +422,8 @@ function renderList() {
   const gain = v.reduce((s, a) => s + (a.stats.gain || 0), 0);
   const time = v.reduce((s, a) => s + (a.stats.moving || 0), 0);
   $('totals').textContent = `${num(v.length)} ${v.length === 1 ? 'activity' : 'activities'} · ${fmt.dist(dist)} · ${fmt.elev(gain)} up · ${Math.round(time / 3600)} h`;
+  const q = $('search').value.trim();   // a search that matches no activity: no "0 activities" line, no "no match" row (the places are the answer)
+  $('totals').hidden = !!q && !v.length;
   $('list').innerHTML = v.length ? v.map(a => `
     <li><button class="item" data-id="${esc(a.id)}" style="--c:var(--c-${a.category})">
       <span class="bar"></span>
@@ -429,7 +431,7 @@ function renderList() {
       <span class="when">${fmt.date(a.start)}</span>${cover.has(a.id) ? `
       <img class="cover" loading="lazy" alt="" src="api/photos/${cover.get(a.id)}/thumbnail">` : ''}
       <span class="sub">${esc(typeLabel(a.type))} · ${fmt.dist(a.stats.distance)} · ${fmt.elev(a.stats.gain)} · ${fmt.dur(a.stats.moving)}${a.photos ? ` · ${a.photos} ${a.photos === 1 ? 'photo' : 'photos'}` : ''}</span>
-    </button></li>`).join('') : '<li class="empty">No activities match these filters.</li>';
+    </button></li>`).join('') : (q ? '' : '<li class="empty">No activities match these filters.</li>');
 }
 $('list').addEventListener('click', e => {
   const b = e.target.closest('.item');

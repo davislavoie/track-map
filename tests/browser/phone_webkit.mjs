@@ -140,7 +140,7 @@ for (const start of [1, 0]) {
   check(st.filter((d, k) => d !== 0 && st.slice(0, k).some(x => x !== 0) && st.slice(Math.max(0, k - 8), k).every(x => x === 0)).length === 0, `swipe down from search: one motion (${[...new Set(c)].slice(0, 14)})`);
 }
 // a place result drops a pin with a name and ×; one tap on × removes it
-await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'bolton valley', { delay: 30 }); await wait(2500);
+await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'camels hump', { delay: 30 }); await wait(2500);
 await g.tap('#places .place'); await wait(2200);
 check(await g.isVisible('.place-pin'), 'result: pin with its name on the map');
 await g.tap('.pin-x'); await wait(500);
@@ -157,6 +157,17 @@ await g.keyboard.type('lton valley', { delay: 20 }); await wait(2500);
     return b.isConnected; });
   check(ok, 'iOS hover events leave the touched result in place (one tap is enough)'); }
 await g.tap('#search-cancel'); await settle();
+// a resort from search opens its page in the Resorts tab, in one tap; no '0 activities' noise while searching
+await g.tap('#panel-top .searchbar'); await settle(); await g.keyboard.type('jay peak', { delay: 20 }); await wait(1500);
+{ const rows = await g.evaluate(() => [...document.querySelectorAll('#places .place')].map(b => b.innerText.replace(/\s+/g, ' ').trim()));
+  check(rows.length && /Ski resort/.test(rows[0]), `jay peak: the resort first (${rows[0]})`);
+  check(rows.filter(r => /Ski resort/.test(r)).length === 1 && !rows.some(r => /Parking/.test(r)), `jay peak: one resort row, no resort parking (${rows.length} rows)`);
+  check(!(await g.isVisible('#totals')) && !(await g.evaluate(() => /No activities match/.test(document.getElementById('list')?.textContent || ''))), 'searching: no "0 activities" line or "no match" row'); }
+await g.tap('#places .place'); await wait(2500); await settle();
+check(await g.evaluate(() => !document.body.classList.contains('searching') && document.getElementById('sheet-title')?.textContent.trim() === 'Resorts'), 'resort result: the Resorts tab');
+check(await g.evaluate(() => /Jay Peak/.test([...document.querySelectorAll('#panel section')].find(x => x.offsetHeight)?.innerText || '')), 'resort result: its page is open (Jay Peak)');
+await g.evaluate(() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input')); });
+await g.tap('#tabbar button:has-text("Ski")'); await settle();
 // a result tap
 await g.tap('#panel-top .searchbar'); await settle(); await g.type('#search', 'stowe', { delay: 30 }); await wait(2500);
 await g.tap('#places .place'); await wait(1500);
