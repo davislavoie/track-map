@@ -965,28 +965,20 @@ const SHEETS = ['down', 'peek', 'full'];   // collapsed (grabber + tabs), the mi
 const TABS_H = 62, GRAB_H = 16;   // style.css #tabbar height, the grabber strip above the card's content
 const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' });
 document.body.append(probe);
-// iOS home-screen app with the translucent status bar: the page comes out shorter than the screen by the status bar's height
-// (WebKit bug 313800), leaving a black band at the bottom (Davis, 31 Dec). Measure it; the map and everything anchored to the
-// bottom extend by it (--vgap in style.css, and the detents below).
+// iOS home-screen app with the translucent status bar (WebKit bug 313800): the page's bottom edge is unreliable. It starts
+// 59 pt short of the screen and may or may not grow to full height a moment later, sometimes without an event (Davis's logs,
+// 31 Dec: both happened). So in the home-screen app nothing is anchored to the bottom edge: the map is exactly the screen's
+// height and the sheet and Create route are placed from the top (--app-h, html.app-standalone in style.css). The screen's
+// height doesn't change, so whichever state iOS is in, everything lands in the same place.
 const STANDALONE = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-const floor = Object.assign(document.createElement('div'), { style: 'position:fixed;left:0;bottom:0;width:1px;height:1px;visibility:hidden;pointer-events:none' });
-document.body.append(floor);   // where bottom: 0 really is (the bug is in the layout, innerHeight may or may not show it)
-const VGAP = () => {
-  if (!STANDALONE()) return 0;
-  const full = innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
-  const g = Math.round(full - Math.min(innerHeight, floor.getBoundingClientRect().bottom));
-  return g > 0 && g < 100 ? g : 0;
+const APP_H = () => !STANDALONE() ? 0 : innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+const VGAP = () => (APP_H() ? Math.max(0, APP_H() - innerHeight) : 0);   // for the debug log only
+const setAppH = () => {
+  const h = APP_H();
+  document.documentElement.classList.toggle('app-standalone', !!h);
+  if (h) document.documentElement.style.setProperty('--app-h', `${h}px`);
 };
-// Sticky per orientation: while the app launches, iOS fires a resize at a moment when the page briefly measures full height;
-// that 0 used to undo the fix 1.5 s after load (Davis's log: gap 59 measured, but --vgap 0 in effect).
-const gapSeen = {};
-const setGap = () => {
-  const o = innerHeight > innerWidth ? 'p' : 'l', g = VGAP();
-  if (g) gapSeen[o] = g;
-  document.documentElement.style.setProperty('--vgap', `${STANDALONE() ? (g || gapSeen[o] || 0) : 0}px`);
-};
-for (const t of [250, 1000, 3000]) setTimeout(setGap, t);
-setGap(); addEventListener('resize', setGap); addEventListener('pageshow', setGap); document.addEventListener('visibilitychange', () => document.hidden || setTimeout(setGap, 100)); addEventListener('orientationchange', () => setTimeout(setGap, 300));
+setAppH(); addEventListener('orientationchange', () => setTimeout(() => { setAppH(); if (sheet) sizeSheet(); }, 300)); addEventListener('resize', setAppH);
 const insets = () => { const cs = getComputedStyle(probe); return { S: parseFloat(cs.paddingBottom) || 0, T: parseFloat(cs.paddingTop) || 0 }; };
 const searching = () => document.body.classList.contains('searching');
 /** Visible card heights above the bottom of the sheet's frame (#sheet-wrap), ascending: collapsed, a third, full (Davis, 31 Dec).
@@ -997,8 +989,8 @@ function detents() {
   // Searching, the frame runs from under the status bar to the layout bottom, BEHIND the keyboard: iOS 26 Safari leaves its floating
   // address pill out of visualViewport, so "flush with the visual viewport" left a band of map above the keyboard (Davis's debug log,
   // 31 Dec: vv 344 of 635). The list gets bottom padding (--kb) so its last row can scroll clear of the keyboard instead.
-  if (searching()) { const full = Math.round(innerHeight + VGAP() - (vv?.offsetTop || 0) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }
-  void typing; const V = innerHeight + VGAP();   // the keyboard never resizes the sheet outside search (it came back too small after Cancel)
+  if (searching()) { const full = Math.round((APP_H() || innerHeight) - (vv?.offsetTop || 0) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }
+  void typing; const V = APP_H() || innerHeight;   // the keyboard never resizes the sheet outside search (it came back too small after Cancel)
   const full = Math.round(V - T - 10 - B), third = Math.min(full - 60, Math.max(Math.round(V * 0.4) - B, down + 150));   // Davis lives here: 40%
   return [down, third, full];
 }
@@ -1376,7 +1368,7 @@ if (new URLSearchParams(location.search).has('debug') || (STANDALONE() && locati
   const snap = why => {
     const w = $('sheet-wrap').getBoundingClientRect(), f = $('search').getBoundingClientRect();
     rows.push({ t: Math.round(performance.now() - t0), why, sy: scrollY, vvh: vv && Math.round(vv.height), vvo: vv && Math.round(vv.offsetTop), ih: innerHeight,
-      wrapTop: Math.round(w.top), wrapBot: Math.round(w.bottom), scr: screen.height, ch: document.documentElement.clientHeight, sa: navigator.standalone, dm: matchMedia('(display-mode: standalone)').matches, floorBot: Math.round(floor.getBoundingClientRect().bottom), vgap: VGAP(), cssgap: getComputedStyle(document.documentElement).getPropertyValue('--vgap').trim(), mapBot: Math.round($('map').getBoundingClientRect().bottom), T: insets().T, S: insets().S, field: Math.round(f.top), card: $('panel').style.transform, srch: searching(), focus: document.activeElement?.id });
+      wrapTop: Math.round(w.top), wrapBot: Math.round(w.bottom), scr: screen.height, ch: document.documentElement.clientHeight, sa: navigator.standalone, dm: matchMedia('(display-mode: standalone)').matches, apph: APP_H(), vgap: VGAP(), mapBot: Math.round($('map').getBoundingClientRect().bottom), T: insets().T, S: insets().S, field: Math.round(f.top), card: $('panel').style.transform, srch: searching(), focus: document.activeElement?.id });
   };
   for (const [o, ev] of [[vv, 'resize'], [vv, 'scroll'], [window, 'scroll'], [document, 'focusin'], [document, 'focusout'], [document, 'pointerdown']]) o?.addEventListener(ev, () => snap(ev), true);
   let n = 0; const tick = () => { if (searching() || n) { snap('frame'); n = searching() ? 30 : n - 1; } requestAnimationFrame(tick); }; tick();

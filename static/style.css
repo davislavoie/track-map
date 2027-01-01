@@ -59,7 +59,7 @@ button { cursor: pointer; }
 h1, h2, h3, p { margin: 0; }
 [hidden] { display: none !important; }
 
-#map { position: fixed; inset: 0; bottom: calc(-1 * var(--vgap, 0px)); }   /* --vgap: iOS home-screen app viewport bug (app.js VGAP) */
+#map { position: fixed; inset: 0; }
 
 /* ---------- panel: left column on desktop ---------- */
 #panel {
@@ -403,7 +403,11 @@ html[data-public] #totals, html[data-public] #list { display: none; }
    The tab row IS the bottom of the sheet: collapsed, the sheet is a floating glass pill (grabber + tabs); pulled up, the same shape grows
    upward with the tabs pinned at its bottom. #sheet-wrap is the fixed frame (inset, round, clips); the card inside moves with transform only.
    It sits ABOVE the map buttons and covers them when raised; the buttons themselves NEVER move (Davis, 31 Dec). */
-:root { --wrap-b: calc(max(calc(env(safe-area-inset-bottom) - 14px), 8px) - var(--vgap, 0px)); --tabs-h: 62px; }
+:root { --wrap-b: max(calc(env(safe-area-inset-bottom) - 14px), 8px); --tabs-h: 62px; }
+/* iOS home-screen app: placed from the top, sized by the screen (app.js setAppH, WebKit bug 313800) */
+html.app-standalone #map { bottom: auto; height: var(--app-h); }
+html.app-standalone #sheet-wrap { bottom: auto; top: calc(var(--app-h) - var(--wrap-b) - var(--sheet-full, 80vh)); }
+html.app-standalone #map-bottom { bottom: auto; top: calc(var(--app-h) - var(--wrap-b) - 180px); transform: translateY(-100%); }
   /* the status bar over the map: a soft fade behind it so the clock stays readable (Apple Maps does the same) */
 @media (max-width: 720px) {
   body::before { content: ''; position: fixed; z-index: 4; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 14px); pointer-events: none;
