@@ -206,6 +206,12 @@ for (const [id, sel, what] of [['ski', '.spot', 'first ski pick'], ['ski', '.spo
 }
 check(await fixed() === base, 'buttons + tab row unchanged after the tab tour');
 await g.screenshot({ path: '/tmp/out-webkit.png' }).catch(() => {});
+// a source/layer added while the style is loading must not throw, and must appear once it's loaded
+{ const r = await g.evaluate(async () => { const m = window.tm; m.setStyle(m.getStyle(), { diff: false }); let threw = null;
+    try { m.addSource('zz-test', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }); m.addLayer({ id: 'zz-test', type: 'circle', source: 'zz-test' }); } catch (e) { threw = e.message; }
+    for (let i = 0; i < 80 && !(m.getSource('zz-test') && m.getLayer('zz-test')); i++) await new Promise(r => setTimeout(r, 100));
+    return { threw, ok: !!(m.getSource('zz-test') && m.getLayer('zz-test')) }; });
+  check(!r.threw && r.ok, `adding map layers while the style loads: no error, added once ready (${JSON.stringify(r)})`); }
 check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await b.close();
 console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');

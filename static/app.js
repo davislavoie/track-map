@@ -97,6 +97,25 @@ const map = new maplibregl.Map({
   clickTolerance: PHONE.matches ? 10 : 3,   // a fingertip wobbles more than 3 px, and then MapLibre drops the tap
   attributionControl: { compact: true },
 });
+// A source or layer added while the style is still loading throws "Style is not done loading" (seen now and then at startup
+// and while the base map changes; nothing checked). Retry it once the map is ready, unless something added it meanwhile.
+for (const [fn, has] of [['addSource', 'getSource'], ['addLayer', 'getLayer']]) {
+  const orig = map[fn].bind(map);
+  map[fn] = (a, b) => {
+    try { return orig(a, b); } catch (e) {
+      if (!/not done loading/i.test(e?.message || '')) throw e;
+      const id = fn === 'addSource' ? a : a?.id;
+      const t0 = performance.now();
+      const retry = () => {
+        if (!map.isStyleLoaded()) { if (performance.now() - t0 < 15000) setTimeout(retry, 100); return; }   // no event says "loaded" reliably
+        if (map[has](id) || (fn === 'addLayer' && typeof a?.source === 'string' && !map.getSource(a.source))) return;
+        try { orig(a, fn === 'addLayer' ? (b && map.getLayer(b) ? b : undefined) : b); } catch (err) { console.warn('map: could not add', id, err); }
+      };
+      setTimeout(retry, 100);
+      return map;
+    }
+  };
+}
 const scale = new maplibregl.ScaleControl({ unit: state.units });
 map.addControl(scale, 'bottom-left');
 const here = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true });   // its own button is hidden, ours presses it
