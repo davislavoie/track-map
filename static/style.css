@@ -431,7 +431,8 @@ html.app-standalone #map-bottom { bottom: auto; top: calc(var(--app-h) - var(--w
   .handle span { width: 36px; height: 5px; border-radius: 3px; background: rgb(127 127 127 / .45); }
   /* the tab row: pinned to the frame's bottom, over the card, the same surface (no border or shadow of its own) */
   #tabbar { display: flex; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); padding: 4px 6px 6px; gap: 2px; box-sizing: border-box; z-index: 1;
-    pointer-events: auto; background: var(--card); touch-action: none; -webkit-user-select: none; user-select: none; }
+    pointer-events: auto; background: var(--card); touch-action: none; -webkit-user-select: none; user-select: none;
+    border-radius: 18px 18px 0 0; }   /* inside the card's 34 px curve: square corners stuck out of it when collapsed (Davis, 31 Dec) */
   #tabbar button { flex: 1; min-width: 0; border: 0; border-radius: 26px; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     font-size: 10.5px; font-weight: 600; color: var(--tab-ink); }
   #tabbar button[aria-selected="true"] { background: var(--tab-on); color: var(--tab-gold); }
