@@ -475,7 +475,7 @@ html.app-standalone #map-bottom { bottom: auto; top: calc(var(--app-h) - var(--w
   body:not(.page-weather) #sheet-dock > [data-dock-key="weather"], body:not(.page-sky) #sheet-dock > [data-dock-key="sky"], body:not(.tab-plan) #sheet-dock > [data-dock-key="routes"] { display: none; }
   body.page-weather:not(.searching) #panel:has(#sheet-dock [data-dock-key="weather"]) #sheet-head { display: none; }
   #sheet-dock > * { border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); }
-  #sheet-dock > .wx-dock { background: none; box-shadow: none; padding: 0 6px 6px; }   /* the Weather page's top, in the card itself */
+  #sheet-dock > .wx-dock { background: none; box-shadow: none; --wx-pad: 6px; padding: 0 6px 4px; }   /* the Weather page's top, in the card itself */
 
   /* route editing: its bar takes the tab row's place, in the sheet */
   #topbar { position: fixed; left: 8px; right: 8px; top: auto; bottom: var(--wrap-b); z-index: 6; padding: 0; }
@@ -541,3 +541,4 @@ html.app-standalone #map-bottom { bottom: auto; top: calc(var(--app-h) - var(--w
   #panel:not(:has(#sheet-back:not([hidden]))) #sheet-head { display: none; }
   #panel > section:first-of-type, #panel > .feature-tab { padding-top: 2px; }
 }
+@media (max-width: 720px) { #tab-sky > h2 { display: none; } }   /* the lit tab says Sun & Moon */

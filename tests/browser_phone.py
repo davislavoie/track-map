@@ -127,7 +127,9 @@ def run_search(g, drag, base, touch):
 with sync_playwright() as p:
     b, g, drag, labels, touch = run(p)
     print("tabs:", labels)
-    check(labels == ["Ski", "Weather", "Resorts", "Routes", "Activities"], "private tabs: Ski Weather Resorts Routes Activities")
+    check(labels == ["Ski", "Weather", "Resorts", "Routes", "Sun & Moon", "Activities"], "private tabs: Ski Weather Resorts Routes Sun & Moon Activities")
+    check(g.evaluate("""() => [...document.querySelectorAll('#tabbar button')].every(b => { const s = b.querySelector('span'); return s.scrollWidth <= s.clientWidth + .5
+      && parseFloat(getComputedStyle(s).fontSize) >= 10.5 && b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44; })"""), "six tabs fit: labels whole, >= 10.5 px, tap targets >= 44")
     check(g.evaluate(DETENT) == 1 and g.text_content("#sheet-title") == "Ski", "first launch: Ski at the middle size")
     base, row = g.evaluate(BUTTONS), g.evaluate(TABROW)
     def same(what):
@@ -182,7 +184,7 @@ with sync_playwright() as p:
     check(g.evaluate(DETENT) == 1 and not g.evaluate("() => !!window.tm.getLayer('snow-img')"), "Ski -> Weather -> Resorts with nothing picked: no weather on the map")
     g.tap("#tabbar button:has-text('Weather')"); g.wait_for_timeout(900)
     g.tap(".wx-start [data-pick=snow-radar]"); g.wait_for_timeout(3500)
-    check(g.evaluate("() => !!document.querySelector('#sheet-dock .wx-dock') && document.querySelector('.wx-layer span').textContent === 'Radar'"), "tapping Radar turns it on, its bar heads the page")
+    check(g.evaluate("() => !!document.querySelector('#sheet-dock .wx-dock') && document.querySelector('#sheet-dock .wx-layers [aria-pressed=true]')?.textContent === 'Radar'"), "tapping Radar turns it on, its bar heads the page")
     check(g.evaluate("() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win") == "next6", "radar opens on Next 6 h")
     win = g.evaluate("""() => { const big = document.querySelector('.wx-big').textContent, tag = document.querySelector('.wx-tag').textContent,
       labels = [...document.querySelectorAll('.wx-ticks b')].map(b => b.textContent); return [big, tag, labels]; }""")
@@ -190,23 +192,34 @@ with sync_playwright() as p:
     check(win[1].startswith("NOW") and len(win[2]) >= 6, f"radar: NOW and hour ticks ({win[1]}, {win[2]})")
     check(g.evaluate("""() => { const f = [...document.querySelectorAll('.wx-ticks span')]; return f.length > 0; }"""), "radar: slider ticks drawn")
     # everything the Weather page needs at the middle size is whole above the tab row
+    # no element straddles the top of the tab row (whole above it, or wholly hidden behind it)
+    CUT = """sel => { const t = document.getElementById('tabbar').getBoundingClientRect().top;
+      return [...document.querySelectorAll(sel)].filter(e => e.offsetHeight && e.getClientRects().length).every(e => { const r = e.getBoundingClientRect(); return r.bottom <= t + 1 || r.top >= t - 1; }); }"""
     VIS = """sel => { const t = document.getElementById('tabbar').getBoundingClientRect().top, p = document.getElementById('panel').getBoundingClientRect().top;
       return [...document.querySelectorAll(sel)].filter(e => e.offsetHeight).every(e => { const r = e.getBoundingClientRect(); return r.top >= p - 1 && r.bottom <= t + 1; }) && !!document.querySelector(sel)?.offsetHeight; }"""
-    for sel, what in [(".wx-top", "chips"), (".wx-now-row", "play + time"), (".wx-track", "slider"), (".wx-scale .wx-lg", "legend")]:
+    check(g.evaluate("() => { const l = document.querySelector('#sheet-dock .wx-layers'), w = document.querySelector('#sheet-dock .wx-wins'); return l.getBoundingClientRect().bottom <= w.getBoundingClientRect().top; }"), "Weather: the layers row sits above the time-window row")
+    check(g.evaluate(CUT, "#sheet-dock .wx-dock *"), "Radar at the middle size: nothing cut by the tab row")
+    for sel, what in [("#sheet-dock .wx-layers", "layer chips"), ("#sheet-dock .wx-wins", "window chips"), (".wx-now-row", "play + time"), (".wx-track", "slider"), (".wx-scale .wx-lg", "legend")]:
         check(g.evaluate(VIS, sel), f"Weather at the middle size: the {what} show whole above the tabs")
     g.tap(".wx-wins [data-win=next72]"); g.wait_for_timeout(2500)
+    # while it plays, the chips and slider stay the same elements (a rebuilt chip under the finger loses the tap on iOS)
+    g.evaluate("() => { window.__chip = document.querySelector('#sheet-dock .wx-wins [data-win=past24]'); window.__lay = document.querySelector('#sheet-dock .wx-layers button'); }")
+    if g.evaluate("() => document.querySelector('.wx-play').getAttribute('aria-label')") == "Play": g.tap("#sheet-dock .wx-play")
+    g.wait_for_timeout(1500)
+    check(g.evaluate("() => document.querySelector('.wx-play').getAttribute('aria-label') === 'Pause' && __chip.isConnected && __lay.isConnected"), "playing: the chips are not rebuilt under the finger")
+    g.tap("#sheet-dock .wx-play"); g.wait_for_timeout(300)
     labels = g.evaluate("() => [...document.querySelectorAll('.wx-ticks b')].map(b => b.textContent)")
     check(g.evaluate("() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win") == "next72" and len(labels) >= 2, f"Next 72 h: day ticks ({labels})")
-    g.tap(".wx-layer"); g.wait_for_timeout(500)
-    check(g.evaluate("() => document.querySelectorAll('#sheet-dock .wx-wins [data-pick]').length") == 6, "layers button: the layer chips in the same row")
-    g.tap(".wx-wins [data-pick=snow-fall]"); g.wait_for_timeout(3000)
-    check(g.evaluate("() => document.querySelector('.wx-layer span').textContent") == "Snowfall" and g.evaluate("() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win") == "next72", "Snowfall: opens on Next 72 h")
-    for sel, what in [(".wx-now-row", "time"), (".wx-scale .wx-lg", "legend")]:
+    check(g.evaluate("() => document.querySelectorAll('#sheet-dock .wx-layers [data-pick]').length") == 6, "the layers row has all six")
+    g.tap("#sheet-dock .wx-layers [data-pick=snow-fall]"); g.wait_for_timeout(3000)
+    check(g.evaluate("() => document.querySelector('#sheet-dock .wx-layers [aria-pressed=true]')?.textContent") == "Snowfall" and g.evaluate("() => document.querySelector('.wx-wins [aria-pressed=true]')?.dataset.win") == "next72", "Snowfall: opens on Next 72 h")
+    check(g.evaluate(CUT, "#sheet-dock .wx-dock *"), "Snowfall at the middle size: nothing cut by the tab row")
+    for sel, what in [("#sheet-dock .wx-wins", "window chips"), (".wx-now-row", "time"), (".wx-track", "slider"), (".wx-scale .wx-lg", "legend")]:
         check(g.evaluate(VIS, sel), f"Snowfall at the middle size: the {what} show whole above the tabs")
     g.tap("#tabbar button:has-text('Ski')"); g.wait_for_timeout(600)
     check(g.evaluate("() => { const d = document.querySelector('#sheet-dock .wx-dock'); return !d || !d.offsetHeight; }") and g.evaluate("() => !!window.tm.getLayer('snow-img')"), "Ski: no weather bar, the picked layer stays on the map")
     g.tap("#tabbar button:has-text('Weather')"); g.wait_for_timeout(900)
-    check(g.evaluate("() => document.querySelector('.wx-layer span')?.textContent") == "Snowfall" and g.evaluate("() => document.querySelector('.wx-start').hidden"), "back on Weather: the layer as left")
+    check(g.evaluate("() => document.querySelector('#sheet-dock .wx-layers [aria-pressed=true]')?.textContent") == "Snowfall" and g.evaluate("() => document.querySelector('.wx-start').hidden"), "back on Weather: the layer as left")
     # each tab's first useful content is whole above the tab row at the middle size
     for tab_id, sel, what in [("ski", ".spot", "first ski pick"), ("ski", ".spots-modes", "ski modes"), ("resorts", ".rs-item", "first resort row"), ("plan", ".rt-acts", "Create route"),
                               ("activities", "#list li", "first activity")]:
@@ -214,6 +227,17 @@ with sync_playwright() as p:
         if g.evaluate(DETENT) != 1: g.tap(f"#tabbar [data-tab={tab_id}]"); g.wait_for_timeout(900)
         check(g.evaluate("""sel => { const t = document.getElementById('tabbar').getBoundingClientRect().top, p = document.getElementById('panel').getBoundingClientRect().top,
           e = [...document.querySelectorAll(sel)].find(x => x.offsetHeight); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= p && r.bottom <= t + 1; }""", sel), f"{tab_id} at the middle size: the {what} shows whole")
+    # full Weather: now / next 6 h, totals ahead, the hourly graph, the 10 days
+    g.tap("#tabbar [data-tab=weather]"); g.wait_for_timeout(900)
+    if g.evaluate(DETENT) != 1: g.tap("#tabbar [data-tab=weather]"); g.wait_for_timeout(900)
+    g.tap("#handle"); g.wait_for_timeout(4000)
+    check(g.evaluate(DETENT) == 2 and g.evaluate("() => !!document.querySelector('.wx-hours svg') && document.querySelectorAll('.wx-tiles > div').length >= 3 && /now/i.test(document.querySelector('.wx-fall')?.textContent || '')"),
+          "full Weather: falling now, totals ahead and the hourly graph")
+    g.tap("#handle"); g.wait_for_timeout(900)
+    # Sun & Moon: its own tab; the graph and today's times whole at the middle size
+    g.tap("#tabbar [data-tab=sky]"); g.wait_for_timeout(2500)
+    check(g.evaluate(DETENT) == 1 and g.evaluate(VIS, "#sheet-dock .sky-dock canvas") and g.evaluate(VIS, "#sheet-dock .sky-row"), "Sun & Moon at the middle size: the day graph and its times whole")
+    check(g.evaluate(CUT, "#sheet-dock .sky-dock *"), "Sun & Moon at the middle size: nothing cut by the tab row")
     same("weather layer on")
     g.tap("#layers-btn"); g.wait_for_timeout(600); check(g.is_visible("#settings"), "Layers pop-up opens")
     g.tap("#layers-btn"); g.wait_for_timeout(400); check(not g.is_visible("#settings"), "Layers button closes it")
@@ -223,7 +247,7 @@ with sync_playwright() as p:
 
     b, g, drag, labels, touch = run(p, public=True)
     print("public tabs:", labels)
-    check("Activities" not in labels and labels == ["Ski", "Weather", "Resorts", "Routes"], "public tabs: no Activities")
+    check(labels == ["Ski", "Weather", "Resorts", "Routes", "Sun & Moon"], f"public tabs: Ski Weather Resorts Routes Sun & Moon ({labels})")
     b.close()
 
 check(not errors, "no page errors" + (": " + " | ".join(errors) if errors else ""))

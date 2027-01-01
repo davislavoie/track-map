@@ -193,7 +193,7 @@ check(await g.evaluate(() => document.querySelector('.wx-wins [aria-pressed=true
 { const [a, n, z] = (await g.evaluate(() => document.querySelector('.wx-dock').dataset.span)).split(' ').map(Number);
   check(Math.abs((n - a) / 36e5 - 2) < 0.25 && (z - n) / 36e5 > 4.5 && (z - n) / 36e5 <= 6.1, `radar window: ${((n - a) / 36e5).toFixed(2)} h back, ${((z - n) / 36e5).toFixed(2)} h ahead`); }
 check(/^NOW/.test(await g.textContent('.wx-tag')) && (await g.$$eval('.wx-ticks b', x => x.length)) >= 6, 'radar: NOW and hour ticks');
-for (const [sel, what] of [['.wx-top', 'chips'], ['.wx-now-row', 'play + time'], ['.wx-track', 'slider'], ['.wx-scale .wx-lg', 'legend']]) check(await whole(sel), `Weather at the middle size: ${what} whole above the tabs`);
+for (const [sel, what] of [['#sheet-dock .wx-layers', 'layer chips'], ['#sheet-dock .wx-wins', 'window chips'], ['.wx-now-row', 'play + time'], ['.wx-track', 'slider'], ['.wx-scale .wx-lg', 'legend']]) check(await whole(sel), `Weather at the middle size: ${what} whole above the tabs`);
 check(await g.evaluate(() => [...document.querySelectorAll('.wx-lg-n span, .wx-ticks b')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 11)), 'legend and tick labels at least 11 px');
 if (SHOTS) await g.screenshot({ path: `${SHOTS}/v5-weather${sfx}.png` });
 await g.tap('.wx-wins [data-win=next72]'); await wait(2500); await settle();

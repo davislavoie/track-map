@@ -29,17 +29,21 @@ for (const t of tabs) {
     await tryStep('weather: radar + each window + play', async () => {
       const r = g.locator('.wx-start-chips button, .wx-layers button', { hasText: 'Radar' }).first(); if (await r.count() && await r.isVisible()) { await r.click(); await wait(2500); }
       await clickAll('[data-win]', 2500, 6);
-      const play = g.locator('.wx-play, [data-play], button[aria-label*="Play"]').first(); if (await play.count()) { await play.click(); await wait(3000); await play.click(); }
+      const play = g.locator(phone ? '#sheet-dock .wx-play' : '#dock .wx-play').first(); if (await play.count() && await play.isVisible()) { await play.click(); await wait(3000); await play.click(); }
     });
-    await tryStep('weather: Sun & Moon', async () => { const s = g.locator('[data-sky]').first(); if (await s.count() && await s.isVisible()) { await s.click(); await wait(2000); const back = g.locator('#sheet-back').first(); if (await back.isVisible()) await back.click(); await wait(800); } });
   }
+  if (/Sun/.test(name)) await tryStep('sun & moon: play the day', async () => { const p = g.locator('.sky-dock [data-play]').first(); if (await p.count() && await p.isVisible()) { await p.click(); await wait(2500); await p.click(); } });
   if (/Resorts/.test(name)) await tryStep('resort page', async () => { const r = g.locator('#rs-list [data-id]').first(); await r.click(); await wait(4000); const back = g.locator('#rs-detail button').first(); if (await back.isVisible()) await back.click(); await wait(800); });
   if (/Ski/.test(name)) await tryStep('ski: first pick', async () => { const p = g.locator('.spot, [data-spot], .pick').first(); if (await p.count() && await p.isVisible()) { await p.click(); await wait(3000); await g.keyboard.press('Escape'); await wait(600); } });
   if (/Activities/.test(name)) await tryStep('activity detail', async () => { await g.locator('#list .item').first().click(); await wait(4000); const back = g.locator('#back'); if (await back.isVisible()) await back.click(); await wait(800); });
   if (/Routes|Plan/.test(name)) await tryStep('create route + cancel', async () => { await (phone ? g.locator('#panel button', { hasText: 'Create route' }).first() : g.locator('#pill-create-route')).click(); await wait(2500); await g.mouse.click(700 / (phone ? 2 : 1), 300); await wait(800); await g.keyboard.press('Escape'); await wait(800); const cancel = g.locator('button[aria-label*="Close the route"], #toolbar button:has-text("Cancel")').first(); if (await cancel.count() && await cancel.isVisible()) await cancel.click(); await wait(800); });
 }
-await tryStep('layers menu', async () => { await g.locator('#layers-btn').click(); await wait(1200); await clickAll('#settings .tile', 1500, 6); await g.locator('#layers-btn').click({ force: true }); await wait(800); });
+// the raised sheet covers the map buttons (by design): put it down first, as a person would
+const collapse = async () => { if (!phone) return; for (let i = 0; i < 3; i++) { const d = await g.evaluate(() => ['down', 'peek', 'full'].findIndex(x => document.getElementById('panel').classList.contains(`sheet-${x}`)));
+  if (d <= 0) return; await g.locator('#tabbar button[aria-selected=true]').first().click(); await wait(900); } };
+await tryStep('layers menu', async () => { await collapse(); await g.locator('#layers-btn').click(); await wait(1200); await clickAll('#settings .tile', 1500, 6); await g.locator('#layers-btn').click({ force: true }); await wait(800); });
 await tryStep('search', async () => {
+  await collapse();
   if (phone) await g.locator('#search-btn, [aria-label="Search"]').first().click(); else await g.locator('#mini-search').click();
   await wait(900); await g.keyboard.type('stowe', { delay: 30 }); await wait(2000); await g.locator('#places .place').first().click(); await wait(3000);
 });

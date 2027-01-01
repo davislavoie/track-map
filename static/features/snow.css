@@ -52,42 +52,42 @@
 .snow-radar output { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Weather dock (snow.js renderDock), weather.com style: window chips, play + big time + NOW, slider with hour ticks, a thin scale */
-.wx-dock { padding: 10px 14px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text); }
-.wx-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.wx-layer { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 18px;
-  background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; }
-.wx-layer[aria-expanded="true"] { background: var(--sun-solid); color: var(--on-sun); }
-.wx-wins { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 24px; }
-.wx-wins::-webkit-scrollbar { display: none; }
-.wx-wins button { flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 14px; white-space: nowrap; }
-.wx-wins button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
+.wx-dock { --wx-pad: 14px; padding: 8px var(--wx-pad); display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--text); }
+/* two chip rows: the layers (filled when on), then the time windows of the one shown (outlined) */
+.wx-layers, .wx-wins { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; margin: 0 calc(-1 * var(--wx-pad)); padding: 0 var(--wx-pad); }
+.wx-layers::-webkit-scrollbar, .wx-wins::-webkit-scrollbar { display: none; }
+.wx-wins[hidden] { display: none; }
+.wx-layers button, .wx-wins button { flex: none; height: 30px; padding: 0 13px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.wx-layers button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.wx-wins button { height: 28px; font-size: 13px; border-color: transparent; background: var(--surface-2); color: var(--text-2); }
+.wx-wins button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
 .wx-now-row { display: flex; align-items: center; gap: 10px; }
-.wx-play { flex: none; width: 40px; height: 40px; border: 0; border-radius: 20px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-size: 14px; line-height: 1; }
+.wx-play { flex: none; width: 32px; height: 32px; border: 0; border-radius: 20px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-size: 14px; line-height: 1; }
 .wx-play[hidden] { display: none; }
 .wx-clock { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
-.wx-big { font-size: 21px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-big { font-size: 18px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wx-tag { font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wx-tag.now { color: var(--sun-text); letter-spacing: .04em; }
-.wx-icon { width: 32px; height: 32px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--text-2); font-size: 16px; font-weight: 700; line-height: 1; display: grid; place-items: center; flex: none; }
+.wx-icon { width: 30px; height: 30px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--text-2); font-size: 16px; font-weight: 700; line-height: 1; display: grid; place-items: center; flex: none; }
 .wx-icon[data-more] { font-family: Georgia, serif; font-style: italic; font-size: 15px; }
 .wx-icon[aria-expanded="true"] { background: var(--hover); color: var(--text); }
 @media (hover: hover) { .wx-icon:hover { background: var(--hover); color: var(--text); } }
-.wx-track { position: relative; padding: 0 10px 18px; }
+.wx-track { position: relative; padding: 0 10px 15px; }
 .wx-track[hidden] { display: none; }
-.wx-rail input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--accent); height: 22px; }
-.wx-ticks { position: absolute; left: 10px; right: 10px; bottom: 0; height: 20px; pointer-events: none; }
+.wx-rail input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); height: 18px; display: block; }
+.wx-ticks { position: absolute; left: 10px; right: 10px; bottom: 0; height: 15px; pointer-events: none; }
 .wx-ticks span { position: absolute; top: 0; width: 0; border-left: 1px solid var(--text-2); height: 5px; opacity: .8; }
 .wx-ticks span.minor { height: 3px; opacity: .45; }
 .wx-ticks span:first-of-type b { transform: none; } .wx-ticks span:last-of-type b { transform: translateX(-100%); }
-.wx-ticks b { position: absolute; top: 5px; transform: translateX(-50%); font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.wx-now { position: absolute; top: -27px; height: 26px; border-left: 2px solid var(--sun); transform: translateX(-1px); }
+.wx-ticks b { position: absolute; top: 2px; line-height: 13px; transform: translateX(-50%); font-size: 11.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wx-now { position: absolute; top: -20px; height: 20px; border-left: 2px solid var(--sun); transform: translateX(-1px); }
 .wx-scale .wx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .wx-lg { display: flex; align-items: flex-start; gap: 8px; }
 .wx-lg-t { flex: none; font-size: 12px; font-weight: 700; color: var(--text); line-height: 8px; padding-top: 0; }
-.wx-lg-b { flex: 1; min-width: 0; position: relative; padding: 0 8px 16px 4px; }
-.wx-grad { display: block; height: 7px; border-radius: 4px; }
-.wx-lg-n { position: absolute; left: 4px; right: 8px; top: 9px; height: 14px; }
-.wx-lg-n span { position: absolute; transform: translateX(-50%); font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wx-lg-b { flex: 1; min-width: 0; position: relative; padding: 0 8px 13px 4px; }
+.wx-grad { display: block; height: 6px; border-radius: 3px; }
+.wx-lg-n { position: absolute; left: 4px; right: 8px; top: 6px; height: 13px; line-height: 13px; }
+.wx-lg-n span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wx-lg-n span:first-child { transform: none; }
 .wx-lg-n span.end { transform: translateX(-100%); }
 .wx-unit-l { display: block; color: var(--text-2); font-size: 11.5px; margin-top: 2px; }
@@ -95,7 +95,7 @@
 .wx-op { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--text); }
 .wx-op input { flex: 1; accent-color: var(--accent); }
 .wx-start { margin: 0 0 12px; }
-.wx-start-chips { -webkit-mask-image: none; mask-image: none; flex-wrap: wrap; overflow: visible; padding: 0; }
+.wx-start .wx-layers { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .wx-hint { margin: 10px 2px 0; color: var(--text-2); font-size: 14px; }
 
 /* next 10 days (snowDays in snow.js) */
@@ -108,3 +108,14 @@
 .snow-days .d-rn { fill: #2e8b57; font-size: 10px; }
 .snow-days .d-hi { fill: var(--text); font-weight: 600; }
 .snow-days .d-zero { stroke: var(--line); stroke-width: 2; }
+
+/* Weather tab, full sheet: now and next 6 h, totals ahead, the hourly graph (snow.js wxHere) */
+.wx-here { margin-top: 4px; }
+.wx-sum .wx-fall { display: block; font-size: 16px; color: var(--text); }
+.wx-totals { display: grid; gap: 8px; margin: 10px 0 14px; }
+.wx-tiles { display: grid; grid-template-columns: 86px repeat(3, 1fr); align-items: center; gap: 6px; }
+.wx-tl { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.wx-tiles > div { background: var(--surface-2); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.wx-tiles b { font-size: 16px; color: var(--sun-text); font-variant-numeric: tabular-nums; }
+.wx-tiles span { font-size: 11.5px; color: var(--text-2); }
+.wx-hours { margin: 4px 0 6px; }

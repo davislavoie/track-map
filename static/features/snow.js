@@ -127,12 +127,11 @@ export function init(ctx) {
   }
 
   // ---------------------------------------------------------- the dock
-  const LAYER_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 13L12 17.5 20.5 13"/></svg>';
   const dock = {
     s: { model: 'nbm', level: 'sfc', at: {}, win: {}, ...saved, ...(saved.look === 2 ? {} : { opacity: .8, look: 2 }) },   // look 2: brighter scale, more opaque
     el: el(`<div class="wx-dock" role="region" aria-label="Weather layer">
-      <div class="wx-top"><button type="button" class="wx-layer" data-layers aria-expanded="false" aria-label="Choose the weather layer">${LAYER_ICON}<span></span></button>
-        <div class="wx-wins" role="group" aria-label="Time window"></div></div>
+      <div class="wx-layers" role="group" aria-label="Weather layer"></div>
+      <div class="wx-wins" role="group" aria-label="Time window"></div>
       <div class="wx-now-row"><button type="button" class="wx-play" data-play aria-label="Play">▶</button>
         <div class="wx-clock"><b class="wx-big"></b><span class="wx-tag"></span></div>
         <button type="button" class="wx-icon" data-more aria-expanded="false" aria-label="About this layer" title="About this layer">i</button>
@@ -141,7 +140,7 @@ export function init(ctx) {
       <div class="wx-scale"></div>
       <div class="wx-more" hidden></div>
     </div>`).firstElementChild,
-    timer: null, playing: false, picking: false,
+    timer: null, playing: false,
   };
   const $d = q => dock.el.querySelector(q);
 
@@ -188,11 +187,10 @@ export function init(ctx) {
     if (b.dataset.off !== undefined) { stop(); ctx.setLayer(key, false); return; }
     if (b.dataset.more !== undefined) { const m = $d('.wx-more'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', `${!m.hidden}`); return; }
     if (b.dataset.play !== undefined) { dock.playing ? stop() : play(); return; }
-    if (b.dataset.layers !== undefined) { dock.picking = !dock.picking; renderDock(); return; }
     if (b.dataset.pick) {   // another layer (Stations is a switch of its own, on top of any picture)
       const id = b.dataset.pick;
       if (id === 'snow-stations') ctx.setLayer(id, !ctx.isLayerOn(id));
-      else { dock.picking = false; if (id !== key) { stop(); ctx.setLayer(id, true); localStorage.setItem('wx-last', id); } }
+      else if (id !== key) { stop(); ctx.setLayer(id, true); localStorage.setItem('wx-last', id); }
       renderDock(); return;
     }
     if (b.dataset.win) {   // another window (or forecast model, wind height, depth source): stay on the same time if it has it
@@ -228,18 +226,19 @@ export function init(ctx) {
     return `<div class="wx-lg">${title ? `<span class="wx-lg-t">${esc(title)}</span>` : ''}<div class="wx-lg-b"><i class="wx-grad" style="background:linear-gradient(90deg,${colors.join(',')})"></i>
       <div class="wx-lg-n">${[...new Set(pick)].map(k => `<span class="${k === labels.length - 1 && k ? 'end' : ''}" style="left:${n > 1 ? (k / (labels.length - 1)) * 100 : 0}%">${esc(labels[k])}</span>`).join('')}</div></div></div>`;
   }
+  // Playing steps the bar 4+ times a second: rebuild a part only when it changes, or a chip or slider under the finger is replaced
+  // mid-tap (iOS then drops the tap; Playwright saw the same as 'element not stable').
+  const setHTML = (el, html) => { if (el.__html !== html) { el.innerHTML = html; el.__html = html; } };
   const hoursFrom = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 36e5);
   function renderDock() {
     const key = active();
     if (wxEl && !wxEl.hidden) wxStatus();
     if (!key) { stop(); ctx.setDock?.(null, 'weather'); return; }
     const K = KINDS[key], st = steps(key), i = index(key);
-    // the chip row: the windows, or (layers button) the layers
-    const pick = $d('[data-layers]');
-    pick.querySelector('span').textContent = K.title; pick.setAttribute('aria-expanded', `${dock.picking}`);
-    $d('.wx-wins').innerHTML = dock.picking
-      ? LAYER_CHIPS.map(([id, t]) => `<button type="button" data-pick="${id}" aria-pressed="${ctx.isLayerOn(id)}">${esc(t)}</button>`).join('')
-      : K.wins().map(([v, t]) => `<button type="button" data-win="${v}" aria-pressed="${v === K.win()}">${esc(t)}</button>`).join('');
+    // two chip rows (Davis, 1 Jan): the layers, then the time windows (or the choice) of the one shown
+    setHTML($d('.wx-layers'), LAYER_CHIPS.map(([id, t]) => `<button type="button" data-pick="${id}" aria-pressed="${ctx.isLayerOn(id)}">${esc(t)}</button>`).join(''));
+    setHTML($d('.wx-wins'), K.wins().length > 1 ? K.wins().map(([v, t]) => `<button type="button" data-win="${v}" aria-pressed="${v === K.win()}">${esc(t)}</button>`).join('') : '');
+    $d('.wx-wins').hidden = K.wins().length < 2;
     // the big time, and what it is
     let big = '', tag = '', about = '', scale = '', nowAt = null;
     if (K.radar) {
@@ -254,9 +253,10 @@ export function init(ctx) {
       if (d) {
         const imp = T.imp(U()), n = d.rates_mm_h.length, words = d.rates_mm_h.map((_, k) => (k === 0 ? 'Light' : k === n - 1 ? 'Heavy' : ''));
         const rate = x => (imp ? `${+(x / 25.4).toFixed(2)}`.replace(/^0\./, '.') : `${x}`);
-        scale = `<div class="wx-two">${scaleBar(d.snow, words, 'Snow')}${scaleBar(d.rain, words, 'Rain')}</div><small class="wx-unit-l">How hard it falls: light under ${rate(d.rates_mm_h[1])}, heavy over ${rate(d.rates_mm_h[n - 2])} ${imp ? 'in' : 'mm'} an hour</small>`;
+        scale = `<div class="wx-two">${scaleBar(d.snow, words, 'Snow')}${scaleBar(d.rain, words, 'Rain')}</div>`;
+        var rateNote = ` How hard it falls: light under ${rate(d.rates_mm_h[1])}, heavy over ${rate(d.rates_mm_h[n - 2])} ${imp ? 'in' : 'mm'} an hour.`;
         about = `${esc(d.source)}. Snow or rain is worked out from temperature near the ground. Mountains block the beam: low snow showers can be missed.`
-          + ' Ahead of now it is not radar: it is what the models expect it to show. NOAA HRRR hourly to 48 hours (3 km), then GFS every 3 hours (about 25 km, so blurry).';
+          + ' Ahead of now it is not radar: it is what the models expect it to show. NOAA HRRR hourly to 48 hours (3 km), then GFS every 3 hours (about 25 km, so blurry).' + rateNote;
       }
     } else {
       const l = layerInfo(current(key));
@@ -272,8 +272,8 @@ export function init(ctx) {
         else if (key === 'snow-depth') { big = K.wins().find(([v]) => v === w)?.[1] || l.label; tag = `as of ${W.clockLabel(new Date(l.valid_to))}`; }
         else { const ms = Date.parse(l.valid_to); big = W.clockLabel(new Date(ms)); tag = i === 0 ? 'NOW' : `Forecast · in ${Math.round((ms - Date.now()) / 36e5)} h`; nowAt = 0; }
         const labels = l.scale.map(s => `${s.from}`);
-        scale = scaleBar(l.scale.map(s => s.color), labels, '') + `<small class="wx-unit-l">${esc(l.unit)}${l.kind === 'temp' ? ' · the dark green line is freezing' : ` · most in the region ${l.max} ${esc(l.unit)}`}</small>`;
-        about = `${esc(l.label)}. ${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && K.win() === 'hrrr48' ? ' HRRR runs every hour and reaches 48 hours.' : ''}`;
+        scale = scaleBar(l.scale.map(s => s.color), labels, l.unit);   // the unit is the scale's title; the rest is behind (i)
+        about = `${esc(l.label)}. ${l.kind === 'temp' ? 'The dark green line is freezing. ' : `Most in the region: ${l.max} ${esc(l.unit)}. `}${esc(l.source)}.${key === 'snow-wind' ? ' Arrows point where the wind blows to.' : ''}${key === 'snow-fall' && K.win() === 'hrrr48' ? ' HRRR runs every hour and reaches 48 hours.' : ''}`;
       }
     }
     $d('.wx-big').textContent = big;
@@ -292,11 +292,11 @@ export function init(ctx) {
       const marks = totals ? st.map((s, k) => ({ p: pos[k], label: timed ? W.clockLabel(new Date(times[k])) : `${(k + 1) * 24} h` }))
         : timed ? W.ticks(times[0], times.at(-1)).map(x => ({ p: (x.t - times[0]) / (times.at(-1) - times[0]), label: x.label }))
           : st.map((s, k) => ({ p: pos[k], label: '' }));
-      $d('.wx-ticks').innerHTML = marks.map(m => `<span class="${m.label ? '' : 'minor'}" style="left:${at(m.p)}">${m.label ? `<b>${esc(m.label)}</b>` : ''}</span>`).join('')
-        + (nowAt != null && pos[nowAt] != null ? `<i class="wx-now" style="left:${at(pos[nowAt])}"></i>` : '');
+      setHTML($d('.wx-ticks'), marks.map(m => `<span class="${m.label ? '' : 'minor'}" style="left:${at(m.p)}">${m.label ? `<b>${esc(m.label)}</b>` : ''}</span>`).join('')
+        + (nowAt != null && pos[nowAt] != null ? `<i class="wx-now" style="left:${at(pos[nowAt])}"></i>` : ''));
     }
-    $d('.wx-scale').innerHTML = scale;
-    $d('.wx-more').innerHTML = `${about}${K.radar ? '' : `<label class="wx-op">Opacity <input type="range" data-opacity min=".2" max="1" step=".05" value="${dock.s.opacity}"></label>`}`;
+    setHTML($d('.wx-scale'), scale);
+    setHTML($d('.wx-more'), `${about}${K.radar ? '' : `<label class="wx-op">Opacity <input type="range" data-opacity min=".2" max="1" step=".05" value="${dock.s.opacity}"></label>`}`);
     ctx.setDock?.(dock.el, 'weather');
   }
 
@@ -472,34 +472,51 @@ export function init(ctx) {
   // its time bar (the dock, at the top of the sheet), what fell and what is coming at the middle of the map, the next 10 days, Sun & Moon.
   // Opening the tab draws nothing by itself (Davis, 1 Jan): it shows the layer choices until one is tapped; a layer picked earlier stays on.
   wxEl = ctx.addTab({ id: 'weather', label: 'Weather', onShow() { wxStatus(); wxHere(); } });
-  wxEl.innerHTML = `<div class="wx-start"><div class="wx-wins wx-start-chips" role="group" aria-label="Weather on the map"></div><p class="wx-hint">Pick a layer to see it on the map, with its time slider and scale.</p></div>
-    <p class="wx-sum" aria-live="polite"></p>
-    <div class="wx-days-box"></div><button type="button" class="row-link" data-sky>Sun &amp; Moon <small>sunrise, sunset, where the light falls</small><span aria-hidden="true">›</span></button>`;
+  wxEl.innerHTML = `<div class="wx-start"><div class="wx-layers" role="group" aria-label="Weather on the map"></div><p class="wx-hint">Pick a layer to see it on the map, with its time slider and scale.</p></div>
+    <div class="wx-here snow"><p class="wx-sum" aria-live="polite"></p><div class="wx-totals"></div>
+      <div class="snow-chart wx-hours"></div><div class="wx-days-box"></div></div>`;
   /** No picture on: the layer chips and a hint, in the place the bar takes once a layer is on. */
   function wxStatus() {
     const start = wxEl.querySelector('.wx-start');
     start.hidden = !!active();
-    if (!start.hidden) start.firstElementChild.innerHTML = LAYER_CHIPS.map(([id, t]) => `<button type="button" data-pick="${id}" aria-pressed="${ctx.isLayerOn(id)}">${esc(t)}</button>`).join('');
+    if (!start.hidden) setHTML(start.firstElementChild, LAYER_CHIPS.map(([id, t]) => `<button type="button" data-pick="${id}" aria-pressed="${ctx.isLayerOn(id)}">${esc(t)}</button>`).join(''));
   }
   wxEl.addEventListener('click', e => {
     const id = e.target.closest('.wx-start [data-pick]')?.dataset.pick;
     if (id) { const on = id !== 'snow-stations' || !ctx.isLayerOn(id); ctx.setLayer(id, on); if (id !== 'snow-stations') localStorage.setItem('wx-last', id); wxStatus(); }
-    if (e.target.closest('[data-sky]')) ctx.showTab('sky');
   });
   let wxAt = '', wxTimer = 0;
-  async function wxHere() {   // the middle of the map: last 24 h and next 48 h, and the 10-day chart
+  // The full sheet: what falls at the middle of the map now and soon, totals ahead, the hourly graph (12 h back to 48 h ahead: temperature
+  // with the freezing line, snow, rain, wind; the spot report's chart) and the 10 days. Numbers from /api/snow/point (NBM totals, Open-Meteo hours).
+  async function wxHere() {
     if (ctx.currentTab() !== 'weather') return;
-    const c = map.getCenter(), key = `${c.lng.toFixed(2)},${c.lat.toFixed(2)},${U()}`, sum = wxEl.querySelector('.wx-sum');
+    const c = map.getCenter(), key = `${c.lng.toFixed(2)},${c.lat.toFixed(2)},${U()}`, $w = q => wxEl.querySelector(q), sum = $w('.wx-sum');
     if (key === wxAt) return;
     wxAt = key;
-    if (!inArea(c.lng, c.lat)) { sum.textContent = 'Move the map over Vermont or New Hampshire for snow totals.'; wxEl.querySelector('.wx-days-box').innerHTML = ''; return; }
+    if (!inArea(c.lng, c.lat)) { sum.textContent = 'Move the map over Vermont or New Hampshire for the forecast here.'; for (const q of ['.wx-totals', '.wx-hours', '.wx-days-box']) $w(q).innerHTML = ''; return; }
     try {
       const d = await ctx.json(`api/snow/point?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`);
       if (key !== wxAt) return;
-      const n = d.now, next = Math.max(n.fc48_cm ?? 0, n.hrrr48_cm ?? 0);
-      sum.innerHTML = `<b>${T.snow(n.snow24_cm, U())}</b> last 24 h · <b>+${T.snow(next, U())}</b> next 48 h <small>at the middle of the map</small>`;
-      ctx.snowDays?.(wxEl.querySelector('.wx-days-box'), c.lat, c.lng, d.elev);
-    } catch { if (key === wxAt) sum.textContent = 'Snow totals are not available right now.'; }
+      const u = U(), n = d.now, w = d.weather, h = w?.hourly, ni = w?.now_index ?? 0;
+      const add = (k, from, to) => (h ? h[k].slice(from, to).reduce((a, x) => a + (x || 0), 0) : null);
+      const falling = !h ? '' : (() => {
+        const sn = h.snow[ni] || 0, rn = h.rain[ni] || 0, s6 = add('snow', ni, ni + 6), r6 = add('rain', ni, ni + 6);
+        const now = sn >= .05 ? 'Snowing now' : rn >= .1 ? 'Raining now' : 'Dry now';
+        const soon = s6 >= .1 || r6 >= .2 ? [s6 >= .1 && `${T.snow(s6, u)} of snow`, r6 >= .2 && `${T.water(r6, u)} of rain`].filter(Boolean).join(' and ') + ' in the next 6 h' : 'nothing in the next 6 h';
+        return `${now}, ${soon}.`;
+      })();
+      sum.innerHTML = `<b class="wx-fall">${esc(falling)}</b><small>At the middle of the map, ${T.height(d.elev, u)}. Last 24 h: ${T.snow(n.snow24_cm, u)} of snow.</small>`;
+      const tile = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
+      $w('.wx-totals').innerHTML = `<div class="wx-tiles"><span class="wx-tl">Snow ahead</span>${tile(T.snow(n.fc24_cm, u), '24 h')}${tile(T.snow(n.fc48_cm, u), '48 h')}${tile(T.snow(n.fc72_cm, u), '72 h')}</div>`
+        + (h ? `<div class="wx-tiles"><span class="wx-tl">Rain ahead</span>${tile(T.water(add('rain', ni, ni + 24), u), '24 h')}${tile(T.water(add('rain', ni, ni + 48), u), '48 h')}</div>` : '');
+      if (h) {
+        const back = Math.min(12, ni), cut = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.slice(ni - back, ni + 49)]));
+        drawHours($w('.wx-hours'), { ...w, hourly: cut(h), now_index: back }, u);
+      } else $w('.wx-hours').innerHTML = '<p class="note">Hourly weather is not available here right now.</p>';
+      // the days from the same answer (its hourly cells reach 8 days ahead): no second weather request, so no second chance to be refused
+      const ahead = (w?.daily || []).filter(x => x.forecast).map(x => ({ ...x, chance: x.chance ?? null }));
+      snowDays($w('.wx-days-box'), c.lat, c.lng, d.elev, ahead.length >= 3 ? { days: ahead, elev: d.elev, source: `${w.source}, from the hourly forecast`, fetched: w.fetched } : null);
+    } catch { if (key === wxAt) sum.textContent = 'The forecast here is not available right now.'; }
   }
   map.on('moveend', () => { clearTimeout(wxTimer); wxTimer = setTimeout(wxHere, 400); });
 
@@ -639,11 +656,16 @@ export function init(ctx) {
 
   // ---------------------------------------------------------- the next 10 days at one place: a chart (spot report and resort page)
   /** Fill el with a 10-day chart for this place: snow bars in the map's snowfall colours, chance, rain, low and high. */
-  async function snowDays(el, lat, lon, elev) {
+  async function snowDays(el, lat, lon, elev, have = null) {   // have: days already at hand ({days, elev, source, fetched}): no request
     if (!el) return;
-    el.innerHTML = '<p class="note">Loading the next 10 days…</p>';
-    let d;
-    try { d = await ctx.json(`api/snow/days?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}${elev != null ? `&elev=${Math.round(elev)}` : ''}`); }
+    let d = have;
+    if (!d) el.innerHTML = '<p class="note">Loading the next 10 days…</p>';
+    if (!d && inArea(lon, lat)) {   // the spot's hourly forecast (cached, within the weather budget) has 8 days: only ask for 10 where it has none
+      const p = await ctx.json(`api/snow/point?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}${elev != null ? `&elev=${Math.round(elev)}` : ''}`).catch(() => null);
+      const ahead = (p?.weather?.daily || []).filter(x => x.forecast);
+      if (ahead.length >= 3) d = { days: ahead.map(x => ({ ...x, chance: x.chance ?? null })), elev: p.elev, source: `${p.weather.source}, from the hourly forecast`, fetched: p.weather.fetched };
+    }
+    if (!d) try { d = await ctx.json(`api/snow/days?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}${elev != null ? `&elev=${Math.round(elev)}` : ''}`); }
     catch (e) { el.innerHTML = '<p class="note">No 10-day forecast right now. Try again in a little while.</p>'; console.warn('10 days', e.message); return; }
     const u = U(), F = T.imp(u), days = d.days, W = Math.max(300, el.clientWidth || 340), cw = W / days.length, BAR = 70, TOP = 30, H = TOP + BAR + 58;
     const v = cm => (F ? cm / 2.54 : cm), most = Math.max(F ? 4 : 10, ...days.map(x => v(x.snow_cm || 0)));
@@ -660,7 +682,7 @@ export function init(ctx) {
         + `<text x="${cx}" y="${TOP + BAR + 14}" class="d-rn">${x.rain_mm >= 1 ? `${F ? (x.rain_mm / 25.4).toFixed(2).replace(/^0/, '') : Math.round(x.rain_mm)} rain` : ''}</text>`
         + `<text x="${cx}" y="${TOP + BAR + 32}" class="d-hi">${T.temp(x.tmax, u).replace(/[FC]$/, '')}</text><text x="${cx}" y="${TOP + BAR + 48}" class="d-lo">${T.temp(x.tmin, u).replace(/[FC]$/, '')}</text>`;
     });
-    el.innerHTML = `<p class="d-title"><b>Next 10 days</b> <small>snow in ${F ? 'inches' : 'cm'}, chance of snow or rain, high / low at ${T.height(d.elev, u)}</small></p>
+    el.innerHTML = `<p class="d-title"><b>Next ${days.length} days</b> <small>snow in ${F ? 'inches' : 'cm'}, chance of snow or rain, high / low at ${T.height(d.elev, u)}</small></p>
       <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" class="snow-days" role="img" aria-label="${esc(days.map(x => `${x.date}: ${T.snow(x.snow_cm, u)} snow, ${T.temp(x.tmin, u)} to ${T.temp(x.tmax, u)}`).join('; '))}">${svg}</svg>
       <p class="note">${esc(d.source)}, fetched ${T.ago(d.fetched)}. Past a few days these are trends, not amounts.</p>`;
   }
