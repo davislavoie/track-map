@@ -968,14 +968,25 @@ document.body.append(probe);
 // iOS home-screen app with the translucent status bar: the page comes out shorter than the screen by the status bar's height
 // (WebKit bug 313800), leaving a black band at the bottom (Davis, 31 Dec). Measure it; the map and everything anchored to the
 // bottom extend by it (--vgap in style.css, and the detents below).
+const STANDALONE = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const floor = Object.assign(document.createElement('div'), { style: 'position:fixed;left:0;bottom:0;width:1px;height:1px;visibility:hidden;pointer-events:none' });
+document.body.append(floor);   // where bottom: 0 really is (the bug is in the layout, innerHeight may or may not show it)
 const VGAP = () => {
-  if (!navigator.standalone) return 0;
+  if (!STANDALONE()) return 0;
   const full = innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
-  const g = Math.round(full - innerHeight);
-  return g > 0 && g < 80 ? g : 0;
+  const g = Math.round(full - Math.min(innerHeight, floor.getBoundingClientRect().bottom));
+  return g > 0 && g < 100 ? g : 0;
 };
-const setGap = () => document.documentElement.style.setProperty('--vgap', `${VGAP()}px`);
-setGap(); addEventListener('resize', setGap); addEventListener('orientationchange', () => setTimeout(setGap, 300));
+// Sticky per orientation: while the app launches, iOS fires a resize at a moment when the page briefly measures full height;
+// that 0 used to undo the fix 1.5 s after load (Davis's log: gap 59 measured, but --vgap 0 in effect).
+const gapSeen = {};
+const setGap = () => {
+  const o = innerHeight > innerWidth ? 'p' : 'l', g = VGAP();
+  if (g) gapSeen[o] = g;
+  document.documentElement.style.setProperty('--vgap', `${STANDALONE() ? (g || gapSeen[o] || 0) : 0}px`);
+};
+for (const t of [250, 1000, 3000]) setTimeout(setGap, t);
+setGap(); addEventListener('resize', setGap); addEventListener('pageshow', setGap); document.addEventListener('visibilitychange', () => document.hidden || setTimeout(setGap, 100)); addEventListener('orientationchange', () => setTimeout(setGap, 300));
 const insets = () => { const cs = getComputedStyle(probe); return { S: parseFloat(cs.paddingBottom) || 0, T: parseFloat(cs.paddingTop) || 0 }; };
 const searching = () => document.body.classList.contains('searching');
 /** Visible card heights above the bottom of the sheet's frame (#sheet-wrap), ascending: collapsed, a third, full (Davis, 31 Dec).
@@ -1360,14 +1371,18 @@ fetch('api/features').then(r => r.json()).then(async names => {
 });
 
 // ?debug (preview only): what the phone really does around the keyboard, posted to the preview server's /debug-log
-if (new URLSearchParams(location.search).has('debug') || (navigator.standalone && location.port === '8096')) {   // the preview's home-screen app logs too
+if (new URLSearchParams(location.search).has('debug') || (STANDALONE() && location.port === '8096')) {   // the preview's home-screen app logs too
   const t0 = performance.now(), rows = [], vv = window.visualViewport;
   const snap = why => {
     const w = $('sheet-wrap').getBoundingClientRect(), f = $('search').getBoundingClientRect();
     rows.push({ t: Math.round(performance.now() - t0), why, sy: scrollY, vvh: vv && Math.round(vv.height), vvo: vv && Math.round(vv.offsetTop), ih: innerHeight,
-      wrapTop: Math.round(w.top), wrapBot: Math.round(w.bottom), scr: screen.height, ch: document.documentElement.clientHeight, sa: navigator.standalone, vgap: VGAP(), mapBot: Math.round($('map').getBoundingClientRect().bottom), T: insets().T, S: insets().S, field: Math.round(f.top), card: $('panel').style.transform, srch: searching(), focus: document.activeElement?.id });
+      wrapTop: Math.round(w.top), wrapBot: Math.round(w.bottom), scr: screen.height, ch: document.documentElement.clientHeight, sa: navigator.standalone, dm: matchMedia('(display-mode: standalone)').matches, floorBot: Math.round(floor.getBoundingClientRect().bottom), vgap: VGAP(), cssgap: getComputedStyle(document.documentElement).getPropertyValue('--vgap').trim(), mapBot: Math.round($('map').getBoundingClientRect().bottom), T: insets().T, S: insets().S, field: Math.round(f.top), card: $('panel').style.transform, srch: searching(), focus: document.activeElement?.id });
   };
   for (const [o, ev] of [[vv, 'resize'], [vv, 'scroll'], [window, 'scroll'], [document, 'focusin'], [document, 'focusout'], [document, 'pointerdown']]) o?.addEventListener(ev, () => snap(ev), true);
   let n = 0; const tick = () => { if (searching() || n) { snap('frame'); n = searching() ? 30 : n - 1; } requestAnimationFrame(tick); }; tick();
-  setInterval(() => { if (rows.length) navigator.sendBeacon('/debug-log', JSON.stringify({ ua: navigator.userAgent, rows: rows.splice(0) })); }, 2000);
+  const send = () => { if (!rows.length) return; const body = JSON.stringify({ ua: navigator.userAgent, rows: rows.splice(0) });
+    if (!navigator.sendBeacon?.('/debug-log', body)) fetch('/debug-log', { method: 'POST', body, keepalive: true }).catch(() => {}); };
+  snap('load'); setTimeout(() => { snap('load+1.5s'); send(); }, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { snap('resumed'); send(); } });
+  setInterval(send, 2000);
 }

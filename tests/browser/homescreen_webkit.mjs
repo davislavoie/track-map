@@ -8,10 +8,12 @@ for (const mode of ['safari', 'homescreen']) {
   const b = await webkit.launch(), c = await b.newContext({ ...devices['iPhone 15'] });
   await c.addInitScript(m => { localStorage.clear(); if (m === 'homescreen') {
     Object.defineProperty(navigator, 'standalone', { get: () => true });
-    Object.defineProperty(screen, 'height', { get: () => innerHeight + 59 }); } }, mode);
+    window.__glitch = false;   // iOS during launch: one resize where the page briefly measures the full screen
+    Object.defineProperty(screen, 'height', { get: () => innerHeight + (window.__glitch ? 0 : 59) }); } }, mode);
   const g = await c.newPage(); const errs = []; g.on('pageerror', e => errs.push(String(e)));
   await g.goto(url); await g.waitForFunction(() => document.querySelectorAll('#tabbar button').length >= 4, null, { timeout: 30000 }); await g.waitForTimeout(2500);
   await g.tap('#tabbar button:has-text("Ski")'); await g.waitForTimeout(1200);   // collapse
+  if (mode === 'homescreen') { await g.evaluate(() => { window.__glitch = true; dispatchEvent(new Event('resize')); window.__glitch = false; }); await g.waitForTimeout(800); }
   res[mode] = await g.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); const full = screen.height;
     return { screen: full, ih: innerHeight, vgap: getComputedStyle(document.documentElement).getPropertyValue('--vgap').trim(),
       mapGapToScreen: Math.round(full - r('map').bottom), sheetGapToScreen: Math.round(full - r('sheet-wrap').bottom),
