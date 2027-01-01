@@ -51,7 +51,7 @@ export async function init(ctx) {
   sDay = () => s.day;
 
   // ---------------------------------------------------------- the tab
-  const tab = ctx.addTab({ id: 'sky', label: 'Sun & Moon', hidden: true, parent: 'weather', onShow: () => toggle(true), onHide: () => toggle(false) });
+  const tab = ctx.addTab({ id: 'sky', label: 'Sun & Moon', onShow: () => toggle(true), onHide: () => toggle(false) });
   tab.classList.add('sky-tab');
   tab.innerHTML = `<h2>Sun &amp; Moon</h2>
     <p class="sub">Sun and moon at the pin. Tap the map or drag the pin to move it; drag the graph at the bottom to change the time, ⌃ makes it bigger.</p>

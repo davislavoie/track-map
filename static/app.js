@@ -1014,7 +1014,7 @@ function detents() {
   return [down, third, full];
 }
 let sheet = null;
-const keepSheet = () => { if (PHONE.matches && sheet && !searching()) localStorage.setItem('sheet', JSON.stringify({ tab: tab === 'sky' ? 'weather' : tab, i: sheet.index })); };
+const keepSheet = () => { if (PHONE.matches && sheet && !searching()) localStorage.setItem('sheet', JSON.stringify({ tab, i: sheet.index })); };
 function setSheet(s) {
   const i = typeof s === 'number' ? s : s === 'half' ? 1 : SHEETS.indexOf(s);
   if (!PHONE.matches || !sheet || i < 0) return;
@@ -1116,6 +1116,7 @@ const TAB_ICONS = {
   resorts: TI('<path d="M3 5l18-2"/><path d="M9 4.3V9M15 3.7V8"/><rect x="6" y="9" width="6" height="5" rx="1.2"/><rect x="12.5" y="8" width="5" height="4.5" rx="1.2"/><path d="M3 21l7-5 4 2 7-5"/>'),
   plan: TI('<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7 17c5-1 2-7 6-8s3-2 4-2.5" stroke-dasharray="2.5 2.5"/>'),
   activities: TI('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
+  sky: TI('<circle cx="9" cy="12" r="3.5"/><path d="M9 4.5v1.5M9 18v1.5M2.5 12H4M3.9 6.9l1 1M3.9 17.1l1-1M14.1 6.9l-1 1"/><path d="M15 9.2a4.5 4.5 0 1 0 6 6 5 5 0 0 1-6-6z"/>'),
 };
 const tabs = [{ id: 'activities', label: 'Activities' }];   // on the public map: only the search results, without a button
 const HOME = MINE ? 'activities' : 'ski';
@@ -1305,7 +1306,7 @@ const ctx = {
     el.id = `tab-${id}`; el.className = 'feature-tab'; el.hidden = true;
     $('panel').append(el);
     tabs.push({ id, label, el, onShow, onHide, hidden, parent });
-    const order = ['ski', 'weather', 'resorts', 'plan', 'activities', 'segments', 'stats'], at = t => (order.indexOf(t.id) + 1) || 99;
+    const order = ['ski', 'weather', 'resorts', 'plan', 'sky', 'activities', 'segments', 'stats'], at = t => (order.indexOf(t.id) + 1) || 99;
     tabs.sort((x, y) => at(x) - at(y));
     renderTabs();
     if (id === phoneStart && PHONE.matches) queueMicrotask(() => { if (phoneStart === id) { phoneStart = null; showTab(id); } });
