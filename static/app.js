@@ -965,6 +965,17 @@ const SHEETS = ['down', 'peek', 'full'];   // collapsed (grabber + tabs), the mi
 const TABS_H = 62, GRAB_H = 16;   // style.css #tabbar height, the grabber strip above the card's content
 const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' });
 document.body.append(probe);
+// iOS home-screen app with the translucent status bar: the page comes out shorter than the screen by the status bar's height
+// (WebKit bug 313800), leaving a black band at the bottom (Davis, 31 Dec). Measure it; the map and everything anchored to the
+// bottom extend by it (--vgap in style.css, and the detents below).
+const VGAP = () => {
+  if (!navigator.standalone) return 0;
+  const full = innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+  const g = Math.round(full - innerHeight);
+  return g > 0 && g < 80 ? g : 0;
+};
+const setGap = () => document.documentElement.style.setProperty('--vgap', `${VGAP()}px`);
+setGap(); addEventListener('resize', setGap); addEventListener('orientationchange', () => setTimeout(setGap, 300));
 const insets = () => { const cs = getComputedStyle(probe); return { S: parseFloat(cs.paddingBottom) || 0, T: parseFloat(cs.paddingTop) || 0 }; };
 const searching = () => document.body.classList.contains('searching');
 /** Visible card heights above the bottom of the sheet's frame (#sheet-wrap), ascending: collapsed, a third, full (Davis, 31 Dec).
@@ -975,8 +986,8 @@ function detents() {
   // Searching, the frame runs from under the status bar to the layout bottom, BEHIND the keyboard: iOS 26 Safari leaves its floating
   // address pill out of visualViewport, so "flush with the visual viewport" left a band of map above the keyboard (Davis's debug log,
   // 31 Dec: vv 344 of 635). The list gets bottom padding (--kb) so its last row can scroll clear of the keyboard instead.
-  if (searching()) { const full = Math.round(innerHeight - (vv?.offsetTop || 0) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }
-  void typing; const V = innerHeight;   // the keyboard never resizes the sheet outside search (it came back too small after Cancel)
+  if (searching()) { const full = Math.round(innerHeight + VGAP() - (vv?.offsetTop || 0) - T - 8); return [down, Math.min(full - 60, down + 120), full]; }
+  void typing; const V = innerHeight + VGAP();   // the keyboard never resizes the sheet outside search (it came back too small after Cancel)
   const full = Math.round(V - T - 10 - B), third = Math.min(full - 60, Math.max(Math.round(V * 0.4) - B, down + 150));   // Davis lives here: 40%
   return [down, third, full];
 }
@@ -1349,12 +1360,12 @@ fetch('api/features').then(r => r.json()).then(async names => {
 });
 
 // ?debug (preview only): what the phone really does around the keyboard, posted to the preview server's /debug-log
-if (new URLSearchParams(location.search).has('debug')) {
+if (new URLSearchParams(location.search).has('debug') || (navigator.standalone && location.port === '8096')) {   // the preview's home-screen app logs too
   const t0 = performance.now(), rows = [], vv = window.visualViewport;
   const snap = why => {
     const w = $('sheet-wrap').getBoundingClientRect(), f = $('search').getBoundingClientRect();
     rows.push({ t: Math.round(performance.now() - t0), why, sy: scrollY, vvh: vv && Math.round(vv.height), vvo: vv && Math.round(vv.offsetTop), ih: innerHeight,
-      wrapTop: Math.round(w.top), wrapBot: Math.round(w.bottom), field: Math.round(f.top), card: $('panel').style.transform, srch: searching(), focus: document.activeElement?.id });
+      wrapTop: Math.round(w.top), wrapBot: Math.round(w.bottom), scr: screen.height, ch: document.documentElement.clientHeight, sa: navigator.standalone, vgap: VGAP(), mapBot: Math.round($('map').getBoundingClientRect().bottom), T: insets().T, S: insets().S, field: Math.round(f.top), card: $('panel').style.transform, srch: searching(), focus: document.activeElement?.id });
   };
   for (const [o, ev] of [[vv, 'resize'], [vv, 'scroll'], [window, 'scroll'], [document, 'focusin'], [document, 'focusout'], [document, 'pointerdown']]) o?.addEventListener(ev, () => snap(ev), true);
   let n = 0; const tick = () => { if (searching() || n) { snap('frame'); n = searching() ? 30 : n - 1; } requestAnimationFrame(tick); }; tick();
